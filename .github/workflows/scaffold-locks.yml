@@ -1,0 +1,35 @@
+name: Resolve scaffold locks
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, pdo_mysql, session
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: composer update --no-plugins --no-scripts --no-interaction
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Verify STCMS initializer in disposable directory
+        run: |
+          cd "$(mktemp -d)"
+          php "$GITHUB_WORKSPACE/vendor/bin/stcms" init
+          test -f public/index.php
+          test -d pages/en
+          test -f config/services.php
+      - name: Capture resolved locks
+        run: |
+          echo BEGIN_COMPOSER_LOCK
+          cat composer.lock
+          echo END_COMPOSER_LOCK
+          echo BEGIN_NPM_LOCK
+          cat package-lock.json
+          echo END_NPM_LOCK
