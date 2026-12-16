@@ -1,6 +1,6 @@
 # MVP phase 1 — foundation and contract review
 
-Status: owner selected Apache and MySQL (no SQLite) on 2026-12-16 following source review and initial successful dependency preflight. Revised MySQL qualification required. No application scaffold, production credential, live API request or central backend change.
+Status: owner selected Apache and MySQL (no SQLite) on 2026-12-16 following source review and initial successful dependency preflight. Revised MySQL dependency qualification passed. No application scaffold, production credential, live API request or central backend change.
 
 ## Reviewed evidence
 
@@ -15,7 +15,7 @@ Status: owner selected Apache and MySQL (no SQLite) on 2026-12-16 following sour
 | --- | --- | --- |
 | PHP | 8.4 minimum; 8.4.28 and 8.5.13 passed CI preflight | STCMS, HTTP Client, Message Engine and GEMVC Core permit PHP 8.2–8.x. Select 8.4 for this application, independent of central Symfony's own runtime. |
 | Web server | Apache HTTP Server 2.4 | Owner-approved self-hosted baseline; Apache/PHP HTTP boot must be qualified in phase 2. |
-| Database | MySQL 8.4 LTS, InnoDB, utf8mb4 | Owner chose MySQL; select MySQL 8.4 LTS as initial supported release. PDO MySQL is required. No SQLite, MariaDB or PostgreSQL compatibility claim. |
+| Database | MySQL 8.4 LTS, InnoDB, utf8mb4 | Owner chose MySQL; select MySQL 8.4 LTS as initial supported release. PDO MySQL is required. Actual MySQL 8.4.13 smoke tests passed on PHP 8.4.28 and 8.5.13. No SQLite, MariaDB or PostgreSQL compatibility claim. |
 | GEMVC Core | `gemvc/library:5.22.6` | Stable release visible on [Packagist](https://packagist.org/packages/gemvc/library). Its manifest permits HTTP Client 1.3 and Symfony Dotenv 7; combined exact-release graph installed successfully in CI. |
 | STCMS | `gemvc/stcms:2.0.0` | GitHub tag exists; initially the public Packagist webpage did not list it. Actual fresh Composer installation in CI resolved 2.0.0 from the public registry. |
 | HTTP Client | `gemvc/http-client:1.3.0` | Visible on [Packagist](https://packagist.org/packages/gemvc/http-client). |
@@ -31,7 +31,7 @@ bash tools/check-dependencies.sh
 
 The isolated probe uses a disposable Composer project and verifies exact installed versions, actual platform requirements and autoload, including the PDO MySQL driver. CI provisions a fresh, disposable MySQL 8.4 service and connects with an unprivileged test user, verifies the server version, creates a session-local InnoDB temporary table and checks DML rollback. For an optional local connection test, set FONITAS_PROBE_MYSQL_DSN, FONITAS_PROBE_MYSQL_USER and FONITAS_PROBE_MYSQL_PASSWORD to a dedicated disposable MySQL test database only; without a DSN the script explicitly skips the database connection test. It does not initialize STCMS, write application configuration, call Fonitas, install development branches or modify the repository lock file. Local verification: Bash syntax and JSON parse passed; PHP 8.5.6 has the candidate extensions; Composer could not reach Packagist (DNS failure). Remote verification supersedes that local limitation: [CI run #1](https://github.com/gemvc/fonitas-stcms-app-platform/actions/runs/49890422061) completed successfully on PHP 8.4.28 and 8.5.13. Both installed 25 packages using the fresh registry, including all four exact GEMVC/STCMS releases, passed platform checks and autoload under the previous datastore candidate. The original datastore-specific check is superseded by the MySQL decision and does not qualify MySQL. This is compatibility qualification, not an application boot, dependency security audit or production integration test.
 
-The exact-release installation passed the initial CI gate. The owner has accepted MySQL and Apache; rerun the revised dependency/MySQL probe on PHP 8.4 and 8.5 before phase 2. Commit an application Composer lock and frontend lock in phase 2.
+The revised [CI run #4](https://github.com/gemvc/fonitas-stcms-app-platform/actions/runs/49891391783) passed on PHP 8.4.28 and 8.5.13 with MySQL 8.4.13. Both installed the exact released packages, passed the PHP platform/autoload checks, connected to the dedicated MySQL database and verified InnoDB DML rollback. The dependency/MySQL gate has passed. Apache and actual application migration/runtime integration remain phase 2 work. Commit an application Composer lock and frontend lock in phase 2.
 
 ## 2. Central API compatibility matrix
 
@@ -98,11 +98,11 @@ Use ordered, immutable versioned MySQL migrations with a journal and exclusive i
 
 ## 6. Next implementation slice and acceptance
 
-1. Owner approved Apache and MySQL, superseding the initial database candidate. Pass the revised MySQL preflight using PHP 8.4 and 8.5.
+1. Owner approved Apache and MySQL, superseding the initial database candidate. Revised MySQL preflight passed using PHP 8.4 and 8.5.
 2. Open a focused phase 2 PR: Composer lock + released STCMS CLI scaffold, PSR-4 app namespaces, explicit config and service registration (JSON), Twig theme and language pages, React/Vite build with lock, Apache virtual host and protected public document root, MySQL connection/configuration and installation-state check and `/health/live`, `/health/ready` with no internal secrets. No purchase/identity shortcut.
 3. CI: clean dependency install and platform check, PHP lint and static analysis, actual Apache/PHP HTTP smoke tests against a disposable MySQL 8.4 instance for liveness/readiness, root/default-language redirect and two language pages, 404/405, assets, private-path denial, disabled `/_stcms` bridge, no access to private templates, safe configuration and no real network in tests.
 4. Phase 3: local identity/mail with verification/reset one-time tokens, rate limits, secure sessions and negative authorization/CSRF tests.
 5. Phase 4: controlled Symfony checkout/binding test fixtures, reject wrong app/revoked credential/unknown offer, idempotent retry, no grants on return; design and approve the missing central buyer contract only once the customer flow demonstrates the concrete need.
 6. App administration/support and hardening follow the original roadmap. Infrasible remains a proposed pilot, not selected or deployed.
 
-Open acceptance: revised MySQL qualification, Apache/PHP scaffold and installer verification, mail provider selection, central buyer delegation design and scoped billing behavior, first pilot confirmation. This PR records findings and a dependency gate, not a claim that the MVP or phase 2 is runnable.
+Open acceptance: Apache/PHP scaffold and installer verification, mail provider selection, central buyer delegation design and scoped billing behavior, first pilot confirmation. This PR records findings and a dependency gate, not a claim that the MVP or phase 2 is runnable.
