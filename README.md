@@ -4,7 +4,7 @@ A self-hosted modular application platform powered by GEMVC and STCMS, integrate
 
 ## Current milestone
 
-Phase 3: local customer identity, authentication and SMTP mail queue. See [architecture and MVP roadmap](docs/architecture.md), [foundation and contract review](docs/foundation-review.md), and [installation guide](docs/scaffold-installation.md), and [local identity](docs/local-identity.md).
+Phase 4A: bound application catalogue, central checkout, and a local checkout retry journal; local identity and SMTP mail remain application-owned. See [architecture and MVP roadmap](docs/architecture.md), [foundation and contract review](docs/foundation-review.md), and [installation guide](docs/scaffold-installation.md), [local identity](docs/local-identity.md), and [commerce integration](docs/commerce-integration.md).
 
 ### Local installation
 
@@ -23,4 +23,4 @@ bash tests/http-smoke.sh
 docker compose down
 ```
 
-No payments, licensing, entitlement linkage or central API requests are implemented in this milestone.
+Commerce requires operator activation; without a binding the local website and accounts remain available. No local payment processing, licensing or central buyer-authorized entitlement linkage. Phase 4B requires a separately approved central contract. The smoke suite uses a synthetic HTTPS central fixture, not production credentials.

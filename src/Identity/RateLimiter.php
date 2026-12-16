@@ -33,10 +33,11 @@ final class RateLimiter
     {
         $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
         $login = $action === 'login';
+        $checkout = $action === 'checkout';
         $sensitive = $action === 'verify' || $action === 'reset';
-        $seconds = $login || $sensitive ? 900 : 3600;
-        $ipAllowed = $this->hit($action . ':ip:' . $ip, $seconds, $login ? 30 : 20);
-        $emailAllowed = $email === null || $this->hit($action . ':email:' . $email, $seconds, $login ? 8 : 3);
+        $seconds = $login || $checkout || $sensitive ? 900 : 3600;
+        $ipAllowed = $this->hit($action . ':ip:' . $ip, $seconds, $login || $checkout ? 30 : 20);
+        $emailAllowed = $email === null || $this->hit($action . ':email:' . $email, $seconds, $login ? 8 : ($checkout ? 10 : 3));
         return $ipAllowed && $emailAllowed;
     }
 }

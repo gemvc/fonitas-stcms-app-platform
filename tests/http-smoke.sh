@@ -15,7 +15,16 @@ cleanup() {
   rm -rf "$tmp"
   exit "$result"
 }
+export COMPOSE_FILE=compose.yaml:tests/compose.commerce.yaml
+export FONITAS_FIXTURE_CERT_DIR="$tmp/certs"
+export FONITAS_FIXTURE_CA="$tmp/ca.crt"
 trap cleanup EXIT
+mkdir -p "$FONITAS_FIXTURE_CERT_DIR"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Fonitas CI Test CA' -keyout "$tmp/ca.key" -out "$FONITAS_FIXTURE_CA" 2>/dev/null
+openssl req -new -newkey rsa:2048 -nodes -subj '/CN=fonitas-fixture' -keyout "$FONITAS_FIXTURE_CERT_DIR/server.key" -out "$tmp/server.csr" 2>/dev/null
+printf 'subjectAltName=DNS:fonitas-fixture\nextendedKeyUsage=serverAuth\n' > "$tmp/ext"
+openssl x509 -req -in "$tmp/server.csr" -CA "$FONITAS_FIXTURE_CA" -CAkey "$tmp/ca.key" -CAcreateserial -days 1 -extfile "$tmp/ext" -out "$FONITAS_FIXTURE_CERT_DIR/server.crt"
+chmod 644 "$FONITAS_FIXTURE_CA" "$FONITAS_FIXTURE_CERT_DIR/server.crt"
 
 request() {
   local expected="$1" path="$2"
@@ -45,7 +54,7 @@ retry() {
 # Container registry failures should not be confused with application failures.
 retry docker compose pull db mailpit
 retry docker compose build web
-docker compose up -d --no-build web
+docker compose up -d --no-build web fonitas-fixture
 for attempt in $(seq 1 60); do
   if curl --silent --fail --max-time 2 "$base/health/live" >/dev/null; then break; fi
   sleep 2
@@ -99,6 +108,7 @@ try {$p->exec("CREATE TABLE forbidden_probe (id INT)"); exit(1);}
 catch (PDOException $e) {if (($e->errorInfo[1] ?? null) !== 1142) {throw $e;}}'
 # Identity lifecycle against the real Apache, DB, and local SMTP sink.
 source tests/identity-http.sh
+source tests/commerce-http.sh
 # Check failure behavior on unavailable DB while the public website remains available.
 docker compose stop db
 request 200 /health/live

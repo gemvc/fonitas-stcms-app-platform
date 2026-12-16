@@ -25,4 +25,4 @@ RUN composer install --no-dev --no-interaction --no-scripts --no-plugins --optim
 COPY --from=assets /app/public/assets/build ./public/assets/build
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/fonitas.ini
-RUN apache2ctl configtest
+RUN mkdir -p var && chmod 0755 var && apache2ctl configtest

@@ -1,0 +1,87 @@
+<?php
+declare(strict_types=1);
+// Synthetic central contract fixture. Never use as a production service.
+const APP = '11111111-1111-4111-8111-111111111111';
+const OTHER = '22222222-2222-4222-8222-222222222222';
+const PAID = '33333333-3333-4333-8333-333333333333';
+const FREE = '44444444-4444-4444-8444-444444444444';
+const TRIAL = '55555555-5555-4555-8555-555555555555';
+const ORDER = '66666666-6666-4666-8666-666666666666';
+const FREE_ORDER = '77777777-7777-4777-8777-777777777777';
+const URL = 'https://checkout.stripe.com/c/pay/cs_test_fixture#fixture';
+
+function send(int $status, array $data = [], array $meta = []): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json');
+    echo json_encode(['data' => $data, 'meta' => $meta], JSON_THROW_ON_ERROR);
+    exit;
+}
+function offer(string $id, string $title, int $minor, string $model): array
+{
+    return [
+        'id' => $id, 'title' => $title, 'discount_percent' => 0, 'checkout_ready' => true,
+        'license_definition' => [
+            'revision' => 1,
+            'license_terms' => [
+                'edition_id' => 'standard', 'license_type' => 'DEVICE', 'covered_platforms' => ['WINDOWS','MACOS'],
+                'seats' => 1, 'devices_per_seat' => 2,
+            ] + ($model === 'TRIAL' ? ['trial_days' => 14] : []),
+            'pricing' => ['amount_minor' => $minor, 'currency' => 'EUR', 'billing_period' => $model === 'YEARLY' ? 'YEARLY' : 'ONE_TIME'],
+            'billing_model' => $model, 'support_pricing' => null,
+        ],
+    ];
+}
+$mode = is_file('/tmp/fonitas-fixture-mode') ? trim((string) file_get_contents('/tmp/fonitas-fixture-mode')) : '';
+if (($_SERVER['HTTP_ORIGIN'] ?? '') !== getenv('FIXTURE_ORIGIN') || ($_SERVER['HTTPS'] ?? '') !== 'on') {
+    send(403);
+}
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$method = $_SERVER['REQUEST_METHOD'];
+$auth = $_SERVER['HTTP_AUTHORIZATION'] ?? null;
+$body = $method === 'POST' ? json_decode((string) file_get_contents('php://input'), true) : null;
+if ($path === '/api/v1/developer-panels/oem/activate' && $method === 'POST') {
+    if ($auth !== null || $body !== ['connection_key' => 'fpk_' . str_repeat('a',64)]) { send(400); }
+    send(200, ['installation_token' => 'fpi_' . str_repeat('b', 64)]);
+}
+if ($path === '/api/v1/developer-panels/oem/application' && $method === 'GET') {
+    if ($auth !== 'Bearer fpi_' . str_repeat('b',64) || $mode === 'revoked') { send(401); }
+    send(200, ['application' => ['public_id' => $mode === 'wrong_binding' ? OTHER : APP, 'name' => 'Fixture application', 'slug' => 'fixture', 'status' => 'PUBLISHED']]);
+}
+$paid = offer(PAID,'Professional yearly',5500,'YEARLY');
+$free = offer(FREE,'Free edition',0,'FREEMIUM');
+$trial = offer(TRIAL,'Trial edition',0,'TRIAL');
+if ($path === '/api/v1/catalog/applications' && $method === 'GET') {
+    if ($auth !== null || $_GET !== ['page'=>'1','per_page'=>'50']) { send(400); }
+    send(200, [[
+        'id' => '88888888-8888-4888-8888-888888888888', 'application_id' => $mode === 'foreign_catalogue' ? OTHER : APP,
+        'name' => 'Fixture app', 'offers' => [$paid, $free, $trial, ['id' => '99999999-9999-4999-8999-999999999999', 'title' => 'Unsupported legacy', 'checkout_ready' => true]],
+    ]], ['page'=>1,'per_page'=>50,'total'=>1,'last_page'=>1]);
+}
+if ($path === '/api/v1/payments/checkouts' && $method === 'POST') {
+    if ($auth !== null || !is_array($body) || array_keys($body) !== ['offer_id','buyer_email','currency','idempotency_key']
+        || $body['buyer_email'] !== 'customer@example.test' || $body['currency'] !== 'EUR'
+        || !is_string($body['idempotency_key']) || !preg_match('/^[0-9a-f]{64}$/D', $body['idempotency_key'])) {
+        send(400);
+    }
+    $selected = match ($body['offer_id']) { PAID => $paid, FREE => $free, TRIAL => $trial, default => null };
+    if ($selected === null) { send(400); }
+    $paidOffer = $body['offer_id'] === PAID;
+    $keyFile = '/tmp/fonitas-key-' . $body['offer_id'];
+    $first = !is_file($keyFile);
+    if ($first) {
+        file_put_contents($keyFile, $body['idempotency_key'], LOCK_EX);
+    } elseif (file_get_contents($keyFile) !== $body['idempotency_key']) {
+        send(409);
+    }
+    if ($mode === 'fail_once' && $first) { send(503); }
+    $definition = $selected['license_definition'];
+    send(201, [
+        'id' => $paidOffer ? ORDER : FREE_ORDER, 'application_id' => APP, 'offer_id' => $selected['id'],
+        'buyer_email' => $body['buyer_email'], 'currency' => 'EUR',
+        'purchase_snapshot' => $definition['license_terms'] + ['revision'=>1,'pricing'=>$definition['pricing'],'billing_model'=>$definition['billing_model'],'support_pricing'=>null],
+        'provider' => $paidOffer ? 'STRIPE' : 'FREE', 'status' => $paidOffer ? 'PENDING' : 'PAID',
+        'checkout_url' => $paidOffer ? ($mode === 'evil_url' ? 'https://checkout.stripe.com.evil.example/c/pay/cs_test_bad' : URL) : null,
+    ]);
+}
+send(404);

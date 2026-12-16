@@ -35,7 +35,7 @@ final class Environment
             $_ENV[$name] = $_SERVER[$name] = $expected;
         }
 
-        $url = self::value('API_BASE_URL', 'https://api.fonitas.com');
+        $url = self::value('API_BASE_URL', 'https://api.fonitas.com/api/v1');
         $parts = parse_url($url);
         if (!filter_var($url, FILTER_VALIDATE_URL) || !is_array($parts)
             || ($parts['scheme'] ?? '') !== 'https' || isset($parts['user'])

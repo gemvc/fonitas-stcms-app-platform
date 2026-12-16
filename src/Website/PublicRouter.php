@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fonitas\Platform\Website;
 
 use Fonitas\Platform\Identity\IdentityController;
+use Fonitas\Platform\CustomerDashboard\CommerceController;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\MultilingualRouter;
 use Gemvc\Stcms\Core\Request;
@@ -23,6 +24,10 @@ final class PublicRouter extends MultilingualRouter
         $identity = IdentityController::route($path);
         if ($identity !== null && in_array($identity[0], $this->publicLanguages, true)) {
             return (new IdentityController($this->root))->handle($request, $app, $identity[0], $identity[1]);
+        }
+        $commerce = CommerceController::route($path);
+        if ($commerce !== null && in_array($commerce[0], $this->publicLanguages, true)) {
+            return (new CommerceController($this->root))->handle($request, $app, $commerce[0], $commerce[1]);
         }
         if ($path === '/') {
             return (new Response())->redirect('/' . $_ENV['DEFAULT_LANGUAGE'] . '/');
