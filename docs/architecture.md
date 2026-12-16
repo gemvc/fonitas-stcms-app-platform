@@ -1,6 +1,6 @@
 # Architecture and MVP scope
 
-Status: phase 1 source review documented; runtime dependency verification and owner acceptance remain open. See [Foundation and contract review](foundation-review.md). No runtime application or production integration has been implemented in this repository.
+Status: phase 1 source review documented; dependency preflight passed on PHP 8.4 and 8.5; owner acceptance remains open. See [Foundation and contract review](foundation-review.md). No runtime application or production integration has been implemented in this repository.
 
 ## Purpose
 
