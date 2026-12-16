@@ -1,0 +1,22 @@
+name: Resolve identity mail dependency
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, pdo_mysql, session
+          tools: composer:v2
+      - run: composer update symfony/mailer --with-dependencies --no-interaction --no-plugins --no-scripts
+      - run: composer audit --locked
+      - name: Capture resolved lock
+        run: |
+          echo BEGIN_COMPOSER_LOCK
+          cat composer.lock
+          echo END_COMPOSER_LOCK

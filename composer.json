@@ -10,7 +10,8 @@
     "ext-session": "*",
     "gemvc/stcms": "2.0.0",
     "gemvc/http-client": "1.3.0",
-    "gemvc/message-engine": "1.3.0"
+    "gemvc/message-engine": "1.3.0",
+    "symfony/mailer": "^7.4"
   },
   "autoload": {
     "psr-4": {
