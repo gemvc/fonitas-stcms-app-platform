@@ -14,7 +14,7 @@ final class CommerceController
 
     public static function route(string $path): ?array
     {
-        if (preg_match('#^/(en|de)/(shop|shop/checkout|account/commerce)$#D', $path, $parts)) {
+        if (preg_match('#^/(en|de)/(shop|shop/checkout|account/commerce|account/commerce/reconcile)$#D', $path, $parts)) {
             return [$parts[1], $parts[2]];
         }
         return null;
@@ -22,7 +22,7 @@ final class CommerceController
 
     public static function allowsPost(string $path): bool
     {
-        return (self::route($path)[1] ?? null) === 'shop/checkout';
+        return in_array(self::route($path)[1] ?? null, ['shop/checkout','account/commerce/reconcile'], true);
     }
 
     private function render(Application $app, string $lang, string $view, array $data = [], int $status = 200): Response
@@ -39,9 +39,11 @@ final class CommerceController
     public function handle(Request $request, Application $app, string $lang, string $action): Response
     {
         $checkout = $action === 'shop/checkout';
+        $reconcile = $action === 'account/commerce/reconcile';
+        $post = $checkout || $reconcile;
         $method = $request->getMethod();
-        if ($checkout ? $method !== 'POST' : !in_array($method, ['GET','HEAD'], true)) {
-            return new Response('Method not allowed', 405, ['Allow' => $checkout ? 'POST' : 'GET, HEAD']);
+        if ($post ? $method !== 'POST' : !in_array($method, ['GET','HEAD'], true)) {
+            return new Response('Method not allowed', 405, ['Allow' => $post ? 'POST' : 'GET, HEAD']);
         }
         try {
             $pdo = MySqlConnection::open();
@@ -52,7 +54,7 @@ final class CommerceController
             if ($action !== 'shop' && $account === null) {
                 return new Response('', 303, ['Location' => '/' . $lang . '/auth/login', 'Cache-Control' => 'no-store']);
             }
-            if ($checkout) {
+            if ($post) {
                 $csrf = $_POST['csrf'] ?? null;
                 if (!is_string($csrf) || !$app->verifyCsrfToken($csrf)) {
                     return new Response('Invalid CSRF token', 403);
@@ -61,7 +63,7 @@ final class CommerceController
                 if (!Identifiers::uuid($offerId)) {
                     return $this->render($app, $lang, 'not_found', [], 404);
                 }
-                if (!(new RateLimiter($pdo))->allow('checkout', $account->email)) {
+                if (!(new RateLimiter($pdo))->allow($reconcile ? 'checkout_reconcile' : 'checkout', $account->email)) {
                     return $this->render($app, $lang, 'rate', [], 429);
                 }
             }
@@ -75,6 +77,23 @@ final class CommerceController
                 return $this->render($app, $lang, 'history', ['attempts' => $attempts->history($account->id, $binding->applicationId)]);
             }
             $client = new FonitasClient($config);
+            if ($reconcile) {
+                // A server-side journal row is required: no browser-supplied key, email or checkout ID.
+                $attempt = $attempts->find($account,$binding->applicationId,$offerId);
+                if ($attempt === null) {
+                    return $this->render($app,$lang,'not_found',[],404);
+                }
+                $state = $client->reconcile($binding,$offerId,$account->email,$attempt['idempotency_key']);
+                if ($state === null) {
+                    return $this->render($app,$lang,'reconcile_missing',[],404);
+                }
+                // Compare-and-record rejects a changed checkout ID or provider; never overwrite a conflict.
+                $attempts->record((int) $attempt['id'],$state->receipt);
+                return $this->render($app,$lang,'reconciled',[
+                    'reference'=>$state->receipt->id, 'checkout_url'=>$state->receipt->url,
+                    'checkout_status'=>$state->status, 'paid_at'=>$state->paidAt,
+                ]);
+            }
             $catalogue = $client->catalogue($binding);
             if ($action === 'shop') {
                 return $this->render($app, $lang, 'catalogue', [

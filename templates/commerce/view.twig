@@ -13,7 +13,12 @@
     accepted: 'Zentrale Referenz erhalten. Dies ist keine Zahlungs- oder Lizenzbestätigung.',
     email: 'Prüfen Sie Ihre E-Mails von Fonitas für den nächsten Schritt.',
     stripe: 'Sicheren Stripe-Checkout öffnen', retry: 'Zum Shop', account: 'Mein Konto',
-    offer: 'Angebot', created: 'Erstellt (Serverzeit)'
+    offer: 'Angebot', created: 'Erstellt (Serverzeit)',
+    reconcile: 'Zahlungsstatus abfragen', reconciled: 'Zentraler Bestellstatus', reconcile_missing: 'Keine passende zentrale Bestellung verfügbar.',
+    reconcile_help: 'Der Status stammt vom zentralen Checkout. Eine noch ausstehende Zahlung ist keine Bestätigung der Zahlung oder Lizenz.',
+    pending_state: 'Ausstehend', paid_state: 'Bezahlt', failed_state: 'Fehlgeschlagen', paid_at: 'Bezahlt am',
+    existing_link: 'Vorhandenen Stripe-Checkout öffnen', expiry: 'Der bestehende Link kann abgelaufen sein. Es wird kein neuer Checkout erstellt.',
+    no_link: 'Kein vorhandener Checkout-Link verfügbar. Sie können dasselbe Angebot im Shop erneut aufrufen; verwenden Sie keinen neuen Kauf für diesen Vorgang.'
 } : {
     catalogue: 'Store', history: 'Checkout attempts', receipt: 'Checkout reference',
     unavailable: 'Store temporarily unavailable', not_found: 'Offer unavailable', rate: 'Too many attempts',
@@ -27,7 +32,12 @@
     accepted: 'Central reference received. This is not a payment or license confirmation.',
     email: 'Check your Fonitas email for the next step.',
     stripe: 'Open secure Stripe checkout', retry: 'Back to store', account: 'My account',
-    offer: 'Offer', created: 'Created (server time)'
+    offer: 'Offer', created: 'Created (server time)',
+    reconcile: 'Check payment status', reconciled: 'Central checkout status', reconcile_missing: 'No matching central checkout available.',
+    reconcile_help: 'This is the central recorded checkout status, not proof of license delivery.',
+    pending_state: 'Pending', paid_state: 'Paid', failed_state: 'Failed', paid_at: 'Paid at',
+    existing_link: 'Open existing Stripe checkout', expiry: 'The existing link may have expired. No new checkout is created.',
+    no_link: 'No existing checkout link is available. You may explicitly retry the same offer in the store using the same checkout attempt.'
 } %}
 {% set periods = de ? {ONE_TIME:'einmalig',MONTHLY:'monatlich',QUARTERLY:'vierteljährlich',SEMIANNUAL:'halbjährlich',YEARLY:'jährlich'} : {ONE_TIME:'one-time',MONTHLY:'monthly',QUARTERLY:'quarterly',SEMIANNUAL:'semiannual',YEARLY:'yearly'} %}
 {% block title %}{{ labels[view] }} · Fonitas App Platform{% endblock %}
@@ -75,10 +85,33 @@
                 {% else %}
                     <p>{{ labels.pending }}</p>
                 {% endif %}
+                <form method="post" action="/{{ lang }}/account/commerce/reconcile">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <input type="hidden" name="offer_id" value="{{ attempt.offer_id }}">
+                    <button type="submit">{{ labels.reconcile }}</button>
+                </form>
             </article>
         {% else %}
             <p>{{ labels.no_history }}</p>
         {% endfor %}
+    {% elseif view == 'reconciled' %}
+        <p>{{ labels.reconcile_help }}</p>
+        <dl class="account-data">
+            <dt>{{ labels.reference }}</dt><dd><code>{{ reference }}</code></dd>
+            <dt>{{ labels.reconciled }}</dt>
+            <dd>{{ checkout_status == 'PAID' ? labels.paid_state : (checkout_status == 'FAILED' ? labels.failed_state : labels.pending_state) }}</dd>
+            {% if paid_at %}<dt>{{ labels.paid_at }}</dt><dd>{{ paid_at }}</dd>{% endif %}
+        </dl>
+        {% if checkout_url %}
+            <p><a href="{{ checkout_url|e('html_attr') }}" rel="noreferrer noopener" referrerpolicy="no-referrer">{{ labels.existing_link }}</a></p>
+            <p>{{ labels.expiry }}</p>
+        {% elseif checkout_status == 'PENDING' %}
+            <p>{{ labels.no_link }}</p>
+        {% elseif checkout_status == 'PAID' %}
+            <p>{{ labels.email }}</p>
+        {% endif %}
+    {% elseif view == 'reconcile_missing' %}
+        <p>{{ labels.no_link }}</p>
     {% elseif view == 'receipt' %}
         <p>{{ labels.accepted }}</p>
         <p>{{ labels.reference }}: <code>{{ reference }}</code></p>
