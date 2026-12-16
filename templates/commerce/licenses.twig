@@ -4,17 +4,19 @@
   title:'Meine Lizenzen', attach:'Kauf verknüpfen', link:'Signierter Kauflink', help:'Kopieren Sie den Wiederherstellungslink aus Ihrer Fonitas-Kauf-E-Mail. Er muss zur E-Mail Ihres lokalen Kontos gehören.',
   linked:'Lokal verknüpft', pending:'Nicht bestätigt', empty:'Noch keine verknüpften Käufe.', detail:'Lizenzdetails', invalid:'Ungültiger Kauflink.', not_found:'Kauf nicht verfügbar. Verwenden Sie gegebenenfalls einen neuen Wiederherstellungslink.',
   unavailable:'Lizenzdienst derzeit nicht verfügbar.', rate:'Zu viele Versuche.', back:'Zurück zu meinen Lizenzen', revoke:'Verknüpfung aufheben', revoke_help:'Dies widerruft nur den Zugriff dieses Dashboards, nicht die Lizenz selbst.',
-  reference:'Kaufreferenz', status:'Aktueller Lizenzstatus', edition:'Edition', model:'Abrechnungsmodell', issued:'Ausgestellt', runtime:'Laufzeit gültig bis', support:'Support gültig bis', notice:'Die Lizenzgültigkeit wird von Fonitas bestätigt; sie ist keine Rechnung oder Zahlungsbestätigung.', account:'Mein Konto'
+  reference:'Kaufreferenz', status:'Aktueller Lizenzstatus', edition:'Edition', model:'Abrechnungsmodell', issued:'Ausgestellt', runtime:'Laufzeit gültig bis', support:'Support gültig bis', notice:'Die Lizenzgültigkeit wird von Fonitas bestätigt; sie ist keine Rechnung oder Zahlungsbestätigung.', account:'Mein Konto',
+  billing:'Zahlung und Rechnungen', payment_status:'Status der Bestellung', amount:'Nettobetrag der Bestellung (nicht Rechnungsbetrag)', paid_at:'Bezahlt am', period:'Bezahlter Zeitraum bis', invoices:'Rechnungsreferenzen', no_invoices:'Keine Rechnungsreferenzen verfügbar.', truncated:'Die neuesten 100 Referenzen werden angezeigt.', open_invoice:'Rechnung öffnen', stripe_invoice:'Stripe-Rechnung öffnen', invoice:'Rechnung', subscription:'Abonnementstatus', renewal:'Kündigung zum Periodenende', yes:'Ja', no:'Nein', billing_not_found:'Zahlungsinformationen nicht verfügbar.', invalid_invoice:'Ungültige Rechnungsreferenz.', billing_back:'Zurück zu Zahlung und Rechnungen', read_only:'Nur Anzeige. Die Lizenzgültigkeit wird getrennt geprüft.'
 } : {
   title:'My licenses', attach:'Link purchase', link:'Signed purchase link', help:'Copy the recovery link from your Fonitas purchase email. It must match your local account email.',
   linked:'Linked locally', pending:'Not confirmed', empty:'No linked purchases yet.', detail:'License details', invalid:'Invalid purchase link.', not_found:'Purchase unavailable. Request a fresh recovery link if needed.',
   unavailable:'License service temporarily unavailable.', rate:'Too many attempts.', back:'Back to my licenses', revoke:'Unlink purchase', revoke_help:'This revokes dashboard access, not the license itself.',
-  reference:'Purchase reference', status:'Current license status', edition:'Edition', model:'Billing model', issued:'Issued', runtime:'Runtime valid until', support:'Support valid until', notice:'License validity is confirmed by Fonitas; it is not an invoice or payment confirmation.', account:'My account'
+  reference:'Purchase reference', status:'Current license status', edition:'Edition', model:'Billing model', issued:'Issued', runtime:'Runtime valid until', support:'Support valid until', notice:'License validity is confirmed by Fonitas; it is not an invoice or payment confirmation.', account:'My account',
+  billing:'Payment and invoices', payment_status:'Checkout status', amount:'Checkout net amount (not invoice total)', paid_at:'Paid at', period:'Paid period until', invoices:'Invoice references', no_invoices:'No invoice references available.', truncated:'Showing the latest 100 references.', open_invoice:'Open invoice', stripe_invoice:'Open Stripe invoice', invoice:'Invoice', subscription:'Subscription status', renewal:'Cancellation at period end', yes:'Yes', no:'No', billing_not_found:'Billing information unavailable.', invalid_invoice:'Invalid invoice reference.', billing_back:'Back to payment and invoices', read_only:'Read only. License validity is checked separately.'
 } %}
 {% block title %}{{ labels.title }} · Fonitas App Platform{% endblock %}
 {% block content %}
 <section class="commerce-panel">
-  <h1>{{ view == 'detail' ? labels.detail : labels.title }}</h1>
+  <h1>{{ view in ['detail','billing','invoice','subscription'] ? labels[view] : labels.title }}</h1>
   {% if view == 'list' %}
     <article class="offer-card">
       <h2>{{ labels.attach }}</h2>
@@ -43,11 +45,47 @@
       {% if purchase.runtime_until %}<dt>{{ labels.runtime }}</dt><dd>{{ purchase.runtime_until }}</dd>{% endif %}
       {% if purchase.support_until %}<dt>{{ labels.support }}</dt><dd>{{ purchase.support_until }}</dd>{% endif %}
     </dl>
+    <p><a href="/{{ lang }}/account/licenses/{{ purchase.license_id }}/billing">{{ labels.billing }}</a></p>
     <p>{{ labels.revoke_help }}</p>
     <form method="post" action="/{{ lang }}/account/licenses/{{ purchase.license_id }}/revoke">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit">{{ labels.revoke }}</button>
     </form>
+  {% elseif view == 'billing' %}
+    <p>{{ labels.read_only }}</p>
+    <dl class="account-data">
+      <dt>{{ labels.reference }}</dt><dd><code>{{ billing.checkout_id }}</code></dd>
+      <dt>{{ labels.payment_status }}</dt><dd>{{ billing.status }}</dd>
+      <dt>{{ labels.amount }}</dt><dd>{{ billing.checkout_net_amount }} {{ billing.currency }}</dd>
+      {% if billing.paid_at %}<dt>{{ labels.paid_at }}</dt><dd>{{ billing.paid_at }}</dd>{% endif %}
+      {% if billing.paid_period_until %}<dt>{{ labels.period }}</dt><dd>{{ billing.paid_period_until }}</dd>{% endif %}
+    </dl>
+    {% if billing.has_subscription %}<p><a href="/{{ lang }}/account/licenses/{{ billing.license_id }}/subscription">{{ labels.subscription }}</a></p>{% endif %}
+    <h2>{{ labels.invoices }}</h2>
+    {% for invoice in billing.invoices %}
+      <article class="offer-card">
+        <p><code>{{ invoice.id }}</code></p>
+        {% if invoice.paid_period_until %}<p>{{ labels.period }}: {{ invoice.paid_period_until }}</p>{% endif %}
+        <form method="post" action="/{{ lang }}/account/licenses/{{ billing.license_id }}/invoice">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="invoice_id" value="{{ invoice.id }}">
+          <button type="submit">{{ labels.open_invoice }}</button>
+        </form>
+      </article>
+    {% else %}<p>{{ labels.no_invoices }}</p>{% endfor %}
+    {% if billing.invoices_truncated %}<p>{{ labels.truncated }}</p>{% endif %}
+    <p><a href="/{{ lang }}/account/licenses/{{ billing.license_id }}">{{ labels.detail }}</a></p>
+  {% elseif view == 'invoice' %}
+    <p><code>{{ billing.invoice_id }}</code></p>
+    <p><a href="{{ billing.url }}" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ labels.stripe_invoice }}</a></p>
+    <p><a href="/{{ lang }}/account/licenses/{{ billing.license_id }}/billing">{{ labels.billing_back }}</a></p>
+  {% elseif view == 'subscription' %}
+    <p>{{ labels.read_only }}</p>
+    <dl class="account-data">
+      <dt>{{ labels.subscription }}</dt><dd>{{ billing.status }}</dd>
+      <dt>{{ labels.renewal }}</dt><dd>{{ billing.cancel_at_period_end ? labels.yes : labels.no }}</dd>
+    </dl>
+    <p><a href="/{{ lang }}/account/licenses/{{ billing.license_id }}/billing">{{ labels.billing_back }}</a></p>
   {% else %}
     <p role="status">{{ labels[view] }}</p>
     {% if license_id is defined %}

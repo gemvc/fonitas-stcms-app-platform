@@ -58,7 +58,7 @@ if ($path === '/api/v1/catalog/applications' && $method === 'GET') {
         'name' => 'Fixture app', 'offers' => [$paid, $free, $trial, ['id' => '99999999-9999-4999-8999-999999999999', 'title' => 'Unsupported legacy', 'checkout_ready' => true]],
     ]], ['page'=>1,'per_page'=>50,'total'=>1,'last_page'=>1]);
 }
-if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach|view|revoke)$#D', $path, $match) && $method === 'POST') {
+if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach|view|revoke|billing|invoice|subscription)$#D', $path, $match) && $method === 'POST') {
     $licenseId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     $signed = 'https://fonitas-fixture/api/v1/license/purchases/'.$licenseId.'?delivery=fixture&_expiration=9999999999&_hash=synthetic';
     if ($auth !== 'Bearer fpi_'.str_repeat('b',64) || $mode === 'revoked') { send(401); }
@@ -72,12 +72,28 @@ if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach
         if ($mode === 'grant_lost_response') { send(503); }
         http_response_code(204); exit;
     }
-    if (array_keys($body) !== ['grant_token']) { send(400); }
+    if (array_keys($body) !== ($match[2] === 'invoice' ? ['grant_token','invoice_id'] : ['grant_token'])) { send(400); }
     if ($match[2] === 'revoke') {
         if ($stored === $hash) { file_put_contents($grantFile,'revoked',LOCK_EX); }
         http_response_code(204); exit;
     }
     if ($stored !== $hash) { send(404); }
+    if ($match[2] === 'billing') {
+        send(200, [
+            'license_id'=>$licenseId, 'checkout_id'=>ORDER, 'application_id'=>$mode === 'foreign_billing' ? OTHER : APP,
+            'status'=>'PAID', 'provider'=>'STRIPE', 'currency'=>'EUR', 'checkout_net_amount'=>'10.0000',
+            'paid_at'=>'2026-12-01T00:00:00+00:00', 'paid_period_until'=>'2027-01-01T00:00:00+00:00',
+            'has_subscription'=>true, 'invoices'=>[['id'=>'in_fixture_1','paid_period_until'=>'2027-01-01T00:00:00+00:00']],
+            'invoices_truncated'=>false, 'customer_id'=>'cus_private_fixture',
+        ]);
+    }
+    if ($match[2] === 'invoice') {
+        if ($body['invoice_id'] !== 'in_fixture_1') { send(404); }
+        send(200, ['license_id'=>$licenseId,'invoice_id'=>'in_fixture_1','url'=>$mode === 'invalid_invoice_url' ? 'https://invoice.stripe.com.evil.example/i/fixture' : 'https://invoice.stripe.com/i/fixture']);
+    }
+    if ($match[2] === 'subscription') {
+        send(200, ['license_id'=>$licenseId,'status'=>'active','cancel_at_period_end'=>true,'subscription_id'=>'sub_private_fixture']);
+    }
     send(200, [
         'id' => $licenseId, 'application_id' => $mode === 'foreign_grant' ? OTHER : APP,
         'checkout_id' => ORDER, 'validity' => ['status' => $mode === 'expired_grant_license' ? 'EXPIRED' : 'ACTIVE', 'application_id' => APP, 'edition_id' => 'standard', 'runtime_valid_until' => '2027-01-01T00:00:00+00:00'],
