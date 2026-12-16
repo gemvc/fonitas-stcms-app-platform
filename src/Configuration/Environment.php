@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fonitas\Platform\Configuration;
+
+use RuntimeException;
+use Symfony\Component\Dotenv\Dotenv;
+
+final class Environment
+{
+    /** Load trusted deployment configuration; the process environment takes precedence. */
+    public static function load(string $root): void
+    {
+        if (is_file($root . '/.env')) {
+            (new Dotenv())->loadEnv($root . '/.env');
+        }
+        foreach (['APP_ENV', 'STCMS_AUTH_ENABLED', 'STCMS_SESSION_COOKIE_SECURE',
+            'DEFAULT_LANGUAGE', 'API_BASE_URL', 'VITE_BASE_URL'] as $name) {
+            $value = getenv($name);
+            if ($value !== false) {
+                $_ENV[$name] = $_SERVER[$name] = $value;
+            }
+        }
+
+        // Do not enable STCMS's upstream login bridge or development error pages.
+        foreach (['APP_ENV' => 'production', 'STCMS_AUTH_ENABLED' => 'false',
+            'STCMS_SESSION_COOKIE_SECURE' => 'true'] as $name => $expected) {
+            if (self::value($name, $expected) !== $expected) {
+                throw new RuntimeException('Unsupported scaffold configuration.');
+            }
+            $_ENV[$name] = $_SERVER[$name] = $expected;
+        }
+
+        $url = self::value('API_BASE_URL', 'https://api.fonitas.com');
+        $parts = parse_url($url);
+        if (!filter_var($url, FILTER_VALIDATE_URL) || !is_array($parts)
+            || ($parts['scheme'] ?? '') !== 'https' || isset($parts['user'])
+            || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+            throw new RuntimeException('API_BASE_URL must be a trusted HTTPS base URL.');
+        }
+        $_ENV['API_BASE_URL'] = $_SERVER['API_BASE_URL'] = $url;
+        $default = self::value('DEFAULT_LANGUAGE', 'en');
+        if (!preg_match('/^[a-z]{2}(?:-[a-zA-Z]{2})?$/D', $default)
+            || !is_file($root . '/pages/' . $default . '/index.twig')) {
+            throw new RuntimeException('Invalid default language.');
+        }
+        $_ENV['DEFAULT_LANGUAGE'] = $_SERVER['DEFAULT_LANGUAGE'] = $default;
+    }
+
+    public static function value(string $name, string $default = ''): string
+    {
+        $value = getenv($name);
+        return $value !== false ? $value : (string) ($_ENV[$name] ?? $_SERVER[$name] ?? $default);
+    }
+}

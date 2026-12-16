@@ -1,0 +1,10 @@
+{% extends 'themes/default/layout.twig' %}
+{% import 'details.twig' as details %}
+{% block title %}Welcome · Fonitas App Platform{% endblock %}
+{% block content %}
+    <section class="intro">
+        <h1>Welcome to your application website.</h1>
+        <p>This starter website is served from your own installation. Customize the theme and content for your application.</p>
+        {{ details.panel('About this installation', 'The public website is available. Customer accounts, billing and support are not enabled in this scaffold.') }}
+    </section>
+{% endblock %}

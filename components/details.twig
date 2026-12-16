@@ -1,0 +1,5 @@
+{% macro panel(label, detail) %}
+<div class="details" data-details data-label="{{ label|e('html_attr') }}" data-detail="{{ detail|e('html_attr') }}">
+    <details><summary>{{ label }}</summary><p>{{ detail }}</p></details>
+</div>
+{% endmacro %}

@@ -1,6 +1,6 @@
 # Architecture and MVP scope
 
-Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). No runtime application or production integration has been implemented in this repository.
+Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). Phase 2 introduces the local runtime scaffold; see [Scaffold installation](scaffold-installation.md). No production integration has been implemented.
 
 ## Purpose
 
@@ -45,7 +45,7 @@ The application owner controls the local account database and authentication mai
 | Support | Application-owned ticket lifecycle and messages |
 | Mail | Application-owned authentication emails and app-specific notifications |
 
-These are proposed boundaries, not yet directory names or deployed services. Organize implementation by use case and maintain clear contracts between modules.
+The scaffold implements Installation & configuration and Website & content under src; the remaining boundaries are future modules. Organize implementation by use case and maintain clear contracts between modules.
 
 ## MVP delivery sequence
 
