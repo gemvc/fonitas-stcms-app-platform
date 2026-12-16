@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fonitas\Platform\Website;
+
+use Gemvc\Stcms\Core\Application;
+use Gemvc\Stcms\Core\MultilingualRouter;
+use Gemvc\Stcms\Core\Request;
+use Gemvc\Stcms\Core\Response;
+
+final class PublicRouter extends MultilingualRouter
+{
+    public function __construct(private readonly string $root, private readonly array $publicLanguages)
+    {
+        parent::__construct($publicLanguages);
+    }
+
+    public function handle(Request $request, Application $app): Response
+    {
+        $path = $request->getPath();
+        if ($path === '/') {
+            return (new Response())->redirect('/' . $_ENV['DEFAULT_LANGUAGE'] . '/');
+        }
+        // Only published language pages are routable, never arbitrary Twig loader paths.
+        if (!preg_match('#^/([a-z]{2}(?:-[a-zA-Z]{2})?)(?:/[a-zA-Z0-9_-]+)*/?$#D', $path, $match)
+            || !in_array($match[1], $this->publicLanguages, true)) {
+            return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
+        }
+        $page = $this->root . '/pages/' . trim($path, '/');
+        if (!is_file($page . '.twig') && !is_file($page . '/index.twig')) {
+            return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
+        }
+        return parent::handle($request, $app);
+    }
+}

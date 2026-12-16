@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{ lang|e('html_attr') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Fonitas App Platform{% endblock %}</title>
+    {{ vite_assets() }}
+</head>
+<body>
+<header class="site-header">
+    <a class="brand" href="/{{ lang }}/">Fonitas App Platform</a>
+    <nav aria-label="{{ lang == 'de' ? 'Sprache' : 'Language' }}">
+        <a href="/en/" lang="en" {% if lang == 'en' %}aria-current="page"{% endif %}>EN</a>
+        <a href="/de/" lang="de" {% if lang == 'de' %}aria-current="page"{% endif %}>DE</a>
+    </nav>
+</header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

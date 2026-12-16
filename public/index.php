@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\Installation\MySqlConnection;
+use Fonitas\Platform\Installation\Schema;
+use Fonitas\Platform\Website\AssetManifest;
+use Fonitas\Platform\Website\PublicRouter;
+use Gemvc\Stcms\Core\Bootstrap;
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+header('Cache-Control: no-store');
+if ($method !== 'GET' && $method !== 'HEAD') {
+    header('Allow: GET, HEAD');
+    http_response_code(405);
+    exit;
+}
+if ($path === '/health/live') {
+    header('Content-Type: application/json');
+    echo '{"status":"alive"}';
+    exit;
+}
+
+try {
+    Environment::load($root);
+    if ($path === '/health/ready') {
+        $ready = AssetManifest::isReady($root) && (new Schema(MySqlConnection::open(), $root))->isReady();
+        header('Content-Type: application/json');
+        http_response_code($ready ? 200 : 503);
+        echo $ready ? '{"status":"ready"}' : '{"status":"not_ready"}';
+        exit;
+    }
+    if (!AssetManifest::isReady($root)) {
+        throw new RuntimeException('Built assets missing.');
+    }
+    $bootstrap = new Bootstrap($root);
+    $router = new PublicRouter($root, $bootstrap->getSupportedLanguages());
+    $bootstrap->createApplication($router)->run();
+} catch (Throwable $error) {
+    error_log('Fonitas bootstrap/readiness failed: ' . get_class($error));
+    http_response_code(503);
+    header('Content-Type: application/json');
+    echo '{"status":"not_ready"}';
+}
