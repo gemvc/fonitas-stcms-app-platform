@@ -1,6 +1,6 @@
 # Architecture and MVP scope
 
-Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe is the next qualification gate. See [Foundation and contract review](foundation-review.md). No runtime application or production integration has been implemented in this repository.
+Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). No runtime application or production integration has been implemented in this repository.
 
 ## Purpose
 
