@@ -34,7 +34,18 @@ denied() {
   [[ "$status" == 400 || "$status" == 403 || "$status" == 404 ]]
 }
 
-docker compose up -d --build web
+retry() {
+  local attempt
+  for attempt in 1 2 3; do
+    if "$@"; then return 0; fi
+    if [[ "$attempt" != 3 ]]; then sleep "$((attempt * 10))"; fi
+  done
+  return 1
+}
+# Container registry failures should not be confused with application failures.
+retry docker compose pull db mailpit
+retry docker compose build web
+docker compose up -d --no-build web
 for attempt in $(seq 1 60); do
   if curl --silent --fail --max-time 2 "$base/health/live" >/dev/null; then break; fi
   sleep 2

@@ -14,6 +14,8 @@ jobs:
         php: ['8.4', '8.5']
     env:
       PHP_VERSION: ${{ matrix.php }}
+      # Docker's official public mirror; avoids shared Docker Hub runner throttling.
+      MYSQL_IMAGE: public.ecr.aws/docker/library/mysql:8.4
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
@@ -26,5 +28,6 @@ jobs:
       - run: composer install --no-interaction --no-plugins --no-scripts
       - run: composer check-platform-reqs
       - run: php tests/configuration.php
+      - run: php tests/identity-unit.php
       - run: composer audit --locked
       - run: bash tests/http-smoke.sh

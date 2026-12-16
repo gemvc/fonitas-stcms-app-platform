@@ -44,6 +44,12 @@ grep -q 'If the address is eligible' "$tmp/body"
 run_worker
 [[ "$(mail_count)" == 1 ]]
 verify_token="$(latest_token)"
+docker compose exec -T web php -r '
+require "vendor/autoload.php";
+$p=Fonitas\Platform\Installation\MySqlConnection::open();
+$row=$p->query("SELECT u.password_hash,t.token_hash FROM identity_users u JOIN identity_tokens t ON t.user_id=u.id")->fetch(PDO::FETCH_ASSOC);
+if ($row["password_hash"]!==null || !hash_equals(hash("sha256",$argv[1]),$row["token_hash"])) {exit(1);}
+' "$verify_token"
 page 200 /en/auth/login "$jar"
 post 401 /en/auth/login "$jar" "$(csrf)" --data-urlencode "email=$email" --data-urlencode "password=$password"
 
@@ -122,6 +128,13 @@ page 200 /en/account/owner "$jar"
 grep -q 'Owner access' "$tmp/body"
 post 303 /en/auth/logout "$jar" "$(csrf)"
 page 303 /en/account "$jar"
+
+# Confirm the per-address login limiter independently of identity existence.
+page 200 /en/auth/login "$second"
+for attempt in $(seq 1 8); do
+  post 401 /en/auth/login "$second" "$(csrf)" --data-urlencode 'email=limited@example.test' --data-urlencode 'password=invalid-password'
+done
+post 429 /en/auth/login "$second" "$(csrf)" --data-urlencode 'email=limited@example.test' --data-urlencode 'password=invalid-password'
 
 # No email tokens in the built-in access log; the upstream bridge stays disabled.
 logs="$(docker compose logs web)"

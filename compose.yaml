@@ -1,7 +1,7 @@
 # Local development and CI fixture only. Do not deploy this file to a public server.
 services:
   db:
-    image: mysql:8.4
+    image: ${MYSQL_IMAGE:-mysql:8.4}
     environment:
       MYSQL_DATABASE: fonitas
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
@@ -14,7 +14,7 @@ services:
       timeout: 3s
       retries: 40
   mailpit:
-    image: axllent/mailpit:v1.27.4
+    image: ghcr.io/axllent/mailpit:v1.27.4
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
   web:
