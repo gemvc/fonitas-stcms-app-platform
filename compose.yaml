@@ -23,6 +23,7 @@ services:
       context: .
       args:
         PHP_VERSION: ${PHP_VERSION:-8.4}
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
     environment: &runtime_environment
       FONITAS_ENV: development
       APP_ENV: production
