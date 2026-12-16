@@ -1,6 +1,6 @@
 # Architecture and MVP scope
 
-Status: proposed baseline for review. No runtime application or production integration has been implemented in this repository.
+Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). No runtime application or production integration has been implemented in this repository.
 
 ## Purpose
 
@@ -25,7 +25,8 @@ The application owner controls the local account database and authentication mai
 - Modular monolith: one deployable application with explicit internal application modules. No initial microservice proliferation.
 - STCMS and GEMVC packages remain separately versioned and reusable; Fonitas business rules belong in this repository.
 - Composer-installed STCMS, with Twig layouts, themes, language-specific content, and React for interactive features. Avoid forking the packages or reintroducing Guzzle.
-- Use an already released, compatible GEMVC runtime; no GEMVC Core v6 project is required by this milestone. Exact runtime and PHP version floor are pending compatibility checks.
+- Use the released GEMVC Core 5.22.6 compatibility baseline and PHP 8.4/8.5. No GEMVC Core v6 work.
+- Production/self-hosted baseline: Apache HTTP Server 2.4 with PHP, and MySQL 8.4 LTS (InnoDB, utf8mb4, PDO MySQL), one app-owned database per installation. No SQLite dependency or fallback. Apache's document root must be the project's public/ directory; private configuration, application code, dependencies and data remain outside it. Qualify actual Apache routing and MySQL connectivity before calling the scaffold runnable.
 - Configure service upstreams explicitly on the server. Do not expose a generic proxy or permit client-selected upstream URLs. Select the Message Engine profile only after verifying that the service actually supports it.
 - Reuse STCMS 2.0.0 session boundary and CSRF facilities where applicable; its built-in JSON auth bridge is opt-in and does not provide an identity provider, MFA, token refresh or upstream token revocation.
 - Implement account authentication and account email workflows locally. Never render service credentials, session secrets or bearer tokens into HTML or JavaScript; preserve backend authorization checks.
@@ -49,7 +50,7 @@ These are proposed boundaries, not yet directory names or deployed services. Org
 ## MVP delivery sequence
 
 1. **Foundation and contract review.** Inspect the current central backend APIs, select a compatible GEMVC runtime, define identity and installation trust boundaries, and agree on datastore/migration approach. Document which API contracts are ready, partial or missing.
-2. **Runnable scaffold.** Composer-installed STCMS, configuration, front controller, Twig layouts, themes, React/Vite assets, multilingual routing, health checks and a reproducible installation. Verify package resolution and runtime compatibility.
+2. **Runnable scaffold.** Composer-installed STCMS, configuration, front controller, Twig layouts, themes, React/Vite assets, multilingual routing, health checks and a reproducible Apache/MySQL installation. Verify package resolution and actual Apache/PHP/MySQL runtime compatibility.
 3. **Local identity.** Application account registration, verification, login/logout and reset, local mail delivery, server-side authorization, sessions and CSRF protections.
 4. **Customer flow.** Public application site and authenticated dashboard; connect verified central purchase and entitlement workflows. Test against a controlled backend before production credentials.
 5. **Application management and support.** Owner/admin settings, local customers, application-specific tickets and support workflows.
@@ -69,8 +70,7 @@ Keep architecture decisions in this repository. Implement small reviewable pull 
 
 ## Decisions still to be made
 
-- Compatible GEMVC Core version and supported runtime/PHP floor.
-- Data persistence and migrations, installation/runtime and update strategy.
+- Apache/PHP deployment configuration, MySQL migration implementation and installation/update strategy (Apache, MySQL and no SQLite already approved).
 - Local customer-to-central identity/entitlement linkage and installation credentials, based on the actual Symfony API contracts.
 - Specific email provider, mail templates and delivery configuration.
 - First pilot application and acceptance tests.
