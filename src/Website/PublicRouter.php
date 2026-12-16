@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Website;
 
+use Fonitas\Platform\Identity\IdentityController;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\MultilingualRouter;
 use Gemvc\Stcms\Core\Request;
@@ -19,6 +20,10 @@ final class PublicRouter extends MultilingualRouter
     public function handle(Request $request, Application $app): Response
     {
         $path = $request->getPath();
+        $identity = IdentityController::route($path);
+        if ($identity !== null && in_array($identity[0], $this->publicLanguages, true)) {
+            return (new IdentityController($this->root))->handle($request, $app, $identity[0], $identity[1]);
+        }
         if ($path === '/') {
             return (new Response())->redirect('/' . $_ENV['DEFAULT_LANGUAGE'] . '/');
         }

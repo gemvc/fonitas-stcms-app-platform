@@ -1,5 +1,6 @@
 ARG PHP_VERSION=8.4
-FROM node:22-bookworm-slim AS assets
+ARG IMAGE_REGISTRY=docker.io/library
+FROM ${IMAGE_REGISTRY}/node:22-bookworm-slim AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -7,8 +8,8 @@ COPY vite.config.js ./
 COPY assets ./assets
 RUN npm run build
 
-FROM composer:2 AS composer_binary
-FROM php:${PHP_VERSION}-apache
+FROM ${IMAGE_REGISTRY}/composer:2 AS composer_binary
+FROM ${IMAGE_REGISTRY}/php:${PHP_VERSION}-apache
 WORKDIR /var/www/fonitas
 RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip \

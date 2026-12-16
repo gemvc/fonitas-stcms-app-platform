@@ -8,34 +8,58 @@ use PDO;
 use RuntimeException;
 use Throwable;
 
-/**
- * Phase 2 owns only installation state. MySQL DDL is not transactional;
- * repeatable DDL and a transactional journal entry allow recovery on retry.
- */
+/** Immutable ordered, checksummed, repeatable MySQL migrations. */
 final class Schema
 {
-    public const VERSION = '001_foundation';
+    private const VERSIONS = [
+        '001_foundation',
+        '002_identity_users',
+        '003_identity_tokens',
+        '004_identity_rate_limits',
+        '005_identity_mail_jobs',
+    ];
 
     public function __construct(private readonly PDO $pdo, private readonly string $root)
     {
     }
 
-    private function migration(): string
+    private function migration(string $version): string
     {
-        $sql = file_get_contents($this->root . '/database/migrations/' . self::VERSION . '.sql');
+        $sql = file_get_contents($this->root . '/database/migrations/' . $version . '.sql');
         if ($sql === false || $sql === '') {
             throw new RuntimeException('Migration missing.');
         }
         return $sql;
     }
 
+    /** Return the size of the validated prefix; refuse drift or unknown versions. */
+    private function appliedCount(): int
+    {
+        $entries = $this->pdo->query('SELECT version, checksum FROM platform_schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($entries as $i => $entry) {
+            $version = self::VERSIONS[$i] ?? null;
+            if ($version === null || $entry['version'] !== $version
+                || !hash_equals(hash('sha256', $this->migration($version)), $entry['checksum'])) {
+                throw new RuntimeException('Incompatible migration history.');
+            }
+        }
+        if ($entries !== [] && (int) $this->pdo->query('SELECT COUNT(*) FROM platform_installation WHERE id = 1')->fetchColumn() !== 1) {
+            throw new RuntimeException('Foundation installation marker missing.');
+        }
+        return count($entries);
+    }
+
     public function isReady(): bool
     {
-        $entries = $this->pdo->query('SELECT version, checksum FROM platform_schema_migrations')->fetchAll(PDO::FETCH_ASSOC);
-        return count($entries) === 1
-            && $entries[0]['version'] === self::VERSION
-            && hash_equals(hash('sha256', $this->migration()), $entries[0]['checksum'])
-            && (int) $this->pdo->query('SELECT COUNT(*) FROM platform_installation WHERE id = 1')->fetchColumn() === 1;
+        if ($this->appliedCount() !== count(self::VERSIONS)) {
+            return false;
+        }
+        // Verify required tables and columns exist even if someone manually dropped a table.
+        $this->pdo->query('SELECT id,email,password_hash,verified_at,role,auth_version FROM identity_users LIMIT 0');
+        $this->pdo->query('SELECT user_id,purpose,token_hash,expires_at FROM identity_tokens LIMIT 0');
+        $this->pdo->query('SELECT scope_hash,window_start,hits FROM identity_rate_limits LIMIT 0');
+        $this->pdo->query('SELECT id,email,language,purpose,attempts,available_at FROM identity_mail_jobs LIMIT 0');
+        return true;
     }
 
     public function install(): void
@@ -53,21 +77,19 @@ final class Schema
                 checksum CHAR(64) NOT NULL,
                 installed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci');
-            $entries = $this->pdo->query('SELECT version, checksum FROM platform_schema_migrations')->fetchAll(PDO::FETCH_ASSOC);
-            if ($entries !== []) {
-                if (!$this->isReady()) {
-                    throw new RuntimeException('Incompatible or incomplete recorded migration.');
+            $applied = $this->appliedCount();
+            foreach (array_slice(self::VERSIONS, $applied) as $version) {
+                $sql = $this->migration($version);
+                // MySQL DDL commits implicitly. Each file contains one idempotent DDL statement.
+                $this->pdo->exec($sql);
+                $this->pdo->beginTransaction();
+                if ($version === '001_foundation') {
+                    $this->pdo->exec('INSERT INTO platform_installation (id) VALUES (1) ON DUPLICATE KEY UPDATE id = 1');
                 }
-                return;
+                $statement = $this->pdo->prepare('INSERT INTO platform_schema_migrations (version, checksum) VALUES (?, ?)');
+                $statement->execute([$version, hash('sha256', $sql)]);
+                $this->pdo->commit();
             }
-
-            $sql = $this->migration();
-            $this->pdo->exec($sql);
-            $this->pdo->beginTransaction();
-            $this->pdo->exec('INSERT INTO platform_installation (id) VALUES (1) ON DUPLICATE KEY UPDATE id = 1');
-            $statement = $this->pdo->prepare('INSERT INTO platform_schema_migrations (version, checksum) VALUES (?, ?)');
-            $statement->execute([self::VERSION, hash('sha256', $sql)]);
-            $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();

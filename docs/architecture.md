@@ -1,6 +1,6 @@
 # Architecture and MVP scope
 
-Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). Phase 2 introduces the local runtime scaffold; see [Scaffold installation](scaffold-installation.md). No production integration has been implemented.
+Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). Phase 2 introduces the local runtime scaffold; see [Scaffold installation](scaffold-installation.md). Phase 3 adds local email-first identity, SMTP queue, and account sessions; see [Local identity](local-identity.md). No production integration has been implemented.
 
 ## Purpose
 
@@ -45,7 +45,7 @@ The application owner controls the local account database and authentication mai
 | Support | Application-owned ticket lifecycle and messages |
 | Mail | Application-owned authentication emails and app-specific notifications |
 
-The scaffold implements Installation & configuration and Website & content under src; the remaining boundaries are future modules. Organize implementation by use case and maintain clear contracts between modules.
+The scaffold implements Installation & configuration and Website & content under src. Phase 3 implements Identity and Mail under src. The remaining boundaries are future modules. Organize implementation by use case and maintain clear contracts between modules.
 
 ## MVP delivery sequence
 
@@ -72,7 +72,7 @@ Keep architecture decisions in this repository. Implement small reviewable pull 
 
 - Apache/PHP deployment configuration, MySQL migration implementation and installation/update strategy (Apache, MySQL and no SQLite already approved).
 - Local customer-to-central identity/entitlement linkage and installation credentials, based on the actual Symfony API contracts.
-- Specific email provider, mail templates and delivery configuration.
+- Production SMTP provider and real installation credentials; Phase 3 supports owner-configured SMTPS and an isolated local Mailpit fixture.
 - First pilot application and acceptance tests.
 
 This architecture is a starting point for discussion in the new project; it is not authorization to create production credentials, deploy services, or change the central Fonitas backend.

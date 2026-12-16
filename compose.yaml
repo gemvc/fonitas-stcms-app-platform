@@ -1,7 +1,7 @@
 # Local development and CI fixture only. Do not deploy this file to a public server.
 services:
   db:
-    image: mysql:8.4
+    image: ${MYSQL_IMAGE:-mysql:8.4}
     environment:
       MYSQL_DATABASE: fonitas
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
@@ -13,24 +13,44 @@ services:
       interval: 3s
       timeout: 3s
       retries: 40
+  mailpit:
+    image: ghcr.io/axllent/mailpit:v1.27.4
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
   web:
     image: fonitas-platform:local-${PHP_VERSION:-8.4}
     build:
       context: .
       args:
         PHP_VERSION: ${PHP_VERSION:-8.4}
-    environment:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
+    environment: &runtime_environment
       FONITAS_ENV: development
       APP_ENV: production
       DB_HOST: db
       DB_NAME: fonitas
       DB_USER: fonitas_runtime
       DB_PASSWORD: dev-runtime-only
+      APP_PUBLIC_URL: http://localhost:${FONITAS_PORT:-8080}
+      MAILER_DSN: smtp://mailpit:1025
+      MAIL_FROM: accounts@example.test
     ports:
       - "127.0.0.1:${FONITAS_PORT:-8080}:80"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+  worker:
+    profiles: [tools]
+    image: fonitas-platform:local-${PHP_VERSION:-8.4}
+    environment: *runtime_environment
+    command: ["sh", "-c", "while true; do php bin/mail-worker.php; sleep 5; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
   installer:
     profiles: [tools]
     image: fonitas-platform:local-${PHP_VERSION:-8.4}

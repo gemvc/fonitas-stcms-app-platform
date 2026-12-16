@@ -19,3 +19,16 @@ p { max-width: 60ch; color: #435665; }
 button, summary { cursor: pointer; color: #14526b; font: inherit; font-weight: 700; }
 button { border: 0; border-radius: .4rem; background: #eaf3f7; padding: .8rem 1rem; }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #167b9b; outline-offset: 3px; }
+
+.identity-panel { max-width: 34rem; margin-inline: auto; padding: clamp(1.5rem, 4vw, 2.75rem); background: white; border: 1px solid #dfe7ed; border-radius: 1rem; }
+.identity-panel h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); max-width: none; }
+.identity-panel form { display: grid; gap: .65rem; margin-block: 1.4rem; }
+.identity-panel label { font-weight: 650; }
+.identity-panel input:not([type="hidden"]) { width: 100%; padding: .8rem; border: 1px solid #9aadb8; border-radius: .4rem; color: inherit; font: inherit; }
+.identity-panel input:focus-visible { outline: 3px solid #167b9b; outline-offset: 2px; }
+.identity-panel form button { margin-top: .55rem; background: #14526b; color: #fff; }
+.identity-panel form p { font-size: .875rem; margin: 0 0 .4rem; }
+.identity-notice { background: #eaf3f7; border-left: 3px solid #14526b; padding: .8rem; }
+.identity-links { flex-wrap: wrap; font-size: .95rem; }
+.account-data dt { font-weight: 700; }
+.account-data dd { margin: 0 0 1rem; overflow-wrap: anywhere; }
