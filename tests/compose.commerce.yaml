@@ -1,0 +1,16 @@
+# CI-only HTTPS Fonitas fixture (no production access).
+services:
+  web:
+    environment:
+      API_BASE_URL: https://fonitas-fixture/api/v1
+    volumes:
+      - ${FONITAS_FIXTURE_CA}:/usr/local/share/ca-certificates/fonitas-fixture.crt:ro
+    command: ["sh", "-c", "update-ca-certificates && exec apache2-foreground"]
+  fonitas-fixture:
+    image: fonitas-platform:local-${PHP_VERSION:-8.4}
+    environment:
+      FIXTURE_ORIGIN: http://localhost:${FONITAS_PORT:-18080}
+    volumes:
+      - ./tests/fixtures/fonitas:/fixture:ro
+      - ${FONITAS_FIXTURE_CERT_DIR}:/fixture-certs:ro
+    command: ["sh", "-c", "a2enmod ssl rewrite && cp /fixture/apache.conf /etc/apache2/sites-available/000-default.conf && exec apache2-foreground"]

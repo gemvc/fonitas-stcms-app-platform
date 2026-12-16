@@ -17,6 +17,7 @@ final class Schema
         '003_identity_tokens',
         '004_identity_rate_limits',
         '005_identity_mail_jobs',
+        '006_commerce_checkout_attempts',
     ];
 
     public function __construct(private readonly PDO $pdo, private readonly string $root)
@@ -59,6 +60,7 @@ final class Schema
         $this->pdo->query('SELECT user_id,purpose,token_hash,expires_at FROM identity_tokens LIMIT 0');
         $this->pdo->query('SELECT scope_hash,window_start,hits FROM identity_rate_limits LIMIT 0');
         $this->pdo->query('SELECT id,email,language,purpose,attempts,available_at FROM identity_mail_jobs LIMIT 0');
+        $this->pdo->query('SELECT id,customer_id,application_id,offer_id,buyer_email,idempotency_key,central_checkout_id,provider,created_at,accepted_at FROM commerce_checkout_attempts LIMIT 0');
         return true;
     }
 

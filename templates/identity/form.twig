@@ -53,6 +53,7 @@
         {% elseif action == 'owner' %}
             <a href="/{{ lang }}/account">{{ labels.account }}</a>
         {% endif %}
+        <a href="/{{ lang }}/account/commerce">{{ de ? 'Checkout-Vorgänge' : 'Checkout attempts' }}</a>
         <form method="post" action="/{{ lang }}/auth/logout">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <button type="submit">{{ labels.logout }}</button>

@@ -32,3 +32,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .identity-links { flex-wrap: wrap; font-size: .95rem; }
 .account-data dt { font-weight: 700; }
 .account-data dd { margin: 0 0 1rem; overflow-wrap: anywhere; }
+
+.commerce-panel { max-width: 62rem; margin: 2rem auto; padding: 1.5rem; }
+.offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.offer-card { border: 1px solid #d5dce5; border-radius: .75rem; padding: 1.25rem; margin-bottom: 1rem; overflow-wrap: anywhere; }
+.offer-price { font-size: 1.5rem; font-weight: 650; }
+.offer-price small { font-size: .9rem; font-weight: 400; }
+.offer-card button { padding: .65rem 1rem; background: #193449; color: white; border-radius: .4rem; cursor: pointer; }

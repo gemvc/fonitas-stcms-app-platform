@@ -1,0 +1,96 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set labels = de ? {
+    catalogue: 'Shop', history: 'Checkout-Vorgänge', receipt: 'Checkout-Referenz',
+    unavailable: 'Shop derzeit nicht verfügbar', not_found: 'Angebot nicht verfügbar', rate: 'Zu viele Versuche',
+    base: 'Grundpreis', discount: 'Angekündigter Rabatt', support: 'Jährlicher Support',
+    trial: 'Testtage', seats: 'Plätze', devices: 'Geräte je Platz', platform: 'Plattformen',
+    continue: 'Weiter zu Fonitas Checkout', login: 'Anmelden', reference: 'Referenz',
+    final: 'Endpreis, Steuern, Rabatte und Berechtigungen werden ausschließlich durch Fonitas festgelegt.',
+    empty: 'Aktuell keine Angebote verfügbar.', no_history: 'Noch keine Checkout-Vorgänge.',
+    disclaimer: 'Dies sind lokale Checkout-Vorgänge, keine bestätigten Käufe, Rechnungen oder Lizenzen.',
+    pending: 'Noch keine zentrale Referenz gespeichert. Starten Sie das gleiche Angebot erneut, um den Vorgang fortzusetzen.',
+    accepted: 'Zentrale Referenz erhalten. Dies ist keine Zahlungs- oder Lizenzbestätigung.',
+    email: 'Prüfen Sie Ihre E-Mails von Fonitas für den nächsten Schritt.',
+    stripe: 'Sicheren Stripe-Checkout öffnen', retry: 'Zum Shop', account: 'Mein Konto',
+    offer: 'Angebot', created: 'Erstellt (Serverzeit)'
+} : {
+    catalogue: 'Store', history: 'Checkout attempts', receipt: 'Checkout reference',
+    unavailable: 'Store temporarily unavailable', not_found: 'Offer unavailable', rate: 'Too many attempts',
+    base: 'Base price', discount: 'Advertised discount', support: 'Annual support',
+    trial: 'Trial days', seats: 'Seats', devices: 'Devices per seat', platform: 'Platforms',
+    continue: 'Continue to Fonitas checkout', login: 'Sign in', reference: 'Reference',
+    final: 'Final price, taxes, discounts and entitlements are determined exclusively by Fonitas.',
+    empty: 'No offers currently available.', no_history: 'No checkout attempts yet.',
+    disclaimer: 'These are local checkout attempts, not confirmed purchases, invoices or licenses.',
+    pending: 'No central reference saved yet. Start the same offer again to resume the attempt.',
+    accepted: 'Central reference received. This is not a payment or license confirmation.',
+    email: 'Check your Fonitas email for the next step.',
+    stripe: 'Open secure Stripe checkout', retry: 'Back to store', account: 'My account',
+    offer: 'Offer', created: 'Created (server time)'
+} %}
+{% set periods = de ? {ONE_TIME:'einmalig',MONTHLY:'monatlich',QUARTERLY:'vierteljährlich',SEMIANNUAL:'halbjährlich',YEARLY:'jährlich'} : {ONE_TIME:'one-time',MONTHLY:'monthly',QUARTERLY:'quarterly',SEMIANNUAL:'semiannual',YEARLY:'yearly'} %}
+{% block title %}{{ labels[view] }} · Fonitas App Platform{% endblock %}
+{% block content %}
+<section class="commerce-panel">
+    <h1>{{ labels[view] }}{% if view == 'catalogue' %} · {{ application }}{% endif %}</h1>
+    {% if view == 'catalogue' %}
+        <p>{{ labels.final }}</p>
+        <div class="offer-grid">
+            {% for offer in offers %}
+                <article class="offer-card">
+                    <h2>{{ offer.title }}</h2>
+                    <p class="offer-price">{{ offer.price }} <small> · {{ periods[offer.period] }}</small></p>
+                    {% if offer.discount > 0 %}<p>{{ labels.discount }}: {{ offer.discount }}%</p>{% endif %}
+                    <dl class="account-data">
+                        <dt>{{ labels.seats }}</dt><dd>{{ offer.seats }}</dd>
+                        <dt>{{ labels.devices }}</dt><dd>{{ offer.devices }}</dd>
+                        <dt>{{ labels.platform }}</dt><dd>{{ offer.platforms|join(', ') }}</dd>
+                        {% if offer.support is not null %}<dt>{{ labels.support }}</dt><dd>{{ offer.support }}</dd>{% endif %}
+                        {% if offer.trial_days is not null %}<dt>{{ labels.trial }}</dt><dd>{{ offer.trial_days }}</dd>{% endif %}
+                    </dl>
+                    {% if signed_in %}
+                        <form method="post" action="/{{ lang }}/shop/checkout">
+                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                            <input type="hidden" name="offer_id" value="{{ offer.id }}">
+                            <button type="submit">{{ labels.continue }}</button>
+                        </form>
+                    {% else %}
+                        <a href="/{{ lang }}/auth/login">{{ labels.login }}</a>
+                    {% endif %}
+                </article>
+            {% else %}
+                <p>{{ labels.empty }}</p>
+            {% endfor %}
+        </div>
+    {% elseif view == 'history' %}
+        <p>{{ labels.disclaimer }}</p>
+        {% for attempt in attempts %}
+            <article class="offer-card">
+                <p>{{ labels.offer }}: <code>{{ attempt.offer_id }}</code></p>
+                <p>{{ labels.created }}: {{ attempt.created_at }}</p>
+                {% if attempt.central_checkout_id %}
+                    <p>{{ labels.reference }}: <code>{{ attempt.central_checkout_id }}</code></p>
+                    <p>{{ labels.accepted }}</p>
+                {% else %}
+                    <p>{{ labels.pending }}</p>
+                {% endif %}
+            </article>
+        {% else %}
+            <p>{{ labels.no_history }}</p>
+        {% endfor %}
+    {% elseif view == 'receipt' %}
+        <p>{{ labels.accepted }}</p>
+        <p>{{ labels.reference }}: <code>{{ reference }}</code></p>
+        {% if checkout_url %}
+            <p><a href="{{ checkout_url|e('html_attr') }}" rel="noreferrer noopener">{{ labels.stripe }}</a></p>
+        {% endif %}
+        <p>{{ labels.email }}</p>
+    {% endif %}
+    <nav class="identity-links">
+        {% if view != 'catalogue' %}<a href="/{{ lang }}/shop">{{ labels.retry }}</a>{% endif %}
+        <a href="/{{ lang }}/account/commerce">{{ labels.history }}</a>
+        <a href="/{{ lang }}/account">{{ labels.account }}</a>
+    </nav>
+</section>
+{% endblock %}

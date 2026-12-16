@@ -1,0 +1,50 @@
+<?php
+declare(strict_types=1);
+
+namespace Fonitas\Platform\CustomerDashboard;
+
+use Fonitas\Platform\FonitasIntegration\CheckoutReceipt;
+use Fonitas\Platform\Identity\Account;
+use PDO;
+
+/** A local retry journal, never a ledger, purchase record or license store. */
+final class CheckoutAttempts
+{
+    public function __construct(private readonly PDO $pdo) {}
+
+    public function reserve(Account $account, string $application, string $offer): array
+    {
+        $insert = $this->pdo->prepare('INSERT INTO commerce_checkout_attempts (customer_id,application_id,offer_id,buyer_email,idempotency_key)
+            VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id');
+        $insert->execute([$account->id,$application,$offer,$account->email,bin2hex(random_bytes(32))]);
+        $select = $this->pdo->prepare('SELECT id,buyer_email,idempotency_key FROM commerce_checkout_attempts
+            WHERE customer_id=? AND application_id=? AND offer_id=?');
+        $select->execute([$account->id,$application,$offer]);
+        $attempt = $select->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($attempt) || $attempt['buyer_email'] !== $account->email) {
+            throw new \RuntimeException('Checkout identity changed.');
+        }
+        return $attempt;
+    }
+
+    public function record(int $id, CheckoutReceipt $receipt): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE commerce_checkout_attempts SET central_checkout_id=?,provider=?,accepted_at=COALESCE(accepted_at,CURRENT_TIMESTAMP)
+            WHERE id=? AND (central_checkout_id IS NULL OR central_checkout_id=?) AND (provider IS NULL OR provider=?)');
+        $stmt->execute([$receipt->id,$receipt->provider,$id,$receipt->id,$receipt->provider]);
+        $read = $this->pdo->prepare('SELECT central_checkout_id,provider FROM commerce_checkout_attempts WHERE id=?');
+        $read->execute([$id]);
+        $row = $read->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row) || $row['central_checkout_id'] !== $receipt->id || $row['provider'] !== $receipt->provider) {
+            throw new \RuntimeException('Conflicting central reference.');
+        }
+    }
+
+    public function history(int $customer, string $application): array
+    {
+        $stmt = $this->pdo->prepare('SELECT offer_id,central_checkout_id,provider,created_at,accepted_at FROM commerce_checkout_attempts
+            WHERE customer_id=? AND application_id=? ORDER BY id DESC LIMIT 50');
+        $stmt->execute([$customer,$application]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
