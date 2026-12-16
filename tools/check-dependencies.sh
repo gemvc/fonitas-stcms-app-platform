@@ -10,7 +10,7 @@ if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 90000) {
     fwrite(STDERR, "PHP 8.4 or newer in the 8.x series is required.\n");
     exit(1);
 }
-foreach (["curl", "session", "pdo", "pdo_sqlite"] as $extension) {
+foreach (["curl", "session", "pdo", "pdo_mysql"] as $extension) {
     if (!extension_loaded($extension)) {
         fwrite(STDERR, "Missing extension: " . $extension . "\n");
         exit(1);
@@ -55,7 +55,44 @@ foreach ([
     }
     echo $package . " " . $installed . PHP_EOL;
 }
-$db = new PDO("sqlite::memory:");
-$db->exec("CREATE TABLE probe (id INTEGER PRIMARY KEY)");
+if (!in_array("mysql", PDO::getAvailableDrivers(), true)) {
+    fwrite(STDERR, "PDO MySQL driver is unavailable.\n");
+    exit(1);
+}
+$dsn = getenv("FONITAS_PROBE_MYSQL_DSN");
+if ($dsn === false || $dsn === "") {
+    echo "MySQL connection smoke test skipped (no dedicated test DSN configured).\n";
+    exit(0);
+}
+$user = getenv("FONITAS_PROBE_MYSQL_USER");
+$password = getenv("FONITAS_PROBE_MYSQL_PASSWORD");
+if (!str_starts_with($dsn, "mysql:") || $user === false || $user === "" || $password === false) {
+    fwrite(STDERR, "Configure a MySQL DSN, user and password for the disposable test database.\n");
+    exit(1);
+}
+try {
+    $db = new PDO($dsn, $user, $password, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_EMULATE_PREPARES => false,
+        PDO::ATTR_TIMEOUT => 5,
+    ]);
+    $version = $db->query("SELECT VERSION()")->fetchColumn();
+    if (!is_string($version) || !preg_match("/^8\.4\./", $version) || stripos($version, "MariaDB") !== false) {
+        throw new RuntimeException("Expected MySQL 8.4.");
+    }
+    // A session-local temporary table; no permanent schema or existing data is modified.
+    $db->exec("CREATE TEMPORARY TABLE fonitas_dependency_probe (id INT PRIMARY KEY) ENGINE=InnoDB");
+    $db->beginTransaction();
+    $db->prepare("INSERT INTO fonitas_dependency_probe (id) VALUES (?)")->execute([1]);
+    $db->rollBack();
+    if ((int) $db->query("SELECT COUNT(*) FROM fonitas_dependency_probe")->fetchColumn() !== 0) {
+        throw new RuntimeException("InnoDB transaction rollback failed.");
+    }
+    $db->exec("DROP TEMPORARY TABLE fonitas_dependency_probe");
+    echo "MySQL " . $version . " connectivity and InnoDB rollback passed.\n";
+} catch (Throwable $e) {
+    fwrite(STDERR, "MySQL smoke test failed (" . get_class($e) . "). Check the dedicated test database configuration.\n");
+    exit(1);
+}
 '
-echo "Dependency preflight passed. Application runtime and integration tests are still required."
+echo "Dependency preflight passed. Application runtime and Apache integration tests are still required."
