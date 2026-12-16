@@ -15,7 +15,7 @@ jobs:
     env:
       PHP_VERSION: ${{ matrix.php }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -25,5 +25,6 @@ jobs:
       - run: composer validate --no-check-publish
       - run: composer install --no-interaction --no-plugins --no-scripts
       - run: composer check-platform-reqs
+      - run: php tests/configuration.php
       - run: composer audit --locked
       - run: bash tests/http-smoke.sh

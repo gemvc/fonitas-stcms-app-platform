@@ -12,15 +12,18 @@ final class Environment
     /** Load trusted deployment configuration; the process environment takes precedence. */
     public static function load(string $root): void
     {
-        if (is_file($root . '/.env')) {
-            (new Dotenv())->loadEnv($root . '/.env');
-        }
-        foreach (['APP_ENV', 'STCMS_AUTH_ENABLED', 'STCMS_SESSION_COOKIE_SECURE',
-            'DEFAULT_LANGUAGE', 'API_BASE_URL', 'VITE_BASE_URL'] as $name) {
+        // Mirror real process values before Dotenv runs, so .env cannot replace them.
+        $stcmsKeys = ['APP_ENV', 'STCMS_AUTH_ENABLED', 'STCMS_SESSION_COOKIE_SECURE',
+            'DEFAULT_LANGUAGE', 'API_BASE_URL', 'VITE_BASE_URL'];
+        foreach ($stcmsKeys as $name) {
             $value = getenv($name);
             if ($value !== false) {
                 $_ENV[$name] = $_SERVER[$name] = $value;
             }
+        }
+
+        if (is_file($root . '/.env')) {
+            (new Dotenv())->loadEnv($root . '/.env');
         }
 
         // Do not enable STCMS's upstream login bridge or development error pages.
@@ -46,6 +49,12 @@ final class Environment
             throw new RuntimeException('Invalid default language.');
         }
         $_ENV['DEFAULT_LANGUAGE'] = $_SERVER['DEFAULT_LANGUAGE'] = $default;
+
+        // STCMS Bootstrap loads .env again. Preserve the already validated
+        // server configuration rather than letting Dotenv mark it overridable.
+        $loadedKeys = explode(',', (string) ($_ENV['SYMFONY_DOTENV_VARS'] ?? ''));
+        $_ENV['SYMFONY_DOTENV_VARS'] = $_SERVER['SYMFONY_DOTENV_VARS'] =
+            implode(',', array_diff($loadedKeys, $stcmsKeys));
     }
 
     public static function value(string $name, string $default = ''): string

@@ -10,7 +10,10 @@ RUN npm run build
 FROM composer:2 AS composer_binary
 FROM php:${PHP_VERSION}-apache
 WORKDIR /var/www/fonitas
-RUN docker-php-ext-install pdo_mysql \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && docker-php-ext-install pdo_mysql \
     && a2enmod rewrite headers \
     && printf 'ServerName localhost\n' > /etc/apache2/conf-available/fonitas-name.conf \
     && a2enconf fonitas-name
