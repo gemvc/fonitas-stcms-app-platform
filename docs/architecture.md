@@ -1,0 +1,78 @@
+# Architecture and MVP scope
+
+Status: proposed baseline for review. No runtime application or production integration has been implemented in this repository.
+
+## Purpose
+
+Provide a self-hosted application platform that an application owner can install on their own domain. It combines a branded public website and a local customer dashboard with an application management area. It is an installable modular monolith, not a rewrite of the central Fonitas service.
+
+## Component and data ownership
+
+| Component | Planned responsibility |
+| --- | --- |
+| App platform (this repository) | Installation and configuration, public website and content, local account lifecycle, customer dashboard, application-specific administration, tickets and authentication emails |
+| [STCMS 2.0.0](https://github.com/gemvc/stcms/releases/tag/2.0.0) | Reusable frontend foundation: Twig, React/Vite, multilingual routing, server-side sessions and explicitly configured service integration |
+| [GEMVC HTTP Client 1.3.0](https://github.com/gemvc/http-client/releases/tag/1.3.0) | Server-side HTTP transport |
+| [GEMVC Message Engine 1.3.0](https://github.com/gemvc/message-engine/releases/tag/1.3.0) | Explicitly selected application-message protocol where supported by both sides |
+| [Central Fonitas Symfony backend](https://github.com/gemvc/symfony_fonitas) | Marketplace and catalog, central sales/billing, subscriptions and authoritative license/entitlement operations |
+
+The planned boundaries are not claims that all corresponding APIs already exist. Verify the current Symfony repository and published interface contracts before implementing each integration. Keep central marketplace/support functions distinct from application-specific support. Do not copy central business logic into the self-hosted app.
+
+The application owner controls the local account database and authentication mail delivery. A local application customer is not automatically equivalent to a central Fonitas marketplace identity. Share only necessary application identity, purchase and entitlement references with Fonitas. The exact linking and authorization protocol must be designed against existing APIs. Central payment processing and license issuance remain authoritative; never create entitlement solely from browser or local claims.
+
+## Design baseline
+
+- Modular monolith: one deployable application with explicit internal application modules. No initial microservice proliferation.
+- STCMS and GEMVC packages remain separately versioned and reusable; Fonitas business rules belong in this repository.
+- Composer-installed STCMS, with Twig layouts, themes, language-specific content, and React for interactive features. Avoid forking the packages or reintroducing Guzzle.
+- Use an already released, compatible GEMVC runtime; no GEMVC Core v6 project is required by this milestone. Exact runtime and PHP version floor are pending compatibility checks.
+- Configure service upstreams explicitly on the server. Do not expose a generic proxy or permit client-selected upstream URLs. Select the Message Engine profile only after verifying that the service actually supports it.
+- Reuse STCMS 2.0.0 session boundary and CSRF facilities where applicable; its built-in JSON auth bridge is opt-in and does not provide an identity provider, MFA, token refresh or upstream token revocation.
+- Implement account authentication and account email workflows locally. Never render service credentials, session secrets or bearer tokens into HTML or JavaScript; preserve backend authorization checks.
+- Design for straightforward installation, configuration, updates, backups and recovery. No real secrets in Git.
+
+## Proposed logical modules
+
+| Module | Scope |
+| --- | --- |
+| Installation & configuration | Project bootstrap, runtime configuration, initial setup, installation state, migration and update workflow |
+| Website & content | Templates, theming, language selection, page/content management |
+| Local identity | Account registration, email verification, login/logout, password reset, sessions, role and authorization model |
+| Customer dashboard | Application-specific account and support views, verified purchases, licenses, subscriptions and invoice references |
+| Fonitas integration | Typed, narrowly scoped calls and contracts to central APIs; error handling and reconciliation |
+| Application administration | Branding, site settings, local customer management, support permissions |
+| Support | Application-owned ticket lifecycle and messages |
+| Mail | Application-owned authentication emails and app-specific notifications |
+
+These are proposed boundaries, not yet directory names or deployed services. Organize implementation by use case and maintain clear contracts between modules.
+
+## MVP delivery sequence
+
+1. **Foundation and contract review.** Inspect the current central backend APIs, select a compatible GEMVC runtime, define identity and installation trust boundaries, and agree on datastore/migration approach. Document which API contracts are ready, partial or missing.
+2. **Runnable scaffold.** Composer-installed STCMS, configuration, front controller, Twig layouts, themes, React/Vite assets, multilingual routing, health checks and a reproducible installation. Verify package resolution and runtime compatibility.
+3. **Local identity.** Application account registration, verification, login/logout and reset, local mail delivery, server-side authorization, sessions and CSRF protections.
+4. **Customer flow.** Public application site and authenticated dashboard; connect verified central purchase and entitlement workflows. Test against a controlled backend before production credentials.
+5. **Application management and support.** Owner/admin settings, local customers, application-specific tickets and support workflows.
+6. **Hardening and first installation.** Automated integration and security tests, upgrade and backup/recovery documentation, and validation of one real application deployment. Consider Infrasible as the first pilot, subject to owner approval.
+
+## Explicit non-goals
+
+- Rewriting the central Symfony platform before the application MVP reveals concrete needs.
+- Starting GEMVC Core v6 development.
+- Replacing STCMS with a proprietary fork.
+- Processing central payments or issuing authoritative licenses locally.
+- Production security claims before real backend and installation tests.
+
+## Review and release process
+
+Keep architecture decisions in this repository. Implement small reviewable pull requests, with CI and integration tests before merge. Resolve released Composer dependencies rather than silently targeting development branches. Verify STCMS 2.0.0 availability on Packagist before scaffolding; its GitHub tag exists, but package registry indexing is a separate step. Keep the public packages on their independent release cycles.
+
+## Decisions still to be made
+
+- Compatible GEMVC Core version and supported runtime/PHP floor.
+- Data persistence and migrations, installation/runtime and update strategy.
+- Local customer-to-central identity/entitlement linkage and installation credentials, based on the actual Symfony API contracts.
+- Specific email provider, mail templates and delivery configuration.
+- First pilot application and acceptance tests.
+
+This architecture is a starting point for discussion in the new project; it is not authorization to create production credentials, deploy services, or change the central Fonitas backend.
