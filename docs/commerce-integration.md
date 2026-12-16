@@ -1,6 +1,6 @@
 # Phase 4A — Bound catalogue and central checkout
 
-Status: implementation in this repository; controlled contract fixture, not a live payment or production security certification. Phase 4 remains **partial**: Phase 4B1 provides buyer-scoped license validity with the corresponding central API; reconciliation, invoice and subscription management remain pending.
+Status: implementation in this repository; controlled contract fixture, not a live payment or production security certification. Phase 4 remains **partial**: Phase 4B1 provides buyer-scoped license validity; Phase 4B2A adds read-only billing for that purchase with the corresponding central APIs. Reconciliation and subscription mutations remain pending.
 
 ## Reviewed interfaces
 
@@ -44,12 +44,22 @@ The operator must use an existing protected directory outside public/. The defau
 
 Requires the central Symfony [PR #69](https://github.com/gemvc/symfony_fonitas/pull/69) contract and deployment. Use the existing migration installer to apply 007; grant the runtime SELECT, INSERT, UPDATE, DELETE on oem_purchase_grants. The local site keeps all identity and password data local. The buyer submits the direct central signed purchase URI or Fonitas website recovery fragment via a CSRF-protected POST at /en/account/licenses (also /de). The signed link is not fetched, stored or shown again. The server sends it with the verified local email and a fresh random per-purchase grant credential. The installation token alone cannot read a purchase.
 
-The local MySQL table stores the credential server-side, scoped to local account, app and license. A pending attempt is not proof of purchase; the detail route obtains live central validity and reconciles a lost attach response using the same token. Central grants expire after 90 days; a fresh purchase recovery link is necessary for reattachment after expiry or revocation. A fresh signed link is also required to rotate a remote grant to a new credential. Revoking removes only dashboard access. Keep the local DB and private binding outside web root, backups encrypted and restricted: the database stores a sensitive grant token but the separate installation credential is also required. No central account, raw license key, payment status or fake invoice. The view requests exactly one license at a time; the listing uses local references, not cached validity. Before central deployment, these routes fail closed.
+The local MySQL table stores the credential server-side, scoped to local account, app and license. A pending attempt is not proof of purchase; the detail route obtains live central validity and reconciles a lost attach response using the same token. Central grants expire after 90 days; a fresh purchase recovery link is necessary for reattachment after expiry or revocation. A fresh signed link is also required to rotate a remote grant to a new credential. Revoking removes only dashboard access. Keep the local DB and private binding outside web root, backups encrypted and restricted: the database stores a sensitive grant token but the separate installation credential is also required. No central account or raw license key. The license view is not payment confirmation or an invoice. The view requests exactly one license at a time; the listing uses local references, not cached validity. Before central deployment, these routes fail closed.
 
-## Phase 4B2 — remaining central contract
+## Phase 4B2A — read-only purchase billing
 
-Design and review the remaining Finance and subscription-management operations with the owner: extend buyer-consented scoped access without making the installation token a buyer credential. Define authoritative invoice and subscription read/management and purchase reconciliation. Never infer ownership by email alone or give the installation token buyer permissions. Establish what customer data leaves the installation, retention and deletion. Implement only after approval and test in a controlled environment with synthetic accounts, including cross-app/customer denials. Phase 4 is not fully complete without this contract.
+Requires deployment of central Symfony [PR #70](https://github.com/gemvc/symfony_fonitas/pull/70), after PR #69. No new local migration. Under the existing verified local session, bound application and per-purchase grant, call these installation-authenticated POST endpoints with the grant token in the JSON body:
 
-## Verification
+| Endpoint suffix (after /developer-panels/oem/purchases/{license-id}) | Read |
+| --- | --- |
+| /billing | Exact purchase checkout status, original net checkout amount (not tax-inclusive invoice total), paid date, recorded paid period, up to 100 invoice references, whether a Stripe subscription exists |
+| /invoice | Exact recorded invoice ID; centrally verified paid EUR invoice and hosted invoice URL |
+| /subscription | Live status and cancel-at-period-end flag for the exact central Stripe subscription |
 
-Run bash tests/http-smoke.sh with Docker Compose, OpenSSL, curl and Python 3. It generates an isolated CI CA and TLS endpoint (no public fixture port), and tests activation, bound catalogue, verified local identity, CSRF, checkout field tampering, network failure/retry, malformed URLs, foreign catalogue/binding, token revocation, free checkout and private history. It runs the existing Apache/MySQL/Mailpit lifecycle tests too on PHP 8.4 and 8.5. No real central credentials or payments are used.
+The customer navigates from license details to /{en,de}/account/licenses/{license-id}/billing. Opening an invoice uses a CSRF-protected POST and displays an explicit HTTPS link on invoice.stripe.com, never a redirect or server-side fetch. The subscription page is read-only. Errors fail closed; no provider credentials, customer-wide data, grant token, customer or subscription IDs, or hosted invoice URL are persisted or logged. The URL is delivered only in the private, no-store, no-referrer response and should be treated as sensitive. The payment state, paid period and live subscription status do not determine license validity. The central Payment module remains authoritative; the Finance ledger is not used as a substitute for buyer invoices. Free purchases have no Stripe invoice or subscription. Older invoices may be unavailable if their recorded provider references or ownership metadata cannot be verified.
+
+The local HTTP suite uses a synthetic HTTPS central fixture, including denial of cross-customer reads, wrong application responses, unknown invoice IDs, unsafe URLs and revoked grants; it does not send money or use live Stripe credentials.
+
+## Phase 4B2B — remaining central contract
+
+Design checkout reconciliation (including pending or lost checkout references) and separately approved subscription mutations. Do not silently extend the existing read grant to allow cancellation, renewal changes or customer-wide billing portal access. No email-only ownership checks or central customer-wide portal links. Establish consent, app-specific write authorization, retention and deletion before implementation. Phase 4 remains partial until the owner-approved remaining contract and production pilot.

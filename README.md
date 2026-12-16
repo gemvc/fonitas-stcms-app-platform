@@ -4,7 +4,7 @@ A self-hosted modular application platform powered by GEMVC and STCMS, integrate
 
 ## Current milestone
 
-Phase 4B1: signed purchase linking and live license validity, bound application catalogue, central checkout and a local retry journal; local identity and SMTP mail remain application-owned. See [architecture and MVP roadmap](docs/architecture.md), [foundation and contract review](docs/foundation-review.md), and [installation guide](docs/scaffold-installation.md), [local identity](docs/local-identity.md), and [commerce integration](docs/commerce-integration.md).
+Phase 4B2A: read-only purchase billing, exact invoice links and subscription status; signed purchase linking and live license validity, bound application catalogue, central checkout and a local retry journal; local identity and SMTP mail remain application-owned. See [architecture and MVP roadmap](docs/architecture.md), [foundation and contract review](docs/foundation-review.md), and [installation guide](docs/scaffold-installation.md), [local identity](docs/local-identity.md), and [commerce integration](docs/commerce-integration.md).
 
 ### Local installation
 
@@ -23,4 +23,4 @@ bash tests/http-smoke.sh
 docker compose down
 ```
 
-Commerce requires operator activation; without a binding the local website and accounts remain available. No local payment processing or license issuance. Phase 4B1 requires the matching central OEM purchase-grant API deployment; Finance invoices and subscription management remain pending. The smoke suite uses a synthetic HTTPS central fixture, not production credentials.
+Commerce requires operator activation; without a binding the local website and accounts remain available. No local payment processing or license issuance. Phase 4B1 and 4B2A require the matching central OEM purchase-grant and scoped billing API deployments; no customer-wide Stripe portal is exposed. Checkout reconciliation and subscription mutations remain pending. The smoke suite uses a synthetic HTTPS central fixture, not production credentials.

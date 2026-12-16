@@ -14,20 +14,20 @@ final class LicenseController
 
     public static function route(string $path): ?array
     {
-        if (!preg_match('#^/(en|de)/account/licenses(?:/(attach|[0-9a-f-]{36})(?:/(revoke))?)?$#D', $path, $parts)) {
+        if (!preg_match('#^/(en|de)/account/licenses(?:/(attach|[0-9a-f-]{36})(?:/(revoke|billing|invoice|subscription))?)?$#D', $path, $parts)) {
             return null;
         }
         $segment = $parts[2] ?? '';
-        $revoke = ($parts[3] ?? '') === 'revoke';
+        $subroute = $parts[3] ?? '';
         if ($segment === '' || $segment === 'attach') {
-            return $revoke ? null : [$parts[1], $segment === '' ? 'list' : 'attach', null];
+            return $subroute !== '' ? null : [$parts[1], $segment === '' ? 'list' : 'attach', null];
         }
-        return Identifiers::uuid($segment) ? [$parts[1], $revoke ? 'revoke' : 'detail', $segment] : null;
+        return Identifiers::uuid($segment) ? [$parts[1], $subroute !== '' ? $subroute : 'detail', $segment] : null;
     }
 
     public static function allowsPost(string $path): bool
     {
-        return in_array(self::route($path)[1] ?? null, ['attach','revoke'], true);
+        return in_array(self::route($path)[1] ?? null, ['attach','revoke','invoice'], true);
     }
 
     private function render(Application $app, string $lang, string $view, array $data = [], int $status = 200): Response
@@ -39,7 +39,7 @@ final class LicenseController
 
     public function handle(Request $request, Application $app, string $lang, string $action, ?string $license): Response
     {
-        $mutation = in_array($action, ['attach','revoke'], true);
+        $mutation = in_array($action, ['attach','revoke','invoice'], true);
         $method = $request->getMethod();
         if ($mutation ? $method !== 'POST' : !in_array($method, ['GET','HEAD'], true)) {
             return new Response('Method not allowed', 405, ['Allow'=>$mutation ? 'POST' : 'GET, HEAD']);
@@ -100,6 +100,21 @@ final class LicenseController
             // HEAD must not change local state or query the remote service.
             if ($method === 'HEAD') {
                 return new Response('',200,['Cache-Control'=>'private, no-store']);
+            }
+            if (in_array($action, ['billing','invoice','subscription'], true)) {
+                if ($action === 'invoice') {
+                    $invoice = $_POST['invoice_id'] ?? null;
+                    if (!PurchaseAccessClient::validInvoiceId($invoice)) {
+                        return $this->render($app,$lang,'invalid_invoice',[],400);
+                    }
+                    $data = $client->invoice($binding,$license,$invoice,$row['grant_token']);
+                } else {
+                    $data = $action === 'billing' ? $client->billing($binding,$license,$row['grant_token']) : $client->subscription($binding,$license,$row['grant_token']);
+                }
+                if ($data === null) {
+                    return $this->render($app,$lang,'billing_not_found',[],404);
+                }
+                return $this->render($app,$lang,$action,['billing'=>$data]);
             }
             $data = $client->view($binding,$license,$row['grant_token']);
             if ($data === null) {
