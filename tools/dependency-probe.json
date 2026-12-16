@@ -1,0 +1,22 @@
+{
+  "name": "fonitas/platform-dependency-probe",
+  "description": "Isolated MVP release compatibility probe (not application manifest)",
+  "type": "project",
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "require": {
+    "php": "^8.4",
+    "ext-curl": "*",
+    "ext-session": "*",
+    "ext-pdo": "*",
+    "ext-pdo_sqlite": "*",
+    "gemvc/library": "5.22.6",
+    "gemvc/stcms": "2.0.0",
+    "gemvc/http-client": "1.3.0",
+    "gemvc/message-engine": "1.3.0"
+  },
+  "config": {
+    "allow-plugins": false,
+    "sort-packages": true
+  }
+}
