@@ -1,6 +1,6 @@
 # Architecture and MVP scope
 
-Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). Phase 2 introduces the local runtime scaffold; see [Scaffold installation](scaffold-installation.md). Phase 3 adds local email-first identity, SMTP queue, and account sessions; see [Local identity](local-identity.md). Phase 4A adds the bounded catalogue and central checkout adapter; see [Commerce integration](commerce-integration.md). Buyer-scoped entitlement authorization and the live pilot remain pending.
+Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). Phase 2 introduces the local runtime scaffold; see [Scaffold installation](scaffold-installation.md). Phase 3 adds local email-first identity, SMTP queue, and account sessions; see [Local identity](local-identity.md). Phase 4A adds the bounded catalogue and central checkout adapter; see [Commerce integration](commerce-integration.md). Phase 4B1 introduces signed purchase linking and per-purchase central license validity; production pilot, invoice access and subscription management remain pending.
 
 ## Purpose
 
@@ -45,14 +45,14 @@ The application owner controls the local account database and authentication mai
 | Support | Application-owned ticket lifecycle and messages |
 | Mail | Application-owned authentication emails and app-specific notifications |
 
-The scaffold implements Installation & configuration and Website & content under src. Phase 3 implements Identity and Mail under src. Phase 4A adds FonitasIntegration and CustomerDashboard for the bound catalogue, central checkout and local retry journal. Administration, Support and buyer-authorized entitlements remain future work. Organize implementation by use case and maintain clear contracts between modules.
+The scaffold implements Installation & configuration and Website & content under src. Phase 3 implements Identity and Mail under src. Phase 4A adds FonitasIntegration and CustomerDashboard for the bound catalogue, central checkout and local retry journal. Phase 4B1 extends CustomerDashboard with buyer-authorized license validity using central grants. Administration, Support and remaining Finance/subscription integration remain future work. Organize implementation by use case and maintain clear contracts between modules.
 
 ## MVP delivery sequence
 
 1. **Foundation and contract review.** Inspect the current central backend APIs, select a compatible GEMVC runtime, define identity and installation trust boundaries, and agree on datastore/migration approach. Document which API contracts are ready, partial or missing.
 2. **Runnable scaffold.** Composer-installed STCMS, configuration, front controller, Twig layouts, themes, React/Vite assets, multilingual routing, health checks and a reproducible Apache/MySQL installation. Verify package resolution and actual Apache/PHP/MySQL runtime compatibility.
 3. **Local identity.** Application account registration, verification, login/logout and reset, local mail delivery, server-side authorization, sessions and CSRF protections.
-4. **Customer flow.** Phase 4A: bound catalogue and guest checkout with a local retry journal against a controlled backend. Phase 4B (pending central contract/approval): buyer-authorized central purchase, license and entitlement views and reconciliation. Test against a controlled backend before production credentials.
+4. **Customer flow.** Phase 4A: bound catalogue and guest checkout with a local retry journal against a controlled backend. Phase 4B1: buyer-authorized purchase reference and license/entitlement validity via signed claim and installation-scoped capability (requires corresponding central release). Phase 4B2: separate invoice and subscription-management contracts and purchase reconciliation. Test against a controlled backend before production credentials.
 5. **Application management and support.** Owner/admin settings, local customers, application-specific tickets and support workflows.
 6. **Hardening and first installation.** Automated integration and security tests, upgrade and backup/recovery documentation, and validation of one real application deployment. Consider Infrasible as the first pilot, subject to owner approval.
 
@@ -71,7 +71,7 @@ Keep architecture decisions in this repository. Implement small reviewable pull 
 ## Decisions still to be made
 
 - Apache/PHP deployment configuration, MySQL migration implementation and installation/update strategy (Apache, MySQL and no SQLite already approved).
-- Local customer-to-central buyer identity/entitlement authorization (Phase 4B), based on the actual Symfony API contracts. Phase 4A supports operator-issued application installation credentials, not buyer delegation.
+- Phase 4B1 uses a separately approved per-purchase capability contract; Phase 4B2 must define Finance and subscription-management scopes and purchase reconciliation. Phase 4A installation credentials alone never authorize buyers.
 - Production SMTP provider and real installation credentials; Phase 3 supports owner-configured SMTPS and an isolated local Mailpit fixture.
 - First pilot application and acceptance tests.
 

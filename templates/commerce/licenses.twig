@@ -1,0 +1,65 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set labels = de ? {
+  title:'Meine Lizenzen', attach:'Kauf verknüpfen', link:'Signierter Kauflink', help:'Kopieren Sie den Wiederherstellungslink aus Ihrer Fonitas-Kauf-E-Mail. Er muss zur E-Mail Ihres lokalen Kontos gehören.',
+  linked:'Lokal verknüpft', pending:'Nicht bestätigt', empty:'Noch keine verknüpften Käufe.', detail:'Lizenzdetails', invalid:'Ungültiger Kauflink.', not_found:'Kauf nicht verfügbar. Verwenden Sie gegebenenfalls einen neuen Wiederherstellungslink.',
+  unavailable:'Lizenzdienst derzeit nicht verfügbar.', rate:'Zu viele Versuche.', back:'Zurück zu meinen Lizenzen', revoke:'Verknüpfung aufheben', revoke_help:'Dies widerruft nur den Zugriff dieses Dashboards, nicht die Lizenz selbst.',
+  reference:'Kaufreferenz', status:'Aktueller Lizenzstatus', edition:'Edition', model:'Abrechnungsmodell', issued:'Ausgestellt', runtime:'Laufzeit gültig bis', support:'Support gültig bis', notice:'Die Lizenzgültigkeit wird von Fonitas bestätigt; sie ist keine Rechnung oder Zahlungsbestätigung.', account:'Mein Konto'
+} : {
+  title:'My licenses', attach:'Link purchase', link:'Signed purchase link', help:'Copy the recovery link from your Fonitas purchase email. It must match your local account email.',
+  linked:'Linked locally', pending:'Not confirmed', empty:'No linked purchases yet.', detail:'License details', invalid:'Invalid purchase link.', not_found:'Purchase unavailable. Request a fresh recovery link if needed.',
+  unavailable:'License service temporarily unavailable.', rate:'Too many attempts.', back:'Back to my licenses', revoke:'Unlink purchase', revoke_help:'This revokes dashboard access, not the license itself.',
+  reference:'Purchase reference', status:'Current license status', edition:'Edition', model:'Billing model', issued:'Issued', runtime:'Runtime valid until', support:'Support valid until', notice:'License validity is confirmed by Fonitas; it is not an invoice or payment confirmation.', account:'My account'
+} %}
+{% block title %}{{ labels.title }} · Fonitas App Platform{% endblock %}
+{% block content %}
+<section class="commerce-panel">
+  <h1>{{ view == 'detail' ? labels.detail : labels.title }}</h1>
+  {% if view == 'list' %}
+    <article class="offer-card">
+      <h2>{{ labels.attach }}</h2>
+      <p>{{ labels.help }}</p>
+      <form method="post" action="/{{ lang }}/account/licenses/attach">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label for="signed-url">{{ labels.link }}</label>
+        <input id="signed-url" name="signed_url" type="text" autocomplete="off" maxlength="8192" required>
+        <button type="submit">{{ labels.attach }}</button>
+      </form>
+    </article>
+    {% for grant in grants %}
+      <article class="offer-card">
+        <a href="/{{ lang }}/account/licenses/{{ grant.license_id }}"><code>{{ grant.license_id }}</code></a>
+        <p>{{ grant.attached_at ? labels.linked : labels.pending }}</p>
+      </article>
+    {% else %}<p>{{ labels.empty }}</p>{% endfor %}
+  {% elseif view == 'detail' %}
+    <p>{{ labels.notice }}</p>
+    <dl class="account-data">
+      <dt>{{ labels.reference }}</dt><dd><code>{{ purchase.checkout_id }}</code></dd>
+      <dt>{{ labels.status }}</dt><dd>{{ purchase.status }}</dd>
+      {% if purchase.edition %}<dt>{{ labels.edition }}</dt><dd>{{ purchase.edition }}</dd>{% endif %}
+      {% if purchase.billing_model %}<dt>{{ labels.model }}</dt><dd>{{ purchase.billing_model }}</dd>{% endif %}
+      <dt>{{ labels.issued }}</dt><dd>{{ purchase.issued_at }}</dd>
+      {% if purchase.runtime_until %}<dt>{{ labels.runtime }}</dt><dd>{{ purchase.runtime_until }}</dd>{% endif %}
+      {% if purchase.support_until %}<dt>{{ labels.support }}</dt><dd>{{ purchase.support_until }}</dd>{% endif %}
+    </dl>
+    <p>{{ labels.revoke_help }}</p>
+    <form method="post" action="/{{ lang }}/account/licenses/{{ purchase.license_id }}/revoke">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">{{ labels.revoke }}</button>
+    </form>
+  {% else %}
+    <p role="status">{{ labels[view] }}</p>
+    {% if license_id is defined %}
+      <form method="post" action="/{{ lang }}/account/licenses/{{ license_id }}/revoke">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">{{ labels.revoke }}</button>
+      </form>
+    {% endif %}
+  {% endif %}
+  <nav class="identity-links">
+    {% if view != 'list' %}<a href="/{{ lang }}/account/licenses">{{ labels.back }}</a>{% endif %}
+    <a href="/{{ lang }}/account">{{ labels.account }}</a>
+  </nav>
+</section>
+{% endblock %}

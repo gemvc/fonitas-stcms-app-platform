@@ -1,6 +1,6 @@
 # Phase 4A — Bound catalogue and central checkout
 
-Status: implementation in this repository; controlled contract fixture, not a live payment or production security certification. Phase 4 is **partial** until a buyer-scoped authorization and reconciliation contract exists.
+Status: implementation in this repository; controlled contract fixture, not a live payment or production security certification. Phase 4 remains **partial**: Phase 4B1 provides buyer-scoped license validity with the corresponding central API; reconciliation, invoice and subscription management remain pending.
 
 ## Reviewed interfaces
 
@@ -40,9 +40,15 @@ The operator must use an existing protected directory outside public/. The defau
 - Before crossing the network, reserve a random stable idempotency key under a unique (customer, application, offer) constraint. Retries reuse it even after response loss. A conflicting central receipt fails closed. MVP allows one logical checkout per user/application/offer; renewal, multiple purchases of the same offer, expired sessions, central price changes, cancellation and recovery of an uncertain order require explicit central reconciliation. Do not mint a fresh key blindly.
 - Central's guest checkout is not atomically bound to the local installation validation. Revocation between the verification and the central POST is possible; this never grants local access/entitlement. Edge-level rate limiting/monitoring for public store and distributed abuse mitigation are pilot deployment work.
 
-## Phase 4B — remaining central contract
+## Phase 4B1 — scoped purchase grants
 
-Design and review with the owner before changing Symfony: an explicit buyer-consented authorization linking the verified local account to the correct central buyer, independently proven and scoped to the installation application, audience and allowed operations. Define expiry, revocation, key rotation, replay handling, and authoritative app-scoped purchase/license/subscription/invoice read and reconciliation. Never infer ownership by email alone or give the installation token buyer permissions. Establish what customer data leaves the installation, retention and deletion. Implement only after approval and test in a controlled environment with synthetic accounts, including cross-app/customer denials. Phase 4 is not fully complete without this contract.
+Requires the central Symfony [PR #69](https://github.com/gemvc/symfony_fonitas/pull/69) contract and deployment. Use the existing migration installer to apply 007; grant the runtime SELECT, INSERT, UPDATE, DELETE on oem_purchase_grants. The local site keeps all identity and password data local. The buyer submits the direct central signed purchase URI or Fonitas website recovery fragment via a CSRF-protected POST at /en/account/licenses (also /de). The signed link is not fetched, stored or shown again. The server sends it with the verified local email and a fresh random per-purchase grant credential. The installation token alone cannot read a purchase.
+
+The local MySQL table stores the credential server-side, scoped to local account, app and license. A pending attempt is not proof of purchase; the detail route obtains live central validity and reconciles a lost attach response using the same token. Central grants expire after 90 days; a fresh purchase recovery link is necessary for reattachment after expiry or revocation. A fresh signed link is also required to rotate a remote grant to a new credential. Revoking removes only dashboard access. Keep the local DB and private binding outside web root, backups encrypted and restricted: the database stores a sensitive grant token but the separate installation credential is also required. No central account, raw license key, payment status or fake invoice. The view requests exactly one license at a time; the listing uses local references, not cached validity. Before central deployment, these routes fail closed.
+
+## Phase 4B2 — remaining central contract
+
+Design and review the remaining Finance and subscription-management operations with the owner: extend buyer-consented scoped access without making the installation token a buyer credential. Define authoritative invoice and subscription read/management and purchase reconciliation. Never infer ownership by email alone or give the installation token buyer permissions. Establish what customer data leaves the installation, retention and deletion. Implement only after approval and test in a controlled environment with synthetic accounts, including cross-app/customer denials. Phase 4 is not fully complete without this contract.
 
 ## Verification
 

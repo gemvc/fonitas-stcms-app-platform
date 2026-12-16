@@ -6,6 +6,7 @@ namespace Fonitas\Platform\Website;
 
 use Fonitas\Platform\Identity\IdentityController;
 use Fonitas\Platform\CustomerDashboard\CommerceController;
+use Fonitas\Platform\CustomerDashboard\LicenseController;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\MultilingualRouter;
 use Gemvc\Stcms\Core\Request;
@@ -28,6 +29,10 @@ final class PublicRouter extends MultilingualRouter
         $commerce = CommerceController::route($path);
         if ($commerce !== null && in_array($commerce[0], $this->publicLanguages, true)) {
             return (new CommerceController($this->root))->handle($request, $app, $commerce[0], $commerce[1]);
+        }
+        $license = LicenseController::route($path);
+        if ($license !== null && in_array($license[0], $this->publicLanguages, true)) {
+            return (new LicenseController($this->root))->handle($request, $app, $license[0], $license[1], $license[2]);
         }
         if ($path === '/') {
             return (new Response())->redirect('/' . $_ENV['DEFAULT_LANGUAGE'] . '/');

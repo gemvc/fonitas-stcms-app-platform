@@ -58,6 +58,32 @@ if ($path === '/api/v1/catalog/applications' && $method === 'GET') {
         'name' => 'Fixture app', 'offers' => [$paid, $free, $trial, ['id' => '99999999-9999-4999-8999-999999999999', 'title' => 'Unsupported legacy', 'checkout_ready' => true]],
     ]], ['page'=>1,'per_page'=>50,'total'=>1,'last_page'=>1]);
 }
+if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach|view|revoke)$#D', $path, $match) && $method === 'POST') {
+    $licenseId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    $signed = 'https://fonitas-fixture/api/v1/license/purchases/'.$licenseId.'?delivery=fixture&_expiration=9999999999&_hash=synthetic';
+    if ($auth !== 'Bearer fpi_'.str_repeat('b',64) || $mode === 'revoked') { send(401); }
+    if ($match[1] !== $licenseId || !is_array($body) || !is_string($body['grant_token'] ?? null) || !preg_match('/^fpg_[0-9a-f]{64}$/D', $body['grant_token'])) { send(404); }
+    $grantFile = '/tmp/fonitas-grant-fixture';
+    $stored = is_file($grantFile) ? file_get_contents($grantFile) : null;
+    $hash = hash('sha256',$body['grant_token']);
+    if ($match[2] === 'attach') {
+        if (array_keys($body) !== ['signed_url','buyer_email','grant_token'] || $body['signed_url'] !== $signed || $body['buyer_email'] !== 'customer@example.test' || ($stored !== null && $stored !== $hash)) { send(404); }
+        file_put_contents($grantFile,$hash,LOCK_EX);
+        if ($mode === 'grant_lost_response') { send(503); }
+        http_response_code(204); exit;
+    }
+    if (array_keys($body) !== ['grant_token']) { send(400); }
+    if ($match[2] === 'revoke') {
+        if ($stored === $hash) { file_put_contents($grantFile,'revoked',LOCK_EX); }
+        http_response_code(204); exit;
+    }
+    if ($stored !== $hash) { send(404); }
+    send(200, [
+        'id' => $licenseId, 'application_id' => $mode === 'foreign_grant' ? OTHER : APP,
+        'checkout_id' => ORDER, 'validity' => ['status' => $mode === 'expired_grant_license' ? 'EXPIRED' : 'ACTIVE', 'application_id' => APP, 'edition_id' => 'standard', 'runtime_valid_until' => '2027-01-01T00:00:00+00:00'],
+        'billing_model'=>'YEARLY','issued_at'=>'2026-12-01T00:00:00+00:00',
+    ]);
+}
 if ($path === '/api/v1/payments/checkouts' && $method === 'POST') {
     if ($auth !== null || !is_array($body) || array_keys($body) !== ['offer_id','buyer_email','currency','idempotency_key']
         || $body['buyer_email'] !== 'customer@example.test' || $body['currency'] !== 'EUR'
