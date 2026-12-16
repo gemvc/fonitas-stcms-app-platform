@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\Identity\IdentityController;
+use Fonitas\Platform\Mail\MailConfiguration;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
 use Fonitas\Platform\Website\AssetManifest;
@@ -15,7 +17,8 @@ require $root . '/vendor/autoload.php';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 header('Cache-Control: no-store');
-if ($method !== 'GET' && $method !== 'HEAD') {
+if ($method !== 'GET' && $method !== 'HEAD'
+    && !($method === 'POST' && is_string($path) && IdentityController::allowsPost($path))) {
     header('Allow: GET, HEAD');
     http_response_code(405);
     exit;
@@ -29,7 +32,8 @@ if ($path === '/health/live') {
 try {
     Environment::load($root);
     if ($path === '/health/ready') {
-        $ready = AssetManifest::isReady($root) && (new Schema(MySqlConnection::open(), $root))->isReady();
+        MailConfiguration::load();
+        $ready = in_array(PASSWORD_ARGON2ID, password_algos(), true) && AssetManifest::isReady($root) && (new Schema(MySqlConnection::open(), $root))->isReady();
         header('Content-Type: application/json');
         http_response_code($ready ? 200 : 503);
         echo $ready ? '{"status":"ready"}' : '{"status":"not_ready"}';

@@ -1,0 +1,92 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set labels = de ? {
+    register: 'Registrieren', login: 'Anmelden', forgot: 'Passwort vergessen',
+    verify: 'E-Mail bestätigen und Passwort festlegen', reset: 'Neues Passwort festlegen',
+    account: 'Mein Konto', owner: 'Inhaberzugriff', logout: 'Abmelden',
+    email: 'E-Mail-Adresse', password: 'Passwort', confirmation: 'Passwort wiederholen',
+    send: 'E-Mail anfordern', save: 'Passwort speichern', owner_link: 'Inhaberbereich',
+    role: 'Rolle', customer: 'Kunde', owner_role: 'Inhaber', password_hint: 'Mindestens 12 Zeichen (maximal 128 UTF-8-Bytes).',
+    register_help: 'Wir senden Ihnen einen Link, um Ihre Adresse zu bestätigen und ein Passwort zu wählen.',
+    forgot_help: 'Fordern Sie einen Link zum Zurücksetzen Ihres Passworts an.',
+    sent: 'Wenn die Adresse berechtigt ist, erhalten Sie eine E-Mail. Prüfen Sie auch den Spam-Ordner.',
+    password_saved: 'Ihr Passwort wurde gespeichert. Sie können sich jetzt anmelden.',
+    invalid_token: 'Der Link ist ungültig oder abgelaufen. Fordern Sie einen neuen Link an.',
+    login_failed: 'Die Anmeldedaten sind ungültig. Bestätigen Sie gegebenenfalls Ihre E-Mail-Adresse.',
+    rate: 'Zu viele Versuche. Versuchen Sie es später erneut.',
+    forbidden: 'Dieser Bereich ist für den Inhaber reserviert.',
+    invalid_email: 'Geben Sie eine gültige E-Mail-Adresse ein.',
+    invalid_password: 'Prüfen Sie die Passwortlänge und Wiederholung.'
+} : {
+    register: 'Create account', login: 'Sign in', forgot: 'Forgot password',
+    verify: 'Verify email and choose password', reset: 'Choose a new password',
+    account: 'My account', owner: 'Owner access', logout: 'Sign out',
+    email: 'Email address', password: 'Password', confirmation: 'Confirm password',
+    send: 'Request email', save: 'Save password', owner_link: 'Owner area',
+    role: 'Role', customer: 'Customer', owner_role: 'Owner', password_hint: 'At least 12 characters (maximum 128 UTF-8 bytes).',
+    register_help: 'We will send a link to verify your address and choose a password.',
+    forgot_help: 'Request a link to reset your password.',
+    sent: 'If the address is eligible, you will receive an email. Check your spam folder too.',
+    password_saved: 'Your password has been saved. You can now sign in.',
+    invalid_token: 'The link is invalid or expired. Request a new link.',
+    login_failed: 'Invalid sign-in credentials. Verify your email address if needed.',
+    rate: 'Too many attempts. Try again later.',
+    forbidden: 'This section is restricted to the owner.',
+    invalid_email: 'Enter a valid email address.',
+    invalid_password: 'Check the password length and confirmation.'
+} %}
+{% block title %}{{ labels[action] }} · Fonitas App Platform{% endblock %}
+{% block content %}
+<section class="identity-panel" aria-labelledby="identity-title">
+    <h1 id="identity-title">{{ labels[action] }}</h1>
+    {% if notice %}
+        {% set message = notice == 'password' ? 'invalid_password' : (notice == 'email' ? 'invalid_email' : notice) %}
+        <p class="identity-notice" role="status">{{ labels[message] }}</p>
+    {% endif %}
+    {% if action in ['account', 'owner'] %}
+        <dl class="account-data">
+            <dt>{{ labels.email }}</dt><dd>{{ account.email }}</dd>
+            <dt>{{ labels.role }}</dt><dd>{{ account.role == 'owner' ? labels.owner_role : labels.customer }}</dd>
+        </dl>
+        {% if action == 'account' and account.role == 'owner' %}
+            <a href="/{{ lang }}/account/owner">{{ labels.owner_link }}</a>
+        {% elseif action == 'owner' %}
+            <a href="/{{ lang }}/account">{{ labels.account }}</a>
+        {% endif %}
+        <form method="post" action="/{{ lang }}/auth/logout">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit">{{ labels.logout }}</button>
+        </form>
+    {% elseif action in ['register', 'forgot', 'login'] %}
+        {% if action == 'register' %}<p>{{ labels.register_help }}</p>{% endif %}
+        {% if action == 'forgot' %}<p>{{ labels.forgot_help }}</p>{% endif %}
+        <form method="post" action="/{{ lang }}/auth/{{ action }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label for="email">{{ labels.email }}</label>
+            <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+            {% if action == 'login' %}
+                <label for="password">{{ labels.password }}</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+            {% endif %}
+            <button type="submit">{{ action == 'login' ? labels.login : labels.send }}</button>
+        </form>
+    {% elseif action in ['verify','reset'] and notice != 'invalid_token' %}
+        <form method="post" action="/{{ lang }}/auth/{{ action }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label for="password">{{ labels.password }}</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-hint" required>
+            <p id="password-hint">{{ labels.password_hint }}</p>
+            <label for="confirmation">{{ labels.confirmation }}</label>
+            <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+            <button type="submit">{{ labels.save }}</button>
+        </form>
+    {% endif %}
+    {% if action not in ['account','owner'] %}
+        <nav class="identity-links" aria-label="{{ de ? 'Kontofunktionen' : 'Account actions' }}">
+            {% for link in ['login','register','forgot'] %}
+                {% if link != action %}<a href="/{{ lang }}/auth/{{ link }}">{{ labels[link] }}</a>{% endif %}
+            {% endfor %}
+        </nav>
+    {% endif %}
+</section>
+{% endblock %}

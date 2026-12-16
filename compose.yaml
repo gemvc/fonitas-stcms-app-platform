@@ -13,24 +13,43 @@ services:
       interval: 3s
       timeout: 3s
       retries: 40
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
   web:
     image: fonitas-platform:local-${PHP_VERSION:-8.4}
     build:
       context: .
       args:
         PHP_VERSION: ${PHP_VERSION:-8.4}
-    environment:
+    environment: &runtime_environment
       FONITAS_ENV: development
       APP_ENV: production
       DB_HOST: db
       DB_NAME: fonitas
       DB_USER: fonitas_runtime
       DB_PASSWORD: dev-runtime-only
+      APP_PUBLIC_URL: http://localhost:${FONITAS_PORT:-8080}
+      MAILER_DSN: smtp://mailpit:1025
+      MAIL_FROM: accounts@example.test
     ports:
       - "127.0.0.1:${FONITAS_PORT:-8080}:80"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+  worker:
+    profiles: [tools]
+    image: fonitas-platform:local-${PHP_VERSION:-8.4}
+    environment: *runtime_environment
+    command: ["sh", "-c", "while true; do php bin/mail-worker.php; sleep 5; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
   installer:
     profiles: [tools]
     image: fonitas-platform:local-${PHP_VERSION:-8.4}

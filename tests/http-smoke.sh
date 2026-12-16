@@ -4,7 +4,9 @@ set -euo pipefail
 # Always isolated from existing local volumes. This script destroys only its own fixture.
 export COMPOSE_PROJECT_NAME="fonitas-smoke-${GITHUB_RUN_ID:-local}-$$"
 export FONITAS_PORT="${FONITAS_PORT:-18080}"
-base="http://127.0.0.1:$FONITAS_PORT"
+export MAILPIT_PORT="${MAILPIT_PORT:-18025}"
+base="http://localhost:$FONITAS_PORT"
+mailpit="http://localhost:$MAILPIT_PORT"
 tmp="$(mktemp -d)"
 cleanup() {
   result=$?
@@ -60,6 +62,19 @@ for path in /.env /.git/config /composer.json /vendor/autoload.php /src/Installa
   denied "$path"
 done
 
+# On the 8.5 matrix leg, seed the exact Phase 2 migration history before upgrade.
+if [[ "${PHP_VERSION:-8.4}" == "8.5" ]]; then
+  docker compose run --rm installer php -r '
+  require "vendor/autoload.php";
+  $p=Fonitas\Platform\Installation\MySqlConnection::open();
+  $sql=file_get_contents("database/migrations/001_foundation.sql");
+  $p->exec("CREATE TABLE platform_schema_migrations (version VARCHAR(100) PRIMARY KEY, checksum CHAR(64) NOT NULL, installed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci");
+  $p->exec($sql);
+  $p->exec("INSERT INTO platform_installation (id) VALUES (1)");
+  $q=$p->prepare("INSERT INTO platform_schema_migrations (version,checksum) VALUES (?,?)");
+  $q->execute(["001_foundation",hash("sha256",$sql)]);'
+  request 503 /health/ready
+fi
 # Migration credentials are never present in the web container.
 docker compose run --rm installer
 docker compose run --rm installer
@@ -71,6 +86,8 @@ require "vendor/autoload.php";
 $p=Fonitas\Platform\Installation\MySqlConnection::open();
 try {$p->exec("CREATE TABLE forbidden_probe (id INT)"); exit(1);}
 catch (PDOException $e) {if (($e->errorInfo[1] ?? null) !== 1142) {throw $e;}}'
+# Identity lifecycle against the real Apache, DB, and local SMTP sink.
+source tests/identity-http.sh
 # Check failure behavior on unavailable DB while the public website remains available.
 docker compose stop db
 request 200 /health/live
