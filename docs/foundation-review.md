@@ -1,6 +1,6 @@
 # MVP phase 1 — foundation and contract review
 
-Status: reviewable proposal, 2026-12-16. Source review completed; dependency resolution and owner acceptance remain open. No application scaffold, production credential, live API request or central backend change.
+Status: reviewable proposal, 2026-12-16. Source review and dependency preflight completed; owner acceptance of the runtime and persistence decisions remains open. No application scaffold, production credential, live API request or central backend change.
 
 ## Reviewed evidence
 
@@ -13,11 +13,11 @@ Status: reviewable proposal, 2026-12-16. Source review completed; dependency res
 
 | Dependency | Candidate | Evidence / status |
 | --- | --- | --- |
-| PHP | 8.4 minimum, 8.5 tested in CI before release | STCMS, HTTP Client, Message Engine and GEMVC Core permit PHP 8.2–8.x. Select 8.4 for this application, independent of central Symfony's own runtime. |
-| GEMVC Core | `gemvc/library:5.22.6` | Stable release visible on [Packagist](https://packagist.org/packages/gemvc/library). Its manifest permits HTTP Client 1.3 and Symfony Dotenv 7; actual combined graph is unverified. |
-| STCMS | `gemvc/stcms:2.0.0` | GitHub tag exists. [Packagist](https://packagist.org/packages/gemvc/stcms) showed stable 1.6.2 and did not list 2.0.0 at review time. Registry indexing must be confirmed. |
+| PHP | 8.4 minimum; 8.4.28 and 8.5.13 passed CI preflight | STCMS, HTTP Client, Message Engine and GEMVC Core permit PHP 8.2–8.x. Select 8.4 for this application, independent of central Symfony's own runtime. |
+| GEMVC Core | `gemvc/library:5.22.6` | Stable release visible on [Packagist](https://packagist.org/packages/gemvc/library). Its manifest permits HTTP Client 1.3 and Symfony Dotenv 7; combined exact-release graph installed successfully in CI. |
+| STCMS | `gemvc/stcms:2.0.0` | GitHub tag exists; initially the public Packagist webpage did not list it. Actual fresh Composer installation in CI resolved 2.0.0 from the public registry. |
 | HTTP Client | `gemvc/http-client:1.3.0` | Visible on [Packagist](https://packagist.org/packages/gemvc/http-client). |
-| Message Engine | `gemvc/message-engine:1.3.0` | GitHub tag exists; [Packagist](https://packagist.org/packages/gemvc/message-engine) could not be verified. Requires response-contracts ^1.1. |
+| Message Engine | `gemvc/message-engine:1.3.0` | GitHub tag exists; CI resolved and installed 1.3.0 with response-contracts 1.1.0 from the registry. |
 
 STCMS is a standalone Composer library; it does not depend on GEMVC Core. Use STCMS as the single web entry point. The released Core 5.22.6 is the proposed compatible GEMVC baseline for backend facilities when actually needed; do not boot a competing router or a second local API process. No Core v6 work. The probe checks the combined graph with exact releases (not development branches). Do not require unused Core facilities in the application merely because they are part of the probe; document the final root dependencies in phase 2.
 
@@ -27,9 +27,9 @@ Run from a network-enabled checkout:
 bash tools/check-dependencies.sh
 ```
 
-The isolated probe uses a disposable Composer project and verifies exact installed versions, actual platform requirements, autoload and an in-memory SQLite connection. It does not initialize STCMS, write application configuration, call Fonitas, install development branches or modify the repository lock file. Local verification: Bash syntax and JSON parse passed; PHP 8.5.6 has the candidate extensions; Composer could not reach Packagist (DNS failure). The registry and full install checks are therefore still blocked, not passed.
+The isolated probe uses a disposable Composer project and verifies exact installed versions, actual platform requirements, autoload and an in-memory SQLite connection. It does not initialize STCMS, write application configuration, call Fonitas, install development branches or modify the repository lock file. Local verification: Bash syntax and JSON parse passed; PHP 8.5.6 has the candidate extensions; Composer could not reach Packagist (DNS failure). Remote verification supersedes that local limitation: [CI run #1](https://github.com/gemvc/fonitas-stcms-app-platform/actions/runs/49890422061) completed successfully on PHP 8.4.28 and 8.5.13. Both installed 25 packages using the fresh registry, including all four exact GEMVC/STCMS releases, passed platform checks, autoload and SQLite probe. This is compatibility qualification, not an application boot, dependency security audit or production integration test.
 
-Phase 2 begins only after the stable packages are indexed, the probe passes on 8.4 and 8.5, and the proposed persistence approach is accepted. Commit an application Composer lock and frontend lock in phase 2.
+The stable package resolution and PHP 8.4/8.5 probe gates have passed. Phase 2 begins once the proposed persistence/runtime approach is accepted. Commit an application Composer lock and frontend lock in phase 2.
 
 ## 2. Central API compatibility matrix
 
@@ -94,11 +94,11 @@ Use ordered, immutable versioned migrations with a journal; apply only during ow
 
 ## 6. Next implementation slice and acceptance
 
-1. Owner reviews and approves the proposed runtime/persistence boundary; update Packagist indexing and pass the dependency probe using PHP 8.4 and 8.5.
+1. Owner reviews and approves the proposed runtime/persistence boundary; dependency probe already passed using PHP 8.4 and 8.5.
 2. Open a focused phase 2 PR: Composer lock + released STCMS CLI scaffold, PSR-4 app namespaces, explicit config and service registration (JSON), Twig theme and language pages, React/Vite build with lock, protected public document root, installation-state check and `/health/live`, `/health/ready` with no internal secrets. No purchase/identity shortcut.
 3. CI: clean dependency install and platform check, PHP lint and static analysis, tests for liveness/readiness, root/default-language redirect and two language pages, 404/405, assets, private-path denial, disabled `/_stcms` bridge, no access to private templates, safe configuration and no real network in tests.
 4. Phase 3: local identity/mail with verification/reset one-time tokens, rate limits, secure sessions and negative authorization/CSRF tests.
 5. Phase 4: controlled Symfony checkout/binding test fixtures, reject wrong app/revoked credential/unknown offer, idempotent retry, no grants on return; design and approve the missing central buyer contract only once the customer flow demonstrates the concrete need.
 6. App administration/support and hardening follow the original roadmap. Infrasible remains a proposed pilot, not selected or deployed.
 
-Open acceptance: runtime probe success, local persistence/installer approval, mail provider selection, central buyer delegation design and scoped billing behavior, first pilot confirmation. This PR records findings and a dependency gate, not a claim that the MVP or phase 2 is runnable.
+Open acceptance: local persistence/installer approval, mail provider selection, central buyer delegation design and scoped billing behavior, first pilot confirmation. This PR records findings and a dependency gate, not a claim that the MVP or phase 2 is runnable.
