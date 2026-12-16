@@ -89,6 +89,7 @@
     {% endif %}
     <nav class="identity-links">
         {% if view != 'catalogue' %}<a href="/{{ lang }}/shop">{{ labels.retry }}</a>{% endif %}
+        <a href="/{{ lang }}/account/licenses">{{ de ? 'Meine Lizenzen' : 'My licenses' }}</a>
         <a href="/{{ lang }}/account/commerce">{{ labels.history }}</a>
         <a href="/{{ lang }}/account">{{ labels.account }}</a>
     </nav>

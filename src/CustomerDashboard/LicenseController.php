@@ -1,0 +1,115 @@
+<?php
+declare(strict_types=1);
+
+namespace Fonitas\Platform\CustomerDashboard;
+
+use Fonitas\Platform\FonitasIntegration\{BindingStore, Identifiers, PurchaseAccessClient, PurchaseLink, RemoteConfig};
+use Fonitas\Platform\Identity\{AccountRepository, LocalSession, RateLimiter};
+use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Gemvc\Stcms\Core\{Application, Request, Response};
+
+final class LicenseController
+{
+    public function __construct(private readonly string $root) {}
+
+    public static function route(string $path): ?array
+    {
+        if (!preg_match('#^/(en|de)/account/licenses(?:/(attach|[0-9a-f-]{36})(?:/(revoke))?)?$#D', $path, $parts)) {
+            return null;
+        }
+        $segment = $parts[2] ?? '';
+        $revoke = ($parts[3] ?? '') === 'revoke';
+        if ($segment === '' || $segment === 'attach') {
+            return $revoke ? null : [$parts[1], $segment === '' ? 'list' : 'attach', null];
+        }
+        return Identifiers::uuid($segment) ? [$parts[1], $revoke ? 'revoke' : 'detail', $segment] : null;
+    }
+
+    public static function allowsPost(string $path): bool
+    {
+        return in_array(self::route($path)[1] ?? null, ['attach','revoke'], true);
+    }
+
+    private function render(Application $app, string $lang, string $view, array $data = [], int $status = 200): Response
+    {
+        return new Response($app->getTemplateEngine()->render('commerce/licenses.twig', ['lang'=>$lang, 'view'=>$view, 'csrf'=>$app->getCsrfToken()] + $data), $status, [
+            'Content-Type'=>'text/html; charset=utf-8','Cache-Control'=>'private, no-store','Referrer-Policy'=>'no-referrer',
+        ]);
+    }
+
+    public function handle(Request $request, Application $app, string $lang, string $action, ?string $license): Response
+    {
+        $mutation = in_array($action, ['attach','revoke'], true);
+        $method = $request->getMethod();
+        if ($mutation ? $method !== 'POST' : !in_array($method, ['GET','HEAD'], true)) {
+            return new Response('Method not allowed', 405, ['Allow'=>$mutation ? 'POST' : 'GET, HEAD']);
+        }
+        try {
+            $pdo = MySqlConnection::open();
+            if (!(new Schema($pdo,$this->root))->isReady()) {
+                return $this->render($app,$lang,'unavailable',[],503);
+            }
+            $account = (new LocalSession($app->getAuthSession(),new AccountRepository($pdo)))->current();
+            if ($account === null) {
+                return new Response('',303,['Location'=>'/'.$lang.'/auth/login','Cache-Control'=>'no-store']);
+            }
+            if ($mutation) {
+                $csrf = $_POST['csrf'] ?? null;
+                if (!is_string($csrf) || !$app->verifyCsrfToken($csrf)) {
+                    return new Response('Invalid CSRF token',403);
+                }
+                if (!(new RateLimiter($pdo))->allow('purchase_grant',$account->email)) {
+                    return $this->render($app,$lang,'rate',[],429);
+                }
+            }
+            $config = RemoteConfig::load();
+            $binding = (new BindingStore($this->root))->load($config);
+            if ($binding === null) {
+                return $this->render($app,$lang,'unavailable',[],503);
+            }
+            $grants = new PurchaseGrants($pdo);
+            if ($action === 'list') {
+                return $this->render($app,$lang,'list',['grants'=>$grants->list($account->id,$binding->applicationId)]);
+            }
+            $client = new PurchaseAccessClient($config);
+            if ($action === 'attach') {
+                $link = PurchaseLink::parse($config,$_POST['signed_url'] ?? null);
+                if ($link === null) {
+                    return $this->render($app,$lang,'invalid',[],400);
+                }
+                // A failed/timed-out attempt cannot lock the purchase against
+                // another local customer; uniqueness is customer + app + license.
+                $row = $grants->reserve($account->id,$binding->applicationId,$link->licenseId);
+                if (!$client->attach($binding,$link,$account->email,$row['grant_token'])) {
+                    return $this->render($app,$lang,'not_found',[],404);
+                }
+                $grants->markAttached($account->id,$binding->applicationId,$link->licenseId,$row['grant_token']);
+                return new Response('',303,['Location'=>'/'.$lang.'/account/licenses/'.$link->licenseId,'Cache-Control'=>'no-store','Referrer-Policy'=>'no-referrer']);
+            }
+            $row = $grants->get($account->id,$binding->applicationId,$license);
+            if ($row === null) {
+                return $this->render($app,$lang,'not_found',[],404);
+            }
+            if ($action === 'revoke') {
+                if (!$client->revoke($binding,$license,$row['grant_token'])) {
+                    return $this->render($app,$lang,'unavailable',[],503);
+                }
+                $grants->forget($account->id,$binding->applicationId,$license,$row['grant_token']);
+                return new Response('',303,['Location'=>'/'.$lang.'/account/licenses','Cache-Control'=>'no-store']);
+            }
+            // HEAD must not change local state or query the remote service.
+            if ($method === 'HEAD') {
+                return new Response('',200,['Cache-Control'=>'private, no-store']);
+            }
+            $data = $client->view($binding,$license,$row['grant_token']);
+            if ($data === null) {
+                return $this->render($app,$lang,'not_found',['license_id'=>$license],404);
+            }
+            $grants->markAttached($account->id,$binding->applicationId,$license,$row['grant_token']);
+            return $this->render($app,$lang,'detail',['purchase'=>$data]);
+        } catch (\Throwable $e) {
+            error_log('Purchase access unavailable: '.get_class($e));
+            return $this->render($app,$lang,'unavailable',[],503);
+        }
+    }
+}

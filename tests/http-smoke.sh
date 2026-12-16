@@ -109,6 +109,7 @@ catch (PDOException $e) {if (($e->errorInfo[1] ?? null) !== 1142) {throw $e;}}'
 # Identity lifecycle against the real Apache, DB, and local SMTP sink.
 source tests/identity-http.sh
 source tests/commerce-http.sh
+source tests/licenses-http.sh
 # Check failure behavior on unavailable DB while the public website remains available.
 docker compose stop db
 request 200 /health/live
