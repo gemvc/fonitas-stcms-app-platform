@@ -1,0 +1,164 @@
+<?php
+declare(strict_types=1);
+
+namespace Fonitas\Platform\RuntimeLicense;
+
+final readonly class RuntimeLicense
+{
+    public function __construct(private StateStore $store, private Authority $authority, private string $issuer, private string $origin, private ?\Closure $clock = null) {}
+
+    /** Production use supplies wall-clock time; tests supply deterministic times. */
+    public function check(int $now, bool $force = false): bool
+    {
+        return $this->store->locked(function () use ($now, $force): bool {
+            $observed = $this->clock === null ? $now : ($this->clock)();
+            if ($observed < $now) {
+                return false;
+            }
+            $now = $observed;
+            $state = $this->store->read();
+            if ($state === null || !$this->matches($state, $now)) {
+                return false;
+            }
+            $changed = $state['last_seen'] !== $now;
+            $state['last_seen'] = $now;
+            $claims = $this->cached($state, $now);
+            $allowed = !$state['denied'] && !$state['pending'] && $claims !== null && Certificate::valid($claims, $now);
+            if (!$force && $now < $state['next_attempt']) {
+                if ($changed) {
+                    $this->store->write($state);
+                }
+                return $allowed;
+            }
+            // Record the attempt under lock before network access; crash/restart cannot reset the retry clock.
+            $state['next_attempt'] = $now + 60;
+            $this->store->write($state);
+            try {
+                $token = $this->authority->refresh($state['credential']);
+            } catch (LicenseFailure $failure) {
+                $finished = $this->finishedAt($state, $now);
+                if ($finished === null || !$failure->transient) {
+                    $state['denied'] = true;
+                    $this->store->write($state);
+                    return false;
+                }
+                $this->store->write($state);
+                return $allowed && $claims !== null && Certificate::valid($claims, $finished);
+            }
+            try {
+                $finished = $this->finishedAt($state, $now) ?? throw new LicenseFailure();
+                $state = $this->accept($state, $token, $finished);
+                $this->store->write($state);
+                return true;
+            } catch (LicenseFailure) {
+                // A received but unverifiable certificate is not a communication outage.
+                $state['denied'] = true;
+                $this->store->write($state);
+                return false;
+            }
+        });
+    }
+
+    /** Persist the client-generated credential before consuming the one-time key. */
+    public function enroll(#[\SensitiveParameter] string $key, int $now, bool $rotate = false): bool
+    {
+        if (!preg_match('/\Afsh_e_[0-9a-f]{64}\z/', $key)) {
+            throw new LicenseFailure();
+        }
+        return $this->store->locked(function () use ($key, $now, $rotate): bool {
+            $observed = $this->clock === null ? $now : ($this->clock)();
+            if ($observed < $now) {
+                throw new LicenseFailure();
+            }
+            $now = $observed;
+            $old = $this->store->read();
+            if ($old !== null && !$this->matches($old, $now)) {
+                throw new LicenseFailure();
+            }
+            if ($old !== null && !$old['pending'] && !$rotate) {
+                throw new LicenseFailure();
+            }
+            // An interrupted enrollment reuses the already persisted credential rather than consuming another key.
+            $state = $old !== null && $old['pending'] ? $old : [
+                'version' => 1, 'origin' => $this->origin, 'issuer' => $this->issuer,
+                'credential' => 'fsh_r_' . bin2hex(random_bytes(32)), 'pending' => true, 'denied' => true,
+                'subject' => $old['subject'] ?? null, 'generation' => $old['generation'] ?? 0,
+                'last_iat' => $old['last_iat'] ?? 0, 'certificate' => null, 'jwk' => null,
+                'last_seen' => $now, 'next_attempt' => 0,
+            ];
+            $state['last_seen'] = $now;
+            $state['next_attempt'] = $now + 60;
+            $this->store->write($state);
+            try {
+                $token = $this->authority->enroll($key, $state['credential']);
+                $finished = $this->finishedAt($state, $now) ?? throw new LicenseFailure();
+                $this->store->write($this->accept($state, $token, $finished));
+                return true;
+            } catch (LicenseFailure) {
+                // If the server consumed the key but the response was lost, refresh with the same credential.
+                try {
+                    $token = $this->authority->refresh($state['credential']);
+                    $finished = $this->finishedAt($state, $now) ?? throw new LicenseFailure();
+                    $this->store->write($this->accept($state, $token, $finished));
+                    return true;
+                } catch (LicenseFailure) {
+                    return false;
+                }
+            }
+        });
+    }
+
+    private function finishedAt(array &$state, int $started): ?int
+    {
+        $finished = $this->clock === null ? $started : ($this->clock)();
+        if ($finished < $started || $finished < $state['last_seen']) {
+            return null;
+        }
+        $state['last_seen'] = $finished;
+        return $finished;
+    }
+
+    private function matches(array $state, int $now): bool
+    {
+        return $state['origin'] === $this->origin && $state['issuer'] === $this->issuer && $now >= $state['last_seen'];
+    }
+
+    private function cached(array $state, int $now): ?array
+    {
+        if ($state['certificate'] === null || $state['jwk'] === null || $state['subject'] === null) {
+            return null;
+        }
+        try {
+            $claims = Certificate::verify($state['certificate'], $state['jwk'], $this->issuer, $this->origin, $now, $state['subject']);
+            if ($claims['generation'] !== $state['generation'] || $claims['iat'] !== $state['last_iat']) {
+                return null;
+            }
+            return $claims;
+        } catch (LicenseFailure) {
+            return null;
+        }
+    }
+
+    private function accept(array $state, #[\SensitiveParameter] string $token, int $now): array
+    {
+        $kid = Certificate::kid($token);
+        $jwk = $state['jwk'] !== null && ($state['jwk']['kid'] ?? null) === $kid ? $state['jwk'] : $this->authority->jwk($kid);
+        $now = $this->finishedAt($state, $now) ?? throw new LicenseFailure();
+        $claims = Certificate::verify($token, $jwk, $this->issuer, $this->origin, $now, $state['subject']);
+        if (!Certificate::valid($claims, $now) || $claims['iat'] < $state['last_iat']
+            || $claims['generation'] < $state['generation']
+            || (!$state['pending'] && $claims['generation'] !== $state['generation'])
+            || ($state['pending'] && $state['generation'] !== 0 && $claims['generation'] <= $state['generation'])) {
+            throw new LicenseFailure();
+        }
+        $state['subject'] = Certificate::subject($claims);
+        $state['certificate'] = $token;
+        $state['jwk'] = $jwk;
+        $state['generation'] = $claims['generation'];
+        $state['last_iat'] = $claims['iat'];
+        $state['pending'] = false;
+        $state['denied'] = false;
+        $state['next_attempt'] = $claims['refresh_after'];
+        return $state;
+    }
+}

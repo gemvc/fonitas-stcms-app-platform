@@ -2,12 +2,18 @@
 declare(strict_types=1);
 
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use Fonitas\Platform\FonitasIntegration\{Binding, BindingStore, FonitasClient, Identifiers, RemoteConfig};
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit(1);
+}
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
 try {
     Environment::load($root);
+    RuntimeGate::assertAllowed($root);
     $expected = $argv[1] ?? null;
     if ($argc !== 2 || !Identifiers::uuid($expected)) {
         throw new RuntimeException('Expected application UUID argument.');

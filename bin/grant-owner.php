@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use Fonitas\Platform\Identity\AccountRepository;
 use Fonitas\Platform\Identity\Credentials;
 use Fonitas\Platform\Installation\MySqlConnection;
@@ -21,6 +22,7 @@ if ($argc !== 2 || $email === null) {
 }
 try {
     Environment::load($root);
+    RuntimeGate::assertAllowed($root);
     $repo = new AccountRepository(MySqlConnection::open());
     if (!$repo->promoteVerified($email)) {
         fwrite(STDERR, "No verified customer was promoted.\n");

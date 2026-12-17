@@ -33,13 +33,47 @@ function offer(string $id, string $title, int $minor, string $model): array
     ];
 }
 $mode = is_file('/tmp/fonitas-fixture-mode') ? trim((string) file_get_contents('/tmp/fonitas-fixture-mode')) : '';
-if (($_SERVER['HTTP_ORIGIN'] ?? '') !== getenv('FIXTURE_ORIGIN') || ($_SERVER['HTTPS'] ?? '') !== 'on') {
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$runtimeRequest = $path === '/.well-known/jwks.json' || (is_string($path) && str_starts_with($path, '/api/v1/license/selfhosted/'));
+if (($_SERVER['HTTPS'] ?? '') !== 'on'
+    || (!$runtimeRequest && ($_SERVER['HTTP_ORIGIN'] ?? '') !== getenv('FIXTURE_ORIGIN'))
+    || ($runtimeRequest && (isset($_SERVER['HTTP_ORIGIN']) || isset($_SERVER['HTTP_COOKIE'])))) {
     send(403);
 }
-$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
 $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? null;
 $body = $method === 'POST' ? json_decode((string) file_get_contents('php://input'), true) : null;
+// Synthetic Ed25519 key belongs to this isolated CI fixture only.
+if ($path === '/.well-known/jwks.json' || str_starts_with($path, '/api/v1/license/selfhosted/')) {
+    $encode = static fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+    $pair = sodium_crypto_sign_seed_keypair(hash('sha256', 'isolated runtime fixture key', true));
+    $public = sodium_crypto_sign_publickey($pair);
+    $kid = substr(hash('sha256', $public), 0, 16);
+    if ($path === '/.well-known/jwks.json' && $method === 'GET') {
+        header('Content-Type: application/json');
+        echo json_encode(['keys'=>[['kty'=>'OKP','crv'=>'Ed25519','use'=>'sig','alg'=>'EdDSA','kid'=>$kid,'x'=>$encode($public)]]], JSON_THROW_ON_ERROR);
+        exit;
+    }
+    if ($mode === 'runtime_offline') { send(503); }
+    if ($mode === 'runtime_suspended') { send(403); }
+    if ($method !== 'POST' || !is_array($body) || ($body['origin'] ?? null) !== getenv('FIXTURE_ORIGIN')) { send(400); }
+    $credentialFile = '/tmp/fonitas-runtime-fixture';
+    if ($path === '/api/v1/license/selfhosted/enroll') {
+        if ($auth !== null || ($body['enrollment_key'] ?? null) !== 'fsh_e_'.str_repeat('a',64)
+            || !is_string($body['runtime_token'] ?? null) || !preg_match('/^fsh_r_[0-9a-f]{64}$/D',$body['runtime_token'])) { send(401); }
+        file_put_contents($credentialFile, hash('sha256',$body['runtime_token']), LOCK_EX);
+    } elseif ($path === '/api/v1/license/selfhosted/refresh') {
+        if (!is_string($auth) || !preg_match('/^Bearer (fsh_r_[0-9a-f]{64})$/D',$auth,$match)
+            || !is_file($credentialFile) || file_get_contents($credentialFile) !== hash('sha256',$match[1])) { send(401); }
+    } else { send(404); }
+    $now = time();
+    $claims = ['iss'=>'https://fonitas-fixture','sub'=>APP,'aud'=>'fonitas-selfhosted-runtime','purpose'=>'SELFHOSTED_PLATFORM',
+        'jti'=>ORDER,'kid'=>$kid,'installation_id'=>OTHER,'organization_id'=>PAID,'origin'=>getenv('FIXTURE_ORIGIN'),'generation'=>1,
+        'status'=>'TRIAL','iat'=>$now,'nbf'=>$now,'exp'=>$now+86400,'valid_until'=>$now+1209600,
+        'offline_grace_until'=>$now+86400,'refresh_after'=>$now+3600];
+    $input = $encode(json_encode(['typ'=>'JWT','alg'=>'EdDSA','kid'=>$kid],JSON_THROW_ON_ERROR)) . '.' . $encode(json_encode($claims,JSON_THROW_ON_ERROR));
+    send(200, ['token'=>$input . '.' . $encode(sodium_crypto_sign_detached($input,sodium_crypto_sign_secretkey($pair))), 'claims'=>$claims]);
+}
 if ($path === '/api/v1/developer-panels/oem/activate' && $method === 'POST') {
     if ($auth !== null || $body !== ['connection_key' => 'fpk_' . str_repeat('a',64)]) { send(400); }
     send(200, ['installation_token' => 'fpi_' . str_repeat('b', 64)]);
