@@ -20,11 +20,12 @@ sodium_memzero($token);
 // Concatenate audited PHP source in the same namespace. The resulting file is standalone.
 $first = file_get_contents($root . '/installer/ReleasePackage.php');
 $second = file_get_contents($root . '/installer/BrowserSetup.php');
+$third = file_get_contents($root . '/installer/SetupActivation.php');
 $prefix = "<?php\ndeclare(strict_types=1);\n\nnamespace Fonitas\\Installer;\n";
-if (!is_string($first) || !is_string($second) || !str_starts_with($first, $prefix) || !str_starts_with($second, $prefix)) {
+if (!is_string($first) || !is_string($second) || !is_string($third) || !str_starts_with($first, $prefix) || !str_starts_with($second, $prefix) || !str_starts_with($third, $prefix)) {
     throw new RuntimeException('Unexpected installer source.');
 }
-$payload = $first . "\n" . substr($second, strlen($prefix)) . "\nBrowserSetup::serve("
+$payload = $first . "\n" . substr($second, strlen($prefix)) . "\n" . substr($third, strlen($prefix)) . "\nBrowserSetup::serve("
     . var_export($config, true) . ", __FILE__);\n";
 $out = fopen($argv[6], 'xb');
 if ($out === false) {

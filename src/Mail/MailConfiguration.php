@@ -22,8 +22,12 @@ final readonly class MailConfiguration
         $origin = SiteOrigin::load();
         $dsn = Environment::value('MAILER_DSN');
         $from = Environment::value('MAIL_FROM');
+        return self::fromSettings($origin, $from, $dsn, Environment::value('FONITAS_ENV', 'production') === 'development');
+    }
+
+    public static function fromSettings(string $origin, string $from, #[\SensitiveParameter] string $dsn, bool $dev = false): self
+    {
         $smtp = parse_url($dsn);
-        $dev = Environment::value('FONITAS_ENV', 'production') === 'development';
         // Production uses implicit TLS SMTP with peer verification (no DSN options
         // that could disable verification). Plain SMTP only to the local dev sink.
         if (!is_array($smtp) || empty($smtp['host']) || isset($smtp['query']) || isset($smtp['fragment'])
