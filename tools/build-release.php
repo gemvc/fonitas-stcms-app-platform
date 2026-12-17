@@ -5,9 +5,10 @@ use Fonitas\Installer\ReleasePackage;
 
 require dirname(__DIR__) . '/installer/ReleasePackage.php';
 
-if (PHP_SAPI !== 'cli' || $argc !== 4) {
-    exit("Usage: php tools/build-release.php VERSION COMMIT OUTPUT_DIR (32-byte Ed25519 seed as hex via stdin)\n");
+if (PHP_SAPI !== 'cli' || ($argc !== 4 && !($argc === 5 && $argv[4] === '--unsigned'))) {
+    exit("Usage: php tools/build-release.php VERSION COMMIT OUTPUT_DIR [--unsigned] (otherwise 32-byte Ed25519 seed as hex via stdin)\n");
 }
+$unsigned = $argc === 5;
 $root = dirname(__DIR__);
 $output = $argv[3];
 $manifest = [
@@ -18,15 +19,18 @@ ReleasePackage::manifest(json_encode($manifest, JSON_THROW_ON_ERROR));
 if (file_exists($output) || is_link($output) || !mkdir($output, 0700)) {
     throw new RuntimeException('Output must be a new directory.');
 }
-$seedHex = trim((string) fgets(STDIN, 128));
-if (!preg_match('/\A[0-9a-f]{64}\z/', $seedHex)) {
-    throw new RuntimeException('Invalid signing seed.');
+$keyPair = $secret = null;
+if (!$unsigned) {
+    $seedHex = trim((string) fgets(STDIN, 128));
+    if (!preg_match('/\A[0-9a-f]{64}\z/', $seedHex)) {
+        throw new RuntimeException('Invalid signing seed.');
+    }
+    $seed = hex2bin($seedHex);
+    sodium_memzero($seedHex);
+    $keyPair = sodium_crypto_sign_seed_keypair($seed);
+    sodium_memzero($seed);
+    $secret = sodium_crypto_sign_secretkey($keyPair);
 }
-$seed = hex2bin($seedHex);
-sodium_memzero($seedHex);
-$keyPair = sodium_crypto_sign_seed_keypair($seed);
-sodium_memzero($seed);
-$secret = sodium_crypto_sign_secretkey($keyPair);
 $archive = $output . '/' . ReleasePackage::ARCHIVE;
 $zip = new ZipArchive();
 if ($zip->open($archive, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
@@ -81,15 +85,23 @@ try {
     $manifest['sha256'] = hash_file('sha256', $archive);
     $json = json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
     ReleasePackage::manifest($json);
-    $signature = sodium_crypto_sign_detached($json, $secret);
-    foreach (['manifest.json' => $json, 'manifest.sig' => $signature] as $name => $contents) {
+    $metadata = ['manifest.json' => $json];
+    if (!$unsigned) {
+        $metadata['manifest.sig'] = sodium_crypto_sign_detached($json, $secret);
+    }
+    foreach ($metadata as $name => $contents) {
         if (file_put_contents($output . '/' . $name, $contents, LOCK_EX) !== strlen($contents)) {
             throw new RuntimeException('Cannot write release metadata.');
         }
         chmod($output . '/' . $name, 0600);
     }
-    fwrite(STDOUT, "Release package created. Verify against the independently provisioned public key before use.\n");
+    fwrite(STDOUT, $unsigned ? "Unsigned package created. Not installable until independently signed.\n"
+        : "Release package created. Verify against the independently provisioned public key before use.\n");
 } finally {
-    sodium_memzero($secret);
-    sodium_memzero($keyPair);
+    if ($secret !== null) {
+        sodium_memzero($secret);
+    }
+    if ($keyPair !== null) {
+        sodium_memzero($keyPair);
+    }
 }

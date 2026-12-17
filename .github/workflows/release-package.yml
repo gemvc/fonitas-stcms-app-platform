@@ -36,3 +36,4 @@ jobs:
           php tests/release-package.php "$work/release" "$work/private"
           bash tests/browser-installer.sh "$work"
           bash tests/setup-activation.sh "$work"
+          bash tests/release-signing.sh "$work"
