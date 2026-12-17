@@ -34,3 +34,4 @@ jobs:
           mkdir -m 700 "$work/private"
           printf '%064d\n' 1 | php tools/build-release.php 0.0.0-ci "$GITHUB_SHA" "$work/release"
           php tests/release-package.php "$work/release" "$work/private"
+          bash tests/browser-installer.sh "$work"

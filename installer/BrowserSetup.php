@@ -1,0 +1,279 @@
+<?php
+declare(strict_types=1);
+
+namespace Fonitas\Installer;
+
+/** A generated bootstrap is pinned to one origin, one release and one setup authorization. */
+final class BrowserSetup
+{
+    /** Strictly build-time settings. No URL, directory, key or release comes from a form. */
+    public static function settings(array $config): array
+    {
+        if (array_keys($config) !== ['origin', 'release_base', 'version', 'commit', 'public_key', 'setup_hash']
+            || !self::httpsUrl($config['origin'], true) || !self::httpsUrl($config['release_base'], false)
+            || !is_string($config['version']) || !preg_match('/\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z/', $config['version'])
+            || !is_string($config['commit']) || !preg_match('/\A[0-9a-f]{40}\z/', $config['commit'])
+            || !is_string($config['public_key']) || !preg_match('/\A[0-9a-f]{64}\z/', $config['public_key'])
+            || !is_string($config['setup_hash']) || !preg_match('/\A[0-9a-f]{64}\z/', $config['setup_hash'])) {
+            throw new \RuntimeException('Invalid installer configuration.');
+        }
+        return $config;
+    }
+
+    private static function httpsUrl(mixed $url, bool $origin): bool
+    {
+        if (!is_string($url) || strlen($url) > 1024 || !filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
+            || !preg_match('/\A[a-z0-9.-]+\z/', $parts['host'] ?? '')) {
+            return false;
+        }
+        $port = $parts['port'] ?? 443;
+        $path = $parts['path'] ?? '';
+        if ($port < 1 || $port > 65535 || ($origin && $path !== '')
+            || (!$origin && !preg_match('#\A(?:/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\z#', $path))) {
+            return false;
+        }
+        return $url === 'https://' . $parts['host'] . ($port === 443 ? '' : ':' . $port) . $path;
+    }
+
+    public static function hostAllowed(array $config, array $server): bool
+    {
+        return ($server['HTTPS'] ?? '') === 'on'
+            && strtolower((string) ($server['HTTP_HOST'] ?? '')) === substr($config['origin'], 8)
+            && ($server['QUERY_STRING'] ?? '') === '';
+    }
+
+    public static function authorized(array $config, array $server, #[\SensitiveParameter] array $post): bool
+    {
+        $token = $post['setup_token'] ?? null;
+        return self::hostAllowed($config, $server) && ($server['REQUEST_METHOD'] ?? '') === 'POST'
+            && ($server['HTTP_ORIGIN'] ?? '') === $config['origin']
+            && strtolower(trim(explode(';', (string) ($server['CONTENT_TYPE'] ?? ''), 2)[0])) === 'application/x-www-form-urlencoded'
+            && count($post) === 1 && is_string($token) && preg_match('/\A[0-9a-f]{64}\z/', $token)
+            && hash_equals($config['setup_hash'], hash('sha256', $token));
+    }
+
+    public static function preflight(): void
+    {
+        if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 90000 || !in_array(PASSWORD_ARGON2ID, password_algos(), true)) {
+            throw new \RuntimeException('PHP 8.4 or 8.5 with Argon2id is required.');
+        }
+        foreach (['curl', 'sodium', 'zip', 'pdo_mysql', 'session'] as $extension) {
+            if (!extension_loaded($extension)) {
+                throw new \RuntimeException('Required PHP extension missing.');
+            }
+        }
+    }
+
+    /** The bootstrap runs from an empty dedicated document root; keep the application above it. */
+    public static function privateDirectory(array $config, string $documentRoot, string $script): string
+    {
+        $public = realpath($documentRoot);
+        if ($public === false || $public === '/' || !is_dir($public) || is_link($documentRoot)
+            || realpath($script) !== $public . '/install.php' || is_link($script)) {
+            throw new \RuntimeException('Use a dedicated document root with install.php at its root.');
+        }
+        $entries = scandir($public);
+        if ($entries === false) {
+            throw new \RuntimeException('Cannot inspect document root.');
+        }
+        foreach ($entries as $entry) {
+            if (!in_array($entry, ['.', '..', 'install.php', '.well-known'], true)) {
+                throw new \RuntimeException('Refusing to install into a nonempty document root.');
+            }
+        }
+        $private = dirname($public) . '/fonitas-setup-' . substr(hash('sha256', $config['origin']), 0, 24);
+        if (!file_exists($private) && !@mkdir($private, 0700) && !is_dir($private)) {
+            throw new \RuntimeException('A writable private sibling directory is required.');
+        }
+        clearstatcache(true, $private);
+        if (is_link($private) || realpath($private) !== $private || !is_dir($private)
+            || (fileperms($private) & 0777) !== 0700 || !is_writable($private)) {
+            throw new \RuntimeException('Private setup directory must be writable and mode 0700.');
+        }
+        return $private;
+    }
+
+    /** Download to a new private file. TLS, protocol, length, status and deadline are enforced. */
+    private static function download(string $url, string $path, int $max): void
+    {
+        $out = fopen($path, 'xb');
+        if ($out === false) {
+            throw new \RuntimeException('Cannot create private download.');
+        }
+        $curl = curl_init($url);
+        if ($curl === false) {
+            fclose($out);
+            unlink($path);
+            throw new \RuntimeException('Cannot initialize transfer.');
+        }
+        $size = 0;
+        try {
+            if (!chmod($path, 0600) || !curl_setopt_array($curl, [
+                CURLOPT_PROTOCOLS_STR => 'HTTPS', CURLOPT_REDIR_PROTOCOLS_STR => 'HTTPS',
+                CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROXY => '',
+                CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
+                CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 180,
+                CURLOPT_HTTPHEADER => ['Accept-Encoding: identity'],
+                CURLOPT_WRITEFUNCTION => static function ($handle, string $bytes) use ($out, $max, &$size): int {
+                    $length = strlen($bytes);
+                    if ($size + $length > $max) {
+                        return 0;
+                    }
+                    $n = fwrite($out, $bytes);
+                    if ($n !== $length) {
+                        return 0;
+                    }
+                    $size += $length;
+                    return $length;
+                },
+            ]) || curl_exec($curl) !== true || curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200
+                || $size < 1 || !fflush($out)) {
+                throw new \RuntimeException('Release download failed.');
+            }
+        } finally {
+            fclose($out);
+            // CurlHandle is automatically released.
+        }
+    }
+
+    /** No state-changing traffic occurs without authorization in serve().
+     * Returns a verified private stage; never copies to the web root.
+     */
+    public static function stage(array $config, string $private): string
+    {
+        $config = self::settings($config);
+        if (realpath($private) !== $private || is_link($private) || !is_dir($private)
+            || (fileperms($private) & 0777) !== 0700) {
+            throw new \RuntimeException('Invalid private setup directory.');
+        }
+        $lockPath = $private . '/setup.lock';
+        if (is_link($lockPath)) {
+            throw new \RuntimeException('Invalid setup lock.');
+        }
+        $old = umask(0077);
+        try {
+            $lock = fopen($lockPath, 'c+b');
+        } finally {
+            umask($old);
+        }
+        if ($lock === false) {
+            throw new \RuntimeException('Cannot open setup lock.');
+        }
+        try {
+            $stat = fstat($lock);
+            if (!is_array($stat) || ($stat['mode'] & 0170777) !== 0100600 || !flock($lock, LOCK_EX | LOCK_NB)) {
+                throw new \RuntimeException('Setup already running or lock not private.');
+            }
+            $marker = $private . '/staged.json';
+            // A prior success or an interrupted promotion always requires explicit recovery.
+            // Never replace a release, consume a second setup authorization or delete an unknown path.
+            if (file_exists($marker) || is_link($marker) || glob($private . '/release-*') !== []) {
+                throw new \RuntimeException('A staged release already exists. Do not reinstall over it.');
+            }
+            $download = $private . '/download-' . bin2hex(random_bytes(16));
+            if (!mkdir($download, 0700)) {
+                throw new \RuntimeException('Cannot create download directory.');
+            }
+            try {
+                self::download($config['release_base'] . '/manifest.json', $download . '/manifest.json', 4096);
+                self::download($config['release_base'] . '/manifest.sig', $download . '/manifest.sig', 64);
+                $json = file_get_contents($download . '/manifest.json');
+                $signature = file_get_contents($download . '/manifest.sig');
+                $key = hex2bin($config['public_key']);
+                if (!is_string($json) || !is_string($signature) || strlen($signature) !== 64
+                    || !sodium_crypto_sign_verify_detached($signature, $json, $key)) {
+                    throw new \RuntimeException('Invalid release signature.');
+                }
+                $manifest = ReleasePackage::manifest($json);
+                if ($manifest['version'] !== $config['version'] || $manifest['commit'] !== $config['commit']) {
+                    throw new \RuntimeException('Release does not match the pinned installer version.');
+                }
+                $archive = $download . '/' . ReleasePackage::ARCHIVE;
+                self::download($config['release_base'] . '/' . ReleasePackage::ARCHIVE, $archive, $manifest['bytes']);
+                $stage = ReleasePackage::stage($json, $signature, $key, $archive, $private);
+                $record = json_encode([
+                    'format' => 1, 'origin' => $config['origin'], 'version' => $manifest['version'],
+                    'commit' => $manifest['commit'], 'sha256' => $manifest['sha256'], 'root' => basename($stage),
+                ], JSON_THROW_ON_ERROR) . "\n";
+                $temp = tempnam($private, '.staged-');
+                if ($temp === false || dirname($temp) !== $private) {
+                    throw new \RuntimeException('Cannot record staged release.');
+                }
+                try {
+                    if (!chmod($temp, 0600) || file_put_contents($temp, $record, LOCK_EX) !== strlen($record)
+                        || !rename($temp, $marker)) {
+                        throw new \RuntimeException('Cannot record staged release.');
+                    }
+                } finally {
+                    if (is_file($temp)) {
+                        unlink($temp);
+                    }
+                }
+                return $stage;
+            } finally {
+                foreach (['manifest.json', 'manifest.sig', ReleasePackage::ARCHIVE] as $name) {
+                    if (is_file($download . '/' . $name)) {
+                        unlink($download . '/' . $name);
+                    }
+                }
+                rmdir($download);
+            }
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private static function page(int $status, string $message, bool $form = false): void
+    {
+        http_response_code($status);
+        echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>Fonitas Selfhosted Setup</title><h1>Fonitas Selfhosted Setup</h1><p>'
+            . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+        if ($form) {
+            echo '<form method="post" action="/install.php" autocomplete="off">'
+                . '<p><label>Setup authorization <input name="setup_token" type="password" required maxlength="64" autocomplete="off"></label></p>'
+                . '<button type="submit">Download and verify release</button></form>';
+        }
+        echo '</html>';
+    }
+
+    public static function serve(array $config, string $script): void
+    {
+        ini_set('display_errors', '0');
+        header('Content-Type: text/html; charset=UTF-8');
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header("Content-Security-Policy: default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        try {
+            self::settings($config);
+            if (!self::hostAllowed($config, $_SERVER)) {
+                self::page(403, 'Use the registered HTTPS origin without query parameters.');
+                return;
+            }
+            if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+                self::page(200, 'Enter the private setup authorization supplied by your deployment operator.', true);
+                return;
+            }
+            if (!self::authorized($config, $_SERVER, $_POST)) {
+                self::page(403, 'Setup authorization denied.');
+                return;
+            }
+            self::preflight();
+            $private = self::privateDirectory($config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), $script);
+            self::stage($config, $private);
+            self::page(200, 'Release verified and staged privately. Database configuration and license activation are still required; no live application was installed.');
+        } catch (\Throwable $error) {
+            // Diagnostics must not expose host paths, secrets, remote bodies or stack traces to the browser.
+            error_log('Fonitas setup stopped: ' . get_class($error));
+            self::page(503, 'Setup could not continue. Check PHP requirements, private storage, signed release availability and whether a previous stage exists. Existing data was preserved.');
+        }
+    }
+}

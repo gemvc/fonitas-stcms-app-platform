@@ -4,7 +4,7 @@ A self-hosted modular application platform powered by GEMVC and STCMS, integrate
 
 ## Current milestone
 
-SH-06A introduces [local Selfhosted runtime licensing](docs/selfhosted-runtime-license.md): exact signed 24-hour offline ceiling, production HTTP/worker gates, and private CLI enrollment/recovery. The signed standalone browser installer is the next slice.
+SH-06A introduces [local Selfhosted runtime licensing](docs/selfhosted-runtime-license.md): exact signed 24-hour offline ceiling, production HTTP/worker gates, and private CLI enrollment/recovery. SH-06B1 adds the [signed release package](docs/signed-release-package.md). SH-06B2 adds a [standalone browser bootstrap for verified download and staging](docs/browser-installer.md); license enrollment, DB setup and activation are the next slice.
 
 Phase 4B2B1: existing checkout reconciliation; read-only purchase billing, exact invoice links and subscription status; signed purchase linking and live license validity, bound application catalogue, central checkout and a local retry journal; local identity and SMTP mail remain application-owned. See [architecture and MVP roadmap](docs/architecture.md), [foundation and contract review](docs/foundation-review.md), and [installation guide](docs/scaffold-installation.md), [local identity](docs/local-identity.md), and [commerce integration](docs/commerce-integration.md).
 
