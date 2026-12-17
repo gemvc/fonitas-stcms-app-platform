@@ -17,11 +17,19 @@ final class CheckoutAttempts
         $insert = $this->pdo->prepare('INSERT INTO commerce_checkout_attempts (customer_id,application_id,offer_id,buyer_email,idempotency_key)
             VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id');
         $insert->execute([$account->id,$application,$offer,$account->email,bin2hex(random_bytes(32))]);
+        return $this->find($account,$application,$offer) ?? throw new \RuntimeException('Checkout reservation failed.');
+    }
+
+    public function find(Account $account, string $application, string $offer): ?array
+    {
         $select = $this->pdo->prepare('SELECT id,buyer_email,idempotency_key FROM commerce_checkout_attempts
             WHERE customer_id=? AND application_id=? AND offer_id=?');
         $select->execute([$account->id,$application,$offer]);
         $attempt = $select->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($attempt) || $attempt['buyer_email'] !== $account->email) {
+        if (!is_array($attempt)) {
+            return null;
+        }
+        if ($attempt['buyer_email'] !== $account->email) {
             throw new \RuntimeException('Checkout identity changed.');
         }
         return $attempt;

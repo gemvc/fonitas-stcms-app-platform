@@ -100,6 +100,25 @@ if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach
         'billing_model'=>'YEARLY','issued_at'=>'2026-12-01T00:00:00+00:00',
     ]);
 }
+if ($path === '/api/v1/developer-panels/oem/checkouts/reconcile' && $method === 'POST') {
+    if ($auth !== 'Bearer fpi_'.str_repeat('b',64) || $mode === 'revoked') { send(401); }
+    if (!is_array($body) || array_keys($body) !== ['offer_id','buyer_email','idempotency_key']
+        || $body['buyer_email'] !== 'customer@example.test' || !in_array($body['offer_id'], [PAID,FREE,TRIAL], true)
+        || !is_string($body['idempotency_key']) || !preg_match('/^[0-9a-f]{64}$/D', $body['idempotency_key'])) { send(404); }
+    $keyFile = '/tmp/fonitas-key-'.$body['offer_id'];
+    if ($mode === 'reconcile_unknown' || !is_file($keyFile) || file_get_contents($keyFile) !== $body['idempotency_key']) { send(404); }
+    $stripe = $body['offer_id'] === PAID;
+    $status = !$stripe || $mode === 'reconcile_paid' ? 'PAID' : ($mode === 'reconcile_failed' ? 'FAILED' : 'PENDING');
+    $url = $stripe && $status === 'PENDING' && $mode !== 'reconcile_no_link' ? URL : null;
+    send(200, [
+        'checkout_id'=>$mode === 'reconcile_wrong_ref' ? OTHER : ($stripe ? ORDER : FREE_ORDER),
+        'application_id'=>$mode === 'reconcile_foreign' ? OTHER : APP,
+        'offer_id'=>$body['offer_id'], 'status'=>$status, 'provider'=>$stripe ? 'STRIPE' : 'FREE',
+        'paid_at'=>$status === 'PAID' ? '2026-12-01T00:00:00+00:00' : null,
+        'checkout_url'=>$mode === 'reconcile_evil' ? 'https://checkout.stripe.com.evil.example/c/pay/cs_test_bad' : $url,
+        'private_key'=>$body['idempotency_key'],
+    ]);
+}
 if ($path === '/api/v1/payments/checkouts' && $method === 'POST') {
     if ($auth !== null || !is_array($body) || array_keys($body) !== ['offer_id','buyer_email','currency','idempotency_key']
         || $body['buyer_email'] !== 'customer@example.test' || $body['currency'] !== 'EUR'

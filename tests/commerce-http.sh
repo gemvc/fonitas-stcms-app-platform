@@ -33,6 +33,25 @@ fixture_mode fail_once
 post 503 /en/shop/checkout "$jar" "$commerce_csrf" --data-urlencode "offer_id=$paid_offer"
 page 200 /en/account/commerce "$jar"
 grep -q 'No central reference saved yet' "$tmp/body"
+grep -q 'Check payment status' "$tmp/body"
+reconcile_path=/en/account/commerce/reconcile
+reconcile_csrf="$(csrf)"
+page 403 "$reconcile_path" "$jar" --data-urlencode "offer_id=$paid_offer"
+page 405 "$reconcile_path" "$jar"
+fixture_mode reconcile_unknown
+post 404 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer"
+grep -q 'No matching central checkout available' "$tmp/body"
+fixture_mode foreign_catalogue
+# Recovery does not depend on the current catalogue and never calls start.
+post 200 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer" --data-urlencode 'idempotency_key=attacker' --data-urlencode 'buyer_email=attacker@example.test'
+grep -q "$central_ref" "$tmp/body"
+grep -q 'Open existing Stripe checkout' "$tmp/body"
+grep -q '>Pending<' "$tmp/body"
+journal_key="$(docker compose exec -T fonitas-fixture cat "/tmp/fonitas-key-$paid_offer")"
+! grep -Fq "$journal_key" "$tmp/body"
+unset journal_key
+page 200 /en/account/commerce "$jar"
+grep -q "$central_ref" "$tmp/body"
 fixture_mode ''
 post 200 /en/shop/checkout "$jar" "$commerce_csrf" --data-urlencode "offer_id=$paid_offer" --data-urlencode 'buyer_email=attacker@example.test' --data-urlencode 'list_amount=1' --data-urlencode 'application_id=foreign' --data-urlencode 'idempotency_key=attacker'
 grep -q "$central_ref" "$tmp/body"
@@ -52,6 +71,32 @@ fixture_mode ''
 post 200 /en/shop/checkout "$jar" "$commerce_csrf" --data-urlencode "offer_id=$free_offer"
 grep -q 'Check your Fonitas email' "$tmp/body"
 ! grep -q 'Open secure Stripe checkout' "$tmp/body"
+page 200 /en/account/commerce "$jar"
+grep -q "$central_ref" "$tmp/body"
+reconcile_csrf="$(csrf)"
+fixture_mode reconcile_paid
+post 200 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer"
+grep -q '>Paid<' "$tmp/body"
+grep -q '2026-12-01' "$tmp/body"
+! grep -q 'checkout.stripe.com' "$tmp/body"
+fixture_mode reconcile_no_link
+post 200 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer"
+grep -q 'No existing checkout link is available' "$tmp/body"
+fixture_mode reconcile_failed
+post 200 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer"
+grep -q '>Failed<' "$tmp/body"
+! grep -q 'checkout.stripe.com' "$tmp/body"
+fixture_mode reconcile_foreign
+post 503 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer"
+fixture_mode reconcile_wrong_ref
+post 503 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer"
+fixture_mode reconcile_evil
+post 503 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$paid_offer"
+! grep -q 'evil.example' "$tmp/body"
+fixture_mode ''
+post 200 "$reconcile_path" "$jar" "$reconcile_csrf" --data-urlencode "offer_id=$free_offer"
+grep -q '>Paid<' "$tmp/body"
+! grep -q 'checkout.stripe.com' "$tmp/body"
 page 200 /en/account/commerce "$jar"
 grep -q "$central_ref" "$tmp/body"
 grep -q 'not confirmed purchases, invoices or licenses' "$tmp/body"
@@ -75,6 +120,9 @@ post 303 /en/auth/login "$other" "$(csrf)" --data-urlencode 'email=other@example
 page 200 /en/account/commerce "$other"
 grep -q 'No checkout attempts yet' "$tmp/body"
 ! grep -q "$central_ref" "$tmp/body"
+page 200 /en/account "$other"
+post 404 "$reconcile_path" "$other" "$(csrf)" --data-urlencode "offer_id=$paid_offer" --data-urlencode 'idempotency_key=attacker'
+page 303 "$reconcile_path" "$scanner" --data-urlencode "offer_id=$paid_offer"
 # Unauthenticated history remains private.
 page 303 /en/account/commerce "$scanner"
-echo "Bound catalogue, HTTPS activation, customer checkout, retry, scope and central failure smoke tests passed."
+echo "Bound catalogue, HTTPS activation, customer checkout, retry, read-only reconciliation, scope and central failure smoke tests passed."

@@ -64,13 +64,22 @@ final class FonitasClient
         return new BoundApplication($data['public_id'], $data['name'], $data['status']);
     }
 
-    public function verify(Binding $binding): BoundApplication
+    private function boundApplication(Binding $binding): BoundApplication
     {
         if ($binding->base !== $this->config->base || $binding->origin !== $this->config->origin) {
             throw new ContractError('Installation configuration changed.');
         }
         $application = $this->application($binding->token);
-        if ($application->id !== $binding->applicationId || !in_array($application->status, self::SALE_STATUSES, true)) {
+        if ($application->id !== $binding->applicationId) {
+            throw new ContractError('Application scope changed.');
+        }
+        return $application;
+    }
+
+    public function verify(Binding $binding): BoundApplication
+    {
+        $application = $this->boundApplication($binding);
+        if (!in_array($application->status, self::SALE_STATUSES, true)) {
             throw new ContractError('Application not authorized for commerce.');
         }
         return $application;
@@ -160,5 +169,43 @@ final class FonitasClient
             throw new ContractError('Invalid central checkout response.');
         }
         return new CheckoutReceipt($data['id'], $provider, $provider === 'STRIPE' && $status === 'PENDING' ? $url : null);
+    }
+
+    /** Read previously initiated checkout state. Never calls the start or confirm API. */
+    public function reconcile(Binding $binding, string $offer, string $email, #[\SensitiveParameter] string $key): ?CheckoutState
+    {
+        $this->boundApplication($binding);
+        if (!Identifiers::uuid($offer) || preg_match('/^[0-9a-f]{64}$/D', $key) !== 1 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new ContractError('Invalid local checkout journal.');
+        }
+        $response = $this->api->request('POST', '/developer-panels/oem/checkouts/reconcile', [
+            'Origin'=>$binding->origin, 'Authorization'=>'Bearer '.$binding->token,
+            'Accept'=>'application/json', 'Content-Type'=>'application/json',
+        ], json_encode(['offer_id'=>$offer,'buyer_email'=>$email,'idempotency_key'=>$key], JSON_THROW_ON_ERROR));
+        if ($response->statusCode === 404) {
+            return null;
+        }
+        if ($response->statusCode !== 200 || !preg_match('#^application/json(?:\s*;\s*charset=[a-zA-Z0-9_-]+)?$#iD', $response->header('Content-Type') ?? '')) {
+            throw new ContractError('Central reconciliation unavailable.');
+        }
+        $decoded = json_decode($response->body, true, 16, JSON_THROW_ON_ERROR);
+        $data = $decoded['data'] ?? null;
+        if (!is_array($data) || !Identifiers::uuid($data['checkout_id'] ?? null)
+            || ($data['application_id'] ?? null) !== $binding->applicationId || ($data['offer_id'] ?? null) !== $offer
+            || !in_array($data['status'] ?? null, ['PENDING','PAID','FAILED'], true)
+            || !in_array($data['provider'] ?? null, ['STRIPE','FREE'], true)
+            || !array_key_exists('paid_at', $data) || !array_key_exists('checkout_url', $data)) {
+            throw new ContractError('Invalid reconciliation response.');
+        }
+        $paidAt = $data['paid_at'];
+        $url = $data['checkout_url'];
+        if (($data['status'] === 'PAID' && (!is_string($paidAt) || strlen($paidAt) > 64
+                || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/D', $paidAt) !== 1))
+            || ($data['status'] !== 'PAID' && $paidAt !== null)
+            || ($url !== null && ($data['provider'] !== 'STRIPE' || $data['status'] !== 'PENDING' || !self::validCheckoutUrl($url)))
+            || ($data['provider'] === 'FREE' && $data['status'] !== 'PAID')) {
+            throw new ContractError('Invalid reconciliation state.');
+        }
+        return new CheckoutState(new CheckoutReceipt($data['checkout_id'],$data['provider'],$url),$data['status'],$paidAt);
     }
 }
