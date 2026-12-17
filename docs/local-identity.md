@@ -13,7 +13,7 @@ The installed application owns its accounts, normalized ASCII email addresses, p
 ## Installation and migration
 
 Fresh deployments follow the scaffold guide. Existing Phase 2 installations run the same installer after deploying the new release and backing up the database:
-`php bin/install.php` with migration credentials. The existing immutable 001 checksum is retained; new migrations are applied in order. Readiness is false while the DB is behind, and public file-based pages remain independent.
+`php bin/install.php` with migration credentials. The existing immutable 001 checksum is retained; new migrations are applied in order. Readiness is false while the DB is behind, and public file-based content does not need the database. Production dynamic HTTP is still gated by the Selfhosted runtime license.
 
 Production DBA: grant runtime SELECT on platform_installation and platform_schema_migrations; grant SELECT, INSERT, UPDATE, DELETE only on identity_users, identity_tokens, identity_rate_limits and identity_mail_jobs after installing the schema. Phase 4A additionally requires SELECT, INSERT, UPDATE on commerce_checkout_attempts; Phase 4B1 requires SELECT, INSERT, UPDATE, DELETE on oem_purchase_grants; see [Commerce integration](commerce-integration.md). Keep DDL credentials outside the web runtime. The dev Compose user has schema-wide DML as a fixture; if upgrading an existing dev volume initialized with Phase 2 read-only permissions, the database administrator must change that user's privileges (do not delete a valuable volume).
 
