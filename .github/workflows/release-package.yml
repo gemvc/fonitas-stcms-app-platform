@@ -1,0 +1,36 @@
+name: Selfhosted release package
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify-package:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, pdo_mysql, session, sodium, zip
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --optimize-autoloader
+      - run: composer check-platform-reqs --no-dev
+      - run: npm ci --no-audit --no-fund && npm run build
+      - run: php -l installer/ReleasePackage.php && php -l tools/build-release.php && php -l tests/release-package.php
+      # Fixture-only signing; no production signing material, upload, publish or deployment.
+      - run: |
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          mkdir -m 700 "$work/private"
+          printf '%064d\n' 1 | php tools/build-release.php 0.0.0-ci "$GITHUB_SHA" "$work/release"
+          php tests/release-package.php "$work/release" "$work/private"
