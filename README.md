@@ -2,13 +2,22 @@
 
 A self-hosted modular application platform powered by GEMVC and STCMS, integrated with the Fonitas ecosystem.
 
+## Documentation — start here
+
+| Guide | Covers |
+| --- | --- |
+| [System handbook](docs/selfhosted-handbook.md) | Architecture, roles, data ownership, platform license and buyer commerce |
+| [Backend integration](docs/selfhosted-backend-api.md) | Central REST contracts, authorization, payloads, errors and retries |
+| [Installation and release operator guide](docs/selfhosted-installation-guide.md) | Central setup, release, installer, MySQL, Apache, SMTP and cutover |
+| [Development and operations](docs/selfhosted-development-operations.md) | Local development, source layout, tests, configuration and recovery |
+
 ## Current milestone
 
 SH-06A introduces [local Selfhosted runtime licensing](docs/selfhosted-runtime-license.md): exact signed 24-hour offline ceiling, production HTTP/worker gates, and private CLI enrollment/recovery. SH-06B1 adds the [signed release package](docs/signed-release-package.md). SH-06B2–3 add a [standalone browser installer](docs/browser-installer.md) for verified download, private staging, runtime enrollment, MySQL setup and readiness. The [controlled release preparation workflow](docs/release-distribution.md) separates unsigned builds from protected signing. Production key provisioning, HTTPS artifact hosting, Apache DocumentRoot cutover and the hosted pilot remain operator steps.
 
 Phase 4B2B1: existing checkout reconciliation; read-only purchase billing, exact invoice links and subscription status; signed purchase linking and live license validity, bound application catalogue, central checkout and a local retry journal; local identity and SMTP mail remain application-owned. See [architecture and MVP roadmap](docs/architecture.md), [foundation and contract review](docs/foundation-review.md), and [installation guide](docs/scaffold-installation.md), [local identity](docs/local-identity.md), and [commerce integration](docs/commerce-integration.md).
 
-### Local installation
+### Local development installation (isolated fixture)
 
 Requirements: Docker with Compose v2.
 
@@ -25,4 +34,4 @@ bash tests/http-smoke.sh
 docker compose down
 ```
 
-Commerce requires operator activation; without a binding the local website and accounts remain available. No local payment processing or license issuance. Phase 4B1 and 4B2A require the matching central OEM purchase-grant and scoped billing API deployments; no customer-wide Stripe portal is exposed. Checkout journal reconciliation requires central PR #71. Expired-session replacement and subscription mutations remain pending. The smoke suite uses a synthetic HTTPS central fixture, not production credentials.
+Commerce requires separate operator application binding; without it the website and accounts remain available when the runtime license and local configuration permit. For hosted deployment use the installation guide, not the local fixture. No local payment processing or license issuance. Phase 4B1 and 4B2A require the matching central OEM purchase-grant and scoped billing API deployments; no customer-wide Stripe portal is exposed. Checkout journal reconciliation requires central PR #71. Expired-session replacement and subscription mutations remain pending. The smoke suite uses a synthetic HTTPS central fixture, not production credentials.

@@ -1,6 +1,6 @@
 # SH-06A — local Selfhosted runtime licensing
 
-This is the local half of the central SH-04 installation-scoped license contract. It does not replace the OEM application binding or customer purchase/license capabilities. No app ID is required for subscription activation. The next slice SH-06B must deliver the signed release artifact, single-file browser installer with dedicated setup authorization, and safe local database setup; the current recovery/bootstrap command is CLI-only.
+This is the local half of the central SH-04 installation-scoped license contract. It does not replace the OEM application binding or customer purchase/license capabilities. No app ID is required for subscription activation. The subsequent SH-06B slices implement the signed release package and single-file browser installer with dedicated setup authorization and safe local database setup. See the [installation guide](selfhosted-installation-guide.md). The protected CLI is available for operator bootstrap, recovery and intentional rotation.
 
 ## Runtime trust
 - The central production API is the fixed HTTPS `https://api.fonitas.com/api/v1`; the expected issuer is its HTTPS origin. Central production `DEFAULT_URI` must match it. Do not silently accept the application's issuer or a different central host. Development fixture uses its explicitly configured HTTPS test origin.
@@ -16,7 +16,7 @@ This is the local half of the central SH-04 installation-scoped license contract
 - Expiration is absolute, including while a network call is in progress. No rolling local grace extension. File storage is not protection against the host owner restoring an old backup of both state and clock; production operators must maintain reliable time and backups. Access checks are performed at operation entry; jobs already executing cannot be recalled remotely.
 - The deployment directory must be pre-created with mode 0700 and writable by the PHP service identity. Use the same identity for enrollment/refresh/status and a secure process-specific database migration credential for installation. On an existing installation, do not overwrite or migrate data destructively.
 
-## Operator bootstrap (before the signed browser installer)
+## Manual operator bootstrap and CLI recovery
 On the Apache/MySQL/PHP 8.4–8.5 deployment, ensure sodium is enabled and use the exact registered HTTPS `APP_PUBLIC_URL`. Create the private runtime directory outside public/ under the PHP service account. From an authorized shell, read the enrollment key without echo, pipe it to the CLI (not a command-line argument), unset it. For example, in bash running as the deployment PHP identity:
 ```sh
 read -rs -p 'Enrollment key: ' key; printf '\n'

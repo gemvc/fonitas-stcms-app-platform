@@ -17,7 +17,7 @@ Installation authentication does **not** authenticate a customer centrally. No t
 
 ## Deployment and activation
 
-Deploy the app to its own canonical HTTPS origin; configure the installation's local SMTP and MySQL as before. Set API_BASE_URL to https://api.fonitas.com/api/v1 (old installations may have omitted /api/v1); in production this is the only supported central base. Keep STCMS upstream identity disabled. Set APP_PUBLIC_URL to the exact registered canonical scheme/host/port; omit default ports and use lowercase host. The site is locally ready independently of central connectivity.
+Deploy the app to its own canonical HTTPS origin; configure the installation's local SMTP and MySQL as before. Set API_BASE_URL to https://api.fonitas.com/api/v1 (old installations may have omitted /api/v1); in production this is the only supported central base. Keep STCMS upstream identity disabled. Set APP_PUBLIC_URL to the exact registered canonical scheme/host/port; omit default ports and use lowercase host. The local site's production runtime requires a valid installation certificate. Ordinary central communication outages may use only the permitted signed offline window; storefront operations still require their central contracts to be available. See [runtime license](selfhosted-runtime-license.md).
 
 Back up the DB and invoke the existing installer with migration credentials. The new immutable 006 migration creates commerce_checkout_attempts. Add SELECT, INSERT, UPDATE on this table to the existing runtime grants (no new DDL grants). Existing identity and mail data are unchanged.
 
