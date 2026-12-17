@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use Fonitas\Platform\Identity\AccountRepository;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
@@ -19,6 +20,7 @@ require $root . '/vendor/autoload.php';
 
 try {
     Environment::load($root);
+    RuntimeGate::assertAllowed($root);
     $pdo = MySqlConnection::open();
     if (!(new Schema($pdo, $root))->isReady()) {
         throw new RuntimeException('Identity schema not ready.');

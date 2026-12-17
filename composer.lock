@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e161d7bcd8abda5de14f326d2612bd49",
+    "content-hash": "b8fddbc909e4c868a0222da2d551d940",
     "packages": [
         {
             "name": "doctrine/lexer",
@@ -1898,7 +1898,8 @@
         "ext-curl": "*",
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
-        "ext-session": "*"
+        "ext-session": "*",
+        "ext-sodium": "*"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

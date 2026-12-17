@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use Fonitas\Platform\Identity\IdentityController;
 use Fonitas\Platform\CustomerDashboard\CommerceController;
 use Fonitas\Platform\CustomerDashboard\LicenseController;
@@ -33,6 +34,8 @@ if ($path === '/health/live') {
 
 try {
     Environment::load($root);
+    RuntimeGate::assertHttpOrigin();
+    RuntimeGate::assertAllowed($root);
     if ($path === '/health/ready') {
         MailConfiguration::load();
         $ready = in_array(PASSWORD_ARGON2ID, password_algos(), true) && AssetManifest::isReady($root) && (new Schema(MySqlConnection::open(), $root))->isReady();

@@ -29,6 +29,8 @@ The smoke test creates an isolated Compose project and removes its own volume on
 
 ## Apache installation outside Docker
 
+Production deployments now require a valid [Selfhosted runtime license](selfhosted-runtime-license.md) before normal migration and application execution. Follow the private enrollment CLI procedure first; the isolated localhost Compose fixture is exempt. The signed single-file installer is not yet available.
+
 1. Install PHP 8.4/8.5 with cURL, PDO MySQL and session extensions; install Composer 2 and unzip (or PHP's ZIP extension). Use Apache 2.4 with PHP and mod_rewrite/mod_headers. Node 22 is required only for asset compilation.
 2. In the application directory, run `composer install --no-dev --no-plugins --no-scripts --optimize-autoloader`, `composer check-platform-reqs --no-dev`, `npm ci`, and `npm run build`. Deploy the exact built assets and PHP dependencies together; no Node process is required at runtime.
 3. Make the Apache DocumentRoot the application public/ directory. Adapt docker/apache.conf for the actual path and TLS virtual host; do not expose project root, .env, source, vendor, migration files or Twig templates. Use docker/php.ini as baseline. Serve via HTTPS; configure HTTP-to-HTTPS redirects and certificates for the real site. If TLS terminates at a reverse proxy, keep the Apache port private. The container's HTTP fixture is loopback-only by default and is not a public production setup.

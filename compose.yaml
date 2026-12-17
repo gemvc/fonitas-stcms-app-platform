@@ -26,6 +26,7 @@ services:
         IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
     environment: &runtime_environment
       FONITAS_ENV: development
+      FONITAS_SELFHOSTED_FIXTURE: ${FONITAS_SELFHOSTED_FIXTURE:-true}
       APP_ENV: production
       DB_HOST: db
       DB_NAME: fonitas
@@ -56,9 +57,11 @@ services:
     image: fonitas-platform:local-${PHP_VERSION:-8.4}
     environment:
       FONITAS_ENV: development
+      FONITAS_SELFHOSTED_FIXTURE: ${FONITAS_SELFHOSTED_FIXTURE:-true}
       APP_ENV: production
       DB_HOST: db
       DB_NAME: fonitas
+      APP_PUBLIC_URL: http://localhost:${FONITAS_PORT:-8080}
       DB_USER: fonitas_migrator
       DB_PASSWORD: dev-migrator-only
     command: ["php", "bin/install.php"]

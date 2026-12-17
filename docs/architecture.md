@@ -2,6 +2,8 @@
 
 Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). Phase 2 introduces the local runtime scaffold; see [Scaffold installation](scaffold-installation.md). Phase 3 adds local email-first identity, SMTP queue, and account sessions; see [Local identity](local-identity.md). Phase 4A adds the bounded catalogue and central checkout adapter; see [Commerce integration](commerce-integration.md). Phase 4B1 introduces signed purchase linking and per-purchase central license validity; Phase 4B2A adds purchase-scoped, read-only payment, invoice and subscription views; Phase 4B2B1 adds read-only reconciliation of existing checkout attempts; subscription mutations, expired-session replacement and the production pilot remain pending.
 
+SH-06A adds [local installation-scoped runtime licensing](selfhosted-runtime-license.md) before the signed distribution/installer slice. Existing Apache/MySQL and GEMVC/STCMS versions remain unchanged.
+
 ## Purpose
 
 Provide a self-hosted application platform that an application owner can install on their own domain. It combines a branded public website and a local customer dashboard with an application management area. It is an installable modular monolith, not a rewrite of the central Fonitas service.
