@@ -13,12 +13,21 @@ final class MySqlConnection
 {
     public static function open(): PDO
     {
-        $host = Environment::value('DB_HOST', 'localhost');
-        $port = Environment::value('DB_PORT', '3306');
-        $database = Environment::value('DB_NAME');
-        $user = Environment::value('DB_USER');
-        $password = Environment::value('DB_PASSWORD');
-        $mode = Environment::value('FONITAS_ENV', 'production');
+        return self::openWith(
+            Environment::value('DB_HOST', 'localhost'),
+            Environment::value('DB_PORT', '3306'),
+            Environment::value('DB_NAME'),
+            Environment::value('DB_USER'),
+            Environment::value('DB_PASSWORD'),
+            Environment::value('DB_SSL_CA'),
+            Environment::value('FONITAS_ENV', 'production'),
+        );
+    }
+
+    /** Explicit configuration for an isolated, request-only migration connection. */
+    public static function openWith(string $host, string $port, string $database, string $user,
+        #[\SensitiveParameter] string $password, string $ca, string $mode = 'production'): PDO
+    {
         if (!preg_match('/^[a-zA-Z0-9.-]+$/D', $host)
             || !preg_match('/^[0-9]{1,5}$/D', $port) || (int) $port < 1 || (int) $port > 65535
             || !preg_match('/^[a-zA-Z0-9_]+$/D', $database) || $user === '' || $password === ''
@@ -33,7 +42,6 @@ final class MySqlConnection
         ];
         // localhost uses the MySQL Unix socket. Remote production connections require verified TLS.
         if ($host !== 'localhost' && $mode === 'production') {
-            $ca = Environment::value('DB_SSL_CA');
             if ($ca === '' || !is_readable($ca)) {
                 throw new RuntimeException('A readable CA is required for remote MySQL.');
             }

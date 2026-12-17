@@ -53,7 +53,7 @@ final class BrowserSetup
         return self::hostAllowed($config, $server) && ($server['REQUEST_METHOD'] ?? '') === 'POST'
             && ($server['HTTP_ORIGIN'] ?? '') === $config['origin']
             && strtolower(trim(explode(';', (string) ($server['CONTENT_TYPE'] ?? ''), 2)[0])) === 'application/x-www-form-urlencoded'
-            && count($post) === 1 && is_string($token) && preg_match('/\A[0-9a-f]{64}\z/', $token)
+            && (count($post) === 1 || SetupActivation::validForm($post)) && is_string($token) && preg_match('/\A[0-9a-f]{64}\z/', $token)
             && hash_equals($config['setup_hash'], hash('sha256', $token));
     }
 
@@ -236,9 +236,31 @@ final class BrowserSetup
             . '<title>Fonitas Selfhosted Setup</title><h1>Fonitas Selfhosted Setup</h1><p>'
             . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
         if ($form) {
-            echo '<form method="post" action="/install.php" autocomplete="off">'
+            echo '<h2>1. Verify and stage release</h2><form method="post" action="/install.php" autocomplete="off">'
                 . '<p><label>Setup authorization <input name="setup_token" type="password" required maxlength="64" autocomplete="off"></label></p>'
-                . '<button type="submit">Download and verify release</button></form>';
+                . '<button type="submit">Download and verify release</button></form>'
+                . '<h2>2. Activate verified release</h2><form method="post" action="/install.php" autocomplete="off">'
+                . '<input type="hidden" name="action" value="activate">'
+                . '<p>Use a new empty MySQL 8.4 database, separate restricted runtime and migration users, and your Fonitas enrollment key.</p>';
+            foreach ([
+                ['setup_token', 'Setup authorization', 'password', '', true],
+                ['enrollment_key', 'One-time enrollment key (leave empty for recovery)', 'password', '', false],
+                ['db_host', 'MySQL host', 'text', 'localhost', true],
+                ['db_port', 'MySQL port', 'text', '3306', true],
+                ['db_name', 'Database name', 'text', '', true],
+                ['db_user', 'Runtime username', 'text', '', true],
+                ['db_password', 'Runtime password', 'password', '', true],
+                ['migration_user', 'Migration username', 'text', '', true],
+                ['migration_password', 'Migration password', 'password', '', true],
+                ['db_ssl_ca', 'Trusted CA path (remote DB only)', 'text', '', false],
+                ['mail_from', 'Local mail sender email', 'email', '', true],
+                ['mailer_dsn', 'SMTPS connection DSN', 'password', '', true],
+            ] as [$name, $label, $type, $value, $required]) {
+                echo '<p><label>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . ' <input name="' . $name
+                    . '" type="' . $type . '" value="' . $value . '" maxlength="2048"'
+                    . ($required ? ' required' : '') . ' autocomplete="off"></label></p>';
+            }
+            echo '<button type="submit">Activate and configure application</button></form>';
         }
         echo '</html>';
     }
@@ -268,8 +290,14 @@ final class BrowserSetup
             }
             self::preflight();
             $private = self::privateDirectory($config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), $script);
+            if (($_POST['action'] ?? '') === 'activate') {
+                $public = SetupActivation::activate($config, $private, $_POST);
+                self::page(200, 'License and database verified. Setup is closed. Configure the HTTPS Apache DocumentRoot to ' . $public
+                    . ', then check /health/ready and remove the bootstrap from public access.');
+                return;
+            }
             self::stage($config, $private);
-            self::page(200, 'Release verified and staged privately. Database configuration and license activation are still required; no live application was installed.');
+            self::page(200, 'Release verified and staged privately. Continue with license and database setup below.', true);
         } catch (\Throwable $error) {
             // Diagnostics must not expose host paths, secrets, remote bodies or stack traces to the browser.
             error_log('Fonitas setup stopped: ' . get_class($error));
