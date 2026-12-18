@@ -26,7 +26,7 @@ jobs:
       - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --optimize-autoloader
       - run: composer check-platform-reqs --no-dev
       - run: npm ci --no-audit --no-fund && npm run build
-      - run: php -l installer/ReleasePackage.php && php -l tools/build-release.php && php -l tests/release-package.php
+      - run: php -l installer/ReleasePackage.php && php -l tools/build-release.php && php -l tests/release-package.php && php -l tools/check-release-host.php
       # Fixture-only signing; no production signing material, upload, publish or deployment.
       - run: |
           umask 077

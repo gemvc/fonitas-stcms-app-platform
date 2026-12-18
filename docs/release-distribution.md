@@ -31,6 +31,14 @@ php tools/verify-release.php VERSION COMMIT PUBLIC_KEY_HEX /private/path/to/sign
 
 Publish the three signed files at a preapproved immutable HTTPS release directory (for example https://releases.example.com/selfhosted/0.1.0-rc.1). The URLs must return the actual file bytes with status 200 and verified TLS, without redirection, authentication cookies, or content transformation. Ordinary GitHub release asset download links redirect and are not directly suitable for the existing installer transport. The Actions artifact is an operator transfer bundle, not an installer URL. No host is assumed by this workflow.
 
+Before generating any installer, run the hosted-release readiness probe from a trusted operator machine using PHP 8.4/8.5 with cURL, sodium and ZIP:
+
+```bash
+php tools/check-release-host.php "$release_base" "$release_version" "$release_commit" "$release_public_key"
+```
+
+Set the variables to the approved HTTPS release directory and independently pinned version, commit and public key. Unlike the local bundle verification, this command downloads the three published files over the same direct HTTPS transport used by the generated installer and performs its actual signature, digest, size and safe-extraction checks. It reports the version, commit and SHA-256 on success and exits nonzero on failure. Compare that digest to the previously verified operator bundle. It creates a private randomly named temporary probe directory and removes it on normal completion, including handled failures; an abrupt process or host termination can leave private scratch files for operator cleanup. Allow space for both the bounded archive and extracted package. Run from a representative hosting network as well when possible. This is a package availability and integrity check, not a MySQL, SMTP, central enrollment or hosted-site acceptance test. No setup token or central credential is required.
+
 Generate a separate single-file browser installer from the exact trusted source checkout using the independently pinned public key, signed version/commit and approved release directory. Follow [browser installer](browser-installer.md) for private setup authorization, domain/license enrollment, MySQL and Apache cutover. The enrollment key and local setup token remain separate.
 
 ## Isolated verification
