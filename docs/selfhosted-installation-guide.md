@@ -188,7 +188,7 @@ This changes real database privileges; perform only on the dedicated deployment 
 
 ## 6. Browser installation, stage 1 — download and verify
 
-1. Transfer the generated install.php to the dedicated bootstrap DocumentRoot so PHP can read it. Visit the site's registered HTTPS origin at /install.php without query parameters.
+1. Transfer the generated install.php to the dedicated bootstrap DocumentRoot so PHP can read it. Visit the site's registered HTTPS origin at /install.php without query parameters. Optionally enter the private setup authorization and select **Check host requirements** to verify PHP and private filesystem capabilities before consuming an enrollment key. This creates only the expected private sibling if absent and temporary probe files (removed on normal completion), not an installation. It does not access the release, central license, database or SMTP. Check actual disk capacity and isolation from other served roots separately.
 2. Enter the private setup authorization and select **Download and verify release**. The request must be same-origin HTTPS POST.
 3. The bootstrap verifies PHP requirements, the pinned release signature, version, commit, file length and SHA-256. It rejects redirects, unsafe ZIP members and existing/partial stages, uses a private locked directory and extracts only approved files.
 4. A successful response shows that the release is staged privately. The app is not yet a live website. Do not expose the stage or bypass step 2.

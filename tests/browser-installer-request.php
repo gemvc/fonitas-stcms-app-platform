@@ -23,6 +23,10 @@ switch ($mode) {
     case 'query': $_SERVER['QUERY_STRING'] = 'token=ignored'; break;
     case 'http': $_SERVER['HTTPS'] = 'off'; $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https'; break;
     case 'extra-field': $_POST['release_base'] = 'https://foreign.example.test'; break;
+    case 'check-host': $_POST['action'] = 'check-host'; break;
+    case 'check-host-bad-token': $_POST['action'] = 'check-host'; $_POST['setup_token'] = str_repeat('b', 64); break;
+    case 'check-host-extra': $_POST['action'] = 'check-host'; $_POST['path'] = '/tmp'; break;
+    case 'check-host-foreign': $_POST['action'] = 'check-host'; $_SERVER['HTTP_ORIGIN'] = 'https://foreign.example.test'; break;
     case 'valid': break;
     default: exit(1);
 }

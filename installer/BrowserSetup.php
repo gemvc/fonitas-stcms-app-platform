@@ -47,13 +47,19 @@ final class BrowserSetup
             && ($server['QUERY_STRING'] ?? '') === '';
     }
 
+    private static function isHostCheck(array $post): bool
+    {
+        return count($post) === 2 && ($post['action'] ?? null) === 'check-host'
+            && array_key_exists('setup_token', $post);
+    }
+
     public static function authorized(array $config, array $server, #[\SensitiveParameter] array $post): bool
     {
         $token = $post['setup_token'] ?? null;
         return self::hostAllowed($config, $server) && ($server['REQUEST_METHOD'] ?? '') === 'POST'
             && ($server['HTTP_ORIGIN'] ?? '') === $config['origin']
             && strtolower(trim(explode(';', (string) ($server['CONTENT_TYPE'] ?? ''), 2)[0])) === 'application/x-www-form-urlencoded'
-            && (count($post) === 1 || SetupActivation::validForm($post)) && is_string($token) && preg_match('/\A[0-9a-f]{64}\z/', $token)
+            && (count($post) === 1 || self::isHostCheck($post) || SetupActivation::validForm($post)) && is_string($token) && preg_match('/\A[0-9a-f]{64}\z/', $token)
             && hash_equals($config['setup_hash'], hash('sha256', $token));
     }
 
@@ -96,6 +102,83 @@ final class BrowserSetup
             throw new \RuntimeException('Private setup directory must be writable and mode 0700.');
         }
         return $private;
+    }
+
+    /** Probe only a new private scratch directory. Never touch setup/activation markers. */
+    private static function checkStorage(string $private): void
+    {
+        $probe = $private . '/host-check-' . bin2hex(random_bytes(16));
+        if (!mkdir($probe, 0700)) {
+            throw new \RuntimeException('Cannot create private host check directory.');
+        }
+        $file = null;
+        $original = $probe . '/original';
+        $linked = $probe . '/linked';
+        $renamed = $probe . '/renamed';
+        try {
+            if ((fileperms($probe) & 0777) !== 0700) {
+                throw new \RuntimeException('Private directory permissions unsupported.');
+            }
+            $file = fopen($original, 'xb');
+            $bytes = random_bytes(32);
+            if ($file === false || !chmod($original, 0600)
+                || !flock($file, LOCK_EX | LOCK_NB) || fwrite($file, $bytes) !== strlen($bytes)
+                || !fflush($file) || !fsync($file)
+                || !link($original, $linked) || !rename($linked, $renamed)) {
+                throw new \RuntimeException('Required private file operations unavailable.');
+            }
+            clearstatcache(true, $renamed);
+            if ((fileperms($renamed) & 0777) !== 0600
+                || file_get_contents($renamed) !== $bytes) {
+                throw new \RuntimeException('Private file permissions or contents mismatch.');
+            }
+        } finally {
+            if (is_resource($file)) {
+                fclose($file);
+            }
+            $clean = true;
+            foreach ([$original, $linked, $renamed] as $path) {
+                if (is_file($path) || is_link($path)) {
+                    $clean = unlink($path) && $clean;
+                }
+            }
+            if (!rmdir($probe) || !$clean) {
+                throw new \RuntimeException('Could not clean private host check files.');
+            }
+        }
+    }
+
+    /** Only reached after exact-origin POST and setup-token authorization. */
+    private static function checkHost(array $config, string $script): void
+    {
+        try {
+            self::preflight();
+            foreach (['curl_init', 'curl_setopt_array', 'sodium_crypto_sign_verify_detached',
+                'mkdir', 'fopen', 'flock', 'chmod', 'link', 'rename', 'fflush', 'fsync', 'unlink', 'rmdir'] as $function) {
+                if (!function_exists($function)) {
+                    throw new \RuntimeException('Required function unavailable.');
+                }
+            }
+        } catch (\Throwable $error) {
+            error_log('Fonitas host check: PHP requirements unavailable.');
+            self::page(503, 'Host check failed: PHP 8.4/8.5, Argon2id, cURL, sodium, ZIP, PDO MySQL, session and required file functions must be available.', true);
+            return;
+        }
+        try {
+            $private = self::privateDirectory($config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), $script);
+        } catch (\Throwable $error) {
+            error_log('Fonitas host check: private directory unavailable.');
+            self::page(503, 'Host check failed: use a dedicated HTTPS document root containing only install.php (and optional .well-known) with a writable private mode-0700 sibling.', true);
+            return;
+        }
+        try {
+            self::checkStorage($private);
+        } catch (\Throwable $error) {
+            error_log('Fonitas host check: private filesystem operations unavailable.');
+            self::page(503, 'Host check failed: private storage permissions, locking, hard links, atomic rename, sync or cleanup are unavailable. Contact the hosting operator.', true);
+            return;
+        }
+        self::page(200, 'Host check passed: PHP requirements and private filesystem operations are available. No package was downloaded, no license was consumed and no database was accessed. Release capacity, central connectivity, database, SMTP and cutover are verified separately.', true);
     }
 
     /** Download to a new private file. TLS, protocol, length, status and deadline are enforced. */
@@ -236,7 +319,11 @@ final class BrowserSetup
             . '<title>Fonitas Selfhosted Setup</title><h1>Fonitas Selfhosted Setup</h1><p>'
             . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
         if ($form) {
-            echo '<h2>1. Verify and stage release</h2><form method="post" action="/install.php" autocomplete="off">'
+            echo '<h2>Check host requirements (optional)</h2><form method="post" action="/install.php" autocomplete="off">'
+                . '<input type="hidden" name="action" value="check-host">'
+                . '<p><label>Setup authorization <input name="setup_token" type="password" required maxlength="64" autocomplete="off"></label></p>'
+                . '<button type="submit">Check host requirements</button></form>'
+                . '<h2>1. Verify and stage release</h2><form method="post" action="/install.php" autocomplete="off">'
                 . '<p><label>Setup authorization <input name="setup_token" type="password" required maxlength="64" autocomplete="off"></label></p>'
                 . '<button type="submit">Download and verify release</button></form>'
                 . '<h2>2. Activate verified release</h2><form method="post" action="/install.php" autocomplete="off">'
@@ -286,6 +373,10 @@ final class BrowserSetup
             }
             if (!self::authorized($config, $_SERVER, $_POST)) {
                 self::page(403, 'Setup authorization denied.');
+                return;
+            }
+            if (self::isHostCheck($_POST)) {
+                self::checkHost($config, $script);
                 return;
             }
             self::preflight();

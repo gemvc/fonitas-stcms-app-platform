@@ -66,18 +66,42 @@ request() {
   php -d "curl.cainfo=$work/cert.pem" tests/browser-installer-request.php "$script" "$1" "$origin"
 }
 request get | grep -q 'STATUS=200'
-for mode in wrong-token foreign-origin foreign-host query http extra-field; do
+for mode in wrong-token foreign-origin foreign-host query http extra-field check-host-bad-token check-host-extra check-host-foreign; do
   request "$mode" | grep -q 'STATUS=403'
 done
 if compgen -G "$work/browser/fonitas-setup-*" >/dev/null; then
   echo 'Unauthorized request created setup state' >&2
   exit 1
 fi
+# Required functions may be disabled by a shared-host PHP configuration.
+php -d disable_functions=link -d "curl.cainfo=$work/cert.pem" tests/browser-installer-request.php "$script" check-host "$origin" > "$work/host-check.out"
+grep -q 'STATUS=503' "$work/host-check.out"
+grep -q 'Host check failed: PHP' "$work/host-check.out"
+if compgen -G "$work/browser/fonitas-setup-*"; then
+  echo 'Failed PHP requirements created private setup state' >&2
+  exit 1
+fi
 # Existing public files are never overwritten.
 printf 'preserve' > "$work/browser/public/index.php"
 request valid | grep -q 'STATUS=503'
+request check-host > "$work/host-check.out"
+grep -q 'STATUS=503' "$work/host-check.out"
+grep -q 'Host check failed: use a dedicated HTTPS document root' "$work/host-check.out"
 [[ "$(cat "$work/browser/public/index.php")" == preserve ]]
 rm "$work/browser/public/index.php"
+# A host check does not need release TLS trust and cannot download or stage.
+php -d "curl.cainfo=/etc/ssl/certs/ca-certificates.crt" tests/browser-installer-request.php "$script" check-host "$origin" > "$work/host-check.out"
+grep -q 'STATUS=200' "$work/host-check.out"
+grep -q 'Host check passed' "$work/host-check.out"
+private="$(find "$work/browser" -maxdepth 1 -type d -name 'fonitas-setup-*')"
+[[ "$(stat -c '%a' "$private")" == 700 ]]
+[[ -z "$(find "$private" -mindepth 1 -print -quit)" ]]
+# Reject unsuitable permissions without repairing or replacing the operator's directory.
+chmod 755 "$private"
+request check-host > "$work/host-check.out"
+grep -q 'STATUS=503' "$work/host-check.out"
+[[ "$(stat -c '%a' "$private")" == 755 ]]
+chmod 700 "$private"
 # A TLS trust error cannot install; the same authorized request may retry.
 php -d "curl.cainfo=/etc/ssl/certs/ca-certificates.crt" tests/browser-installer-request.php "$script" valid "$origin" | grep -q 'STATUS=503'
 if compgen -G "$work/browser/fonitas-setup-*/release-*" >/dev/null; then exit 1; fi
@@ -88,6 +112,10 @@ stage="$(find "$private" -maxdepth 1 -type d -name 'release-*')"
 [[ -f "$stage/vendor/autoload.php" && -f "$stage/public/index.php" && ! -f "$stage/.env" ]]
 [[ "$(stat -c '%a' "$private")" == 700 && "$(stat -c '%a' "$private/staged.json")" == 600 ]]
 printf 'preserve' > "$stage/customer-sentinel"
+request check-host > "$work/host-check.out"
+grep -q 'STATUS=200' "$work/host-check.out"
+[[ "$(cat "$stage/customer-sentinel")" == preserve ]]
+[[ -z "$(find "$private" -maxdepth 1 -name 'host-check-*' -print -quit)" ]]
 request valid | grep -q 'STATUS=503'
 [[ "$(cat "$stage/customer-sentinel")" == preserve ]]
 [[ "$(find "$private" -maxdepth 1 -type d -name 'release-*' | wc -l)" == 1 ]]

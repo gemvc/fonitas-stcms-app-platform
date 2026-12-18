@@ -97,6 +97,7 @@ for attempt in $(seq 1 30); do
 done
 
 request 200 "$origin/install.php"
+body_has "Check host requirements"
 body_has "Download and verify release"
 body_has "Activate and configure application"
 header_has "Cache-Control: no-store"
@@ -110,14 +111,24 @@ request 403 "$origin/install.php" --data-urlencode "setup_token=$token"
 request 403 "$origin/install.php" -H 'Origin: https://attacker.invalid' --data-urlencode "setup_token=$token"
 request 403 "$origin/install.php" -H "Origin: $origin" --data-urlencode 'setup_token=bad'
 post 403 --data-urlencode 'unexpected=1'
+post 403 --data-urlencode 'action=check-host' --data-urlencode 'unexpected=1'
 docker exec "$container" bash -ec '[[ -z "$(find /fixture/site -maxdepth 1 -name "fonitas-setup-*")" ]]'
 
 # A legitimate operator must not be able to overwrite another public site.
 docker exec "$container" sh -ec 'echo preserve > /fixture/site/public/index.html'
 post 503
 docker exec "$container" grep -Fxq preserve /fixture/site/public/index.html
+post 503 --data-urlencode action=check-host
+body_has "Host check failed: use a dedicated HTTPS document root"
 docker exec "$container" rm /fixture/site/public/index.html
 
+post 200 --data-urlencode action=check-host
+body_has "Host check passed"
+private="/fixture/site/fonitas-setup-$(printf '%s' "$origin" | sha256sum | cut -c1-24)"
+docker exec "$container" bash -ec '
+  [[ "$(stat -c "%a:%U" "$1")" == 700:www-data ]]
+  [[ -z "$(find "$1" -mindepth 1 -print -quit)" ]]
+' _ "$private"
 post 200
 body_has "Release verified and staged privately"
 if docker exec "$container" grep -Fq "$token" /tmp/installer-body; then
