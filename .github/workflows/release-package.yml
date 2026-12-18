@@ -36,5 +36,6 @@ jobs:
           printf '%064d\n' 1 | php tools/build-release.php 0.0.0-ci "$GITHUB_SHA" "$work/release"
           php tests/release-package.php "$work/release" "$work/private"
           bash tests/browser-installer.sh "$work"
+          bash tests/installer-apache.sh "$work" "${{ matrix.php }}"
           bash tests/setup-activation.sh "$work"
           bash tests/release-signing.sh "$work"
