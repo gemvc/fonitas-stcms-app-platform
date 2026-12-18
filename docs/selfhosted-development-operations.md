@@ -175,6 +175,7 @@ The CLI license recovery commands are available even if normal runtime has been 
 | Symptom | Check / recovery |
 | --- | --- |
 | Installer refuses access, 403 | Exact pinned host, actual HTTPS virtual host, no query parameters, correct setup authorization and same-origin POST; no forwarded-header bypass |
+| Optional installer host check fails, 503 | Review the displayed PHP requirements, dedicated root/private sibling, or filesystem operations category. Check PHP service permissions and required functions with the hosting operator. No release download, license consumption or migration occurs. |
 | Staging fails, 503 | PHP ZIP/sodium/cURL requirements, private directory permissions/space, exact release version/commit/key, direct HTTPS and manifest/digest; check error class, never trust an invalid bundle |
 | Existing stage / activation says already completed | Confirm marker and release path in private setup directory. Do not delete staged files or activate a different DB; follow existing state or cutover |
 | Enrollment fails | Check eligible entitlement, exact site origin and returned DNS TXT proof/expiry. Verify central issuer/JWKS/TLS and time. If enrollment response was lost use persisted credential/refresh; do not blindly rotate |
