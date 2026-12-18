@@ -67,7 +67,7 @@ if ($path === '/.well-known/jwks.json' || str_starts_with($path, '/api/v1/licens
             || !is_file($credentialFile) || file_get_contents($credentialFile) !== hash('sha256',$match[1])) { send(401); }
     } else { send(404); }
     $now = time();
-    $claims = ['iss'=>'https://fonitas-fixture','sub'=>APP,'aud'=>'fonitas-selfhosted-runtime','purpose'=>'SELFHOSTED_PLATFORM',
+    $claims = ['iss'=>(getenv('FIXTURE_ISSUER') ?: 'https://fonitas-fixture'),'sub'=>APP,'aud'=>'fonitas-selfhosted-runtime','purpose'=>'SELFHOSTED_PLATFORM',
         'jti'=>ORDER,'kid'=>$kid,'installation_id'=>OTHER,'organization_id'=>PAID,'origin'=>getenv('FIXTURE_ORIGIN'),'generation'=>1,
         'status'=>'TRIAL','iat'=>$now,'nbf'=>$now,'exp'=>$now+86400,'valid_until'=>$now+1209600,
         'offline_grace_until'=>$now+86400,'refresh_after'=>$now+3600];
