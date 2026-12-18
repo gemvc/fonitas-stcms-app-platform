@@ -27,7 +27,7 @@ Local development is covered in [development and operations](selfhosted-developm
 | Database connection | localhost uses Unix socket; remote TCP requires readable trusted local CA file and matching server TLS certificate |
 | Mail | Owner's authorized sender and implicit TLS SMTP DSN, local worker schedule |
 | Outbound connectivity | Direct trusted HTTPS connectivity to central API/JWKS and approved release host; DNS resolution, reliable UTC clock |
-| Tools on operator/build machine | Git and PHP with sodium; Composer 2 and Node 22 only for building a release, not the prebuilt installation host |
+| Tools on operator/build machine | Git and PHP with sodium; Composer 2 and Node 24 only for building a release, not the prebuilt installation host |
 
 Use a dedicated PHP service account. The same account must be able to read private application/configuration, write the private runtime license state and run CLI operations that check the runtime gate. Do not share that account across unrelated web applications. Check provider support for custom DocumentRoot, direct HTTPS and MySQL 8.4 before issuing a trial/enrollment key. A shared host with no safe private path, locked DocumentRoot, incompatible MariaDB/SQLite or untrusted TLS cannot use this installation workflow.
 
@@ -87,7 +87,13 @@ fonitas-selfhosted.zip
 php tools/verify-release.php "$release_version" "$release_commit" "$release_public_key" "$signed_bundle_dir"
 ```
 
-6. Upload the three files to the approved immutable release-specific HTTPS directory. Check all three respond directly with HTTP 200, correct bytes and trusted TLS. Record version, source commit, digest and release public key fingerprint. Retain the signed bundle as a protected backup. Never replace a released version with different package contents.
+6. Upload the three files to the approved immutable release-specific HTTPS directory. Run the hosted-release readiness probe below using the approved release base and expected version, commit and public key. This checks direct HTTP 200, verified TLS, signature, digest and actual safe extraction through the shared installer transport. Record version, source commit, digest and release public key fingerprint. Retain the signed bundle as a protected backup. Never replace a released version with different package contents.
+
+```bash
+php tools/check-release-host.php "$release_base" "$release_version" "$release_commit" "$release_public_key"
+```
+
+The check uses disposable private storage and no enrollment key, database or setup token. Compare the output SHA-256 to your locally verified release. It does not activate the application.
 
 The Actions artifact is an operator transfer bundle, not the installer download URL. No signing seed, setup token, database secret or enrollment key belongs in it. The unsigned intermediate artefact cannot be installed and must not be published. Ordinary CI uses fixture keys; it never produces a production release.
 

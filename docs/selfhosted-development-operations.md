@@ -158,6 +158,7 @@ Run commands in the activated local project root as the appropriate PHP service 
 | Task | Command or human operation |
 | --- | --- |
 | License status | php bin/selfhosted-license.php status |
+| Published release probe (operator checkout) | php tools/check-release-host.php RELEASE_BASE VERSION COMMIT PUBLIC_KEY_HEX |
 | Force refresh/recover lost response | php bin/selfhosted-license.php refresh |
 | Initial CLI enrollment (manual alternative) | Pipe one-time enrollment key to php bin/selfhosted-license.php enroll; do not pass it on command line |
 | Intentional rotation | Issue new enrollment key + DNS proof from the eligible central admin; pipe key to php bin/selfhosted-license.php enroll --rotate |
@@ -206,7 +207,7 @@ Current repository CI contains two regular workflows and one manual production p
 | Workflow | Scope |
 | --- | --- |
 | Scaffold CI | PHP 8.4/8.5, Composer validation/audit, config/identity/runtime scenarios, real Apache/MySQL + Mailpit and controlled HTTPS commerce/runtime fixture, customer record preservation |
-| Selfhosted release package | PHP 8.4/8.5, actual package build, signature/digest and ZIP attack rejection, standalone generated installer request harness and real synthetic HTTPS download, MySQL 8.4 setup transaction with signed test authority, separate signing/verification and replay denial |
+| Selfhosted release package | PHP 8.4/8.5, actual package build, signature/digest and ZIP attack rejection, standalone generated installer request harness, real synthetic HTTPS download and operator hosted-release probe with refusal/cleanup tests, MySQL 8.4 setup transaction with signed test authority, separate signing/verification and replay denial |
 | Prepare signed Selfhosted release | Manually triggered main-only exact-commit build after both successful push workflows; protected key and independently pinned public key, no production service test or automatic upload to release host |
 
 The bootstrap request harness supplies synthetic PHP server variables in tests; it is not shipped with the installer. Activation uses a real disposable MySQL instance and a synthetic signing authority in the direct transaction test. The independent Apache/runtime HTTPS smoke covers the real central client against a controlled fixture. These combined tests provide useful coverage without establishing a real hosted browser/central/payment acceptance result.

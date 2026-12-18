@@ -15,6 +15,45 @@ port="$(cat "$work/port")"
 base="https://localhost:$port"
 origin="https://selfhosted.example.test"
 pub="$(php -r '$pair=sodium_crypto_sign_seed_keypair(hex2bin(str_repeat("0",63)."1")); echo bin2hex(sodium_crypto_sign_publickey($pair));')"
+# Operator readiness check uses the exact installer staging path and leaves no state.
+mkdir -m 700 "$work/probe-tmp"
+probe() {
+  TMPDIR="$work/probe-tmp" php -d "curl.cainfo=$work/cert.pem" tools/check-release-host.php "$@"
+}
+probe "$base" 0.0.0-ci "$GITHUB_SHA" "$pub" >"$work/probe.out"
+grep -Fq "SHA-256 $(sha256sum "$work/release/fonitas-selfhosted.zip" | cut -d' ' -f1)" "$work/probe.out"
+reject_probe() {
+  if probe "$@" >"$work/probe.out" 2>&1; then
+    echo 'Unexpected release host verification success' >&2
+    exit 1
+  fi
+}
+reject_probe "$base" 0.0.1-ci "$GITHUB_SHA" "$pub"
+reject_probe "$base" 0.0.0-ci "$(printf '0%.0s' {1..40})" "$pub"
+reject_probe "$base" 0.0.0-ci "$GITHUB_SHA" "$(printf '0%.0s' {1..64})"
+reject_probe "http://localhost:$port" 0.0.0-ci "$GITHUB_SHA" "$pub"
+reject_probe "$base/missing" 0.0.0-ci "$GITHUB_SHA" "$pub"
+# Redirect would return a valid signed release if followed.
+reject_probe "$base/redirect" 0.0.0-ci "$GITHUB_SHA" "$pub"
+mkdir "$work/release/corrupt"
+cp "$work/release/manifest.json" "$work/release/manifest.sig" "$work/release/corrupt/"
+cp "$work/release/fonitas-selfhosted.zip" "$work/release/corrupt/"
+python3 - "$work/release/corrupt/fonitas-selfhosted.zip" <<'PY'
+import sys
+with open(sys.argv[1], "r+b") as archive:
+    byte = archive.read(1)
+    archive.seek(0)
+    archive.write(bytes([byte[0] ^ 1]))
+PY
+reject_probe "$base/corrupt" 0.0.0-ci "$GITHUB_SHA" "$pub"
+rm -r "$work/release/corrupt"
+if TMPDIR="$work/probe-tmp" php -d "curl.cainfo=/etc/ssl/certs/ca-certificates.crt" tools/check-release-host.php \
+  "$base" 0.0.0-ci "$GITHUB_SHA" "$pub" >"$work/probe.out" 2>&1; then
+  echo 'Unexpected success with untrusted release host' >&2
+  exit 1
+fi
+[[ -z "$(find "$work/probe-tmp" -mindepth 1 -print -quit)" ]]
+echo 'Hosted release readiness probe verified success, refusals and cleanup.'
 token="$(printf 'a%.0s' {1..64})"
 script="$work/browser/public/install.php"
 printf '%s\n' "$token" | php tools/build-installer.php "$origin" "$base" 0.0.0-ci "$GITHUB_SHA" "$pub" "$script"
