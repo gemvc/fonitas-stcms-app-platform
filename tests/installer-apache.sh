@@ -174,9 +174,15 @@ activate() {
     --data-urlencode mail_from=accounts@example.test \
     --data-urlencode mailer_dsn=smtps://account:fixture-mail@example.test:465 "$@"
 }
+# Confirm the local synthetic issuer actually serves its signed-key endpoint;
+# otherwise a broken fixture could look like a legitimate license denial.
+request 200 "https://api.fonitas.com/.well-known/jwks.json"
+body_has '"keys"'
 # The actual production transport verifies TLS and uses the fixed issuer.
 # A fixture authority denial must not permit DB migration or activation.
 docker exec "$container" sh -ec 'printf runtime_suspended > /tmp/fonitas-fixture-mode'
+request 403 "https://api.fonitas.com/api/v1/license/selfhosted/refresh" \
+  -H 'Content-Type: application/json' --data '{}'
 activate 503
 [[ -z "$(db 'SHOW TABLES')" ]]
 docker exec "$container" test -f "$private/activation.json"
