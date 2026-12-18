@@ -19,9 +19,10 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: curl, pdo_mysql, session, sodium, zip
           tools: composer:v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
+          package-manager-cache: false
       - run: composer install --no-dev --no-interaction --no-plugins --no-scripts --optimize-autoloader
       - run: composer check-platform-reqs --no-dev
       - run: npm ci --no-audit --no-fund && npm run build
