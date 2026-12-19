@@ -33,6 +33,8 @@ Fonitas Selfhosted is an installable modular PHP application platform for web, d
 
 A developer can purchase or activate an installation before an application is registered. Website content and local accounts become available once the installation runtime is authorized and locally ready. The owner may subsequently bind an approved application through a separate OEM connection to expose the central application catalogue and purchase information. This separation is important for deployments that need a website before they offer an application. Additional owner-facing modules (support/ticketing, gallery, help/docs, theme customization and administration views) are planned on top of this foundation.
 
+This split reflects the platform's core [strategic principles](architecture.md#strategic-principles): generating recurring monthly/annual subscription revenue from developers, keeping central Fonitas backend load and storage minimal, shifting end-customer data-holding legal responsibility to the self-hosted developer, while ensuring central Fonitas retains authoritative control over all critical chokepoints (runtime licensing and suspension, payment settlement, application license issuance/validity, OEM binding and signed release trust).
+
 The main roles are:
 
 | Role | Responsibility |
