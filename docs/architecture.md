@@ -8,6 +8,20 @@ SH-06A adds [local installation-scoped runtime licensing](selfhosted-runtime-lic
 
 Provide a self-hosted application platform that an application owner can install on their own domain. It combines a branded public website and a local customer dashboard with an application management area. It is an installable modular monolith, not a rewrite of the central Fonitas service.
 
+## Strategic principles
+
+Every architectural and product decision in this repository is governed by four reference principles:
+
+- **Financial objective (recurring developer subscriptions):** Generate predictable monthly and annual subscription revenue from application developers (e.g. €12/month or €99/year) by giving them a complete, customizable white-label (OEM) platform for selling, licensing, and supporting their web, desktop, and mobile apps under their own brand.
+- **Technical objective (minimal central load and backend simplicity):** Offload maximum traffic, compute, and data storage from the central Fonitas server so the central backend stays lean and focused. Public website rendering, local customer accounts, authentication mail, support tickets, gallery, help/documentation, and site customization run entirely on the developer's own host and MySQL database.
+- **Legal objective (reduced data-holding risk for Fonitas):** Minimize Fonitas's legal and data-protection exposure from holding end-customer personal data. Local customer accounts, passwords, sessions, emails, and support records remain in the developer's database, placing data-controller responsibility for end-customer data on the developer who operates the installation.
+- **Central control of critical chokepoints:** Offloading load and end-customer data must never surrender Fonitas's authoritative control over its core commercial and trust chokepoints. Central Fonitas remains the sole authority for:
+  - Selfhosted installation subscriptions, domain-bound signed runtime certificates, and suspension/revocation (with strictly bounded offline grace);
+  - Authoritative payment processing, settlement, and billing records;
+  - Authoritative application license issuance, live validity, and revocation;
+  - Application approval, OEM binding credentials, and signed release trust.
+- **Multi-app panel direction (centrally metered):** The current v0.1.0 OEM binding supports one bound application per installation, while local commerce/grant tables (`006`, `007`) already scope records by `application_id`. The planned commercial model allows one installation to host multiple applications belonging to the same Fonitas Organization: the base installation subscription covers the first application (target baseline: 99/year, with monthly billing ~30–33% higher), and each additional application is metered centrally from its registration date (target baseline: 49/year, with monthly billing ~30–33% higher). Central Fonitas Commercial and License remain the sole authority for exact prices, currency, validity terms, and app-slot enforcement; all new local modules (`Administration`, `Support`, gallery, help/docs, storefront) must be designed multi-app ready (`application_id`-scoped) from day one.
+
 ## Component and data ownership
 
 | Component | Planned responsibility |
