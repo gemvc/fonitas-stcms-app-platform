@@ -63,19 +63,38 @@ final class LicenseController
                 }
             }
             $config = RemoteConfig::load();
-            $binding = (new BindingStore($this->root))->load($config);
-            if ($binding === null) {
+            $bindings = (new BindingStore($this->root))->loadAll($config);
+            if ($bindings === []) {
                 return $this->render($app,$lang,'unavailable',[],503);
             }
+            $byId = [];
+            foreach ($bindings as $entry) {
+                $byId[$entry->applicationId] = $entry;
+            }
+            $boundIds = array_keys($byId);
+            $multiApp = count($byId) > 1;
             $grants = new PurchaseGrants($pdo);
             if ($action === 'list') {
-                return $this->render($app,$lang,'list',['grants'=>$grants->list($account->id,$binding->applicationId)]);
+                return $this->render($app,$lang,'list',[
+                    'grants'=>$grants->listForApplications($account->id,$boundIds),
+                    'applications'=>$boundIds,
+                    'multi_app'=>$multiApp,
+                ]);
             }
             $client = new PurchaseAccessClient($config);
             if ($action === 'attach') {
                 $link = PurchaseLink::parse($config,$_POST['signed_url'] ?? null);
                 if ($link === null) {
                     return $this->render($app,$lang,'invalid',[],400);
+                }
+                if ($multiApp) {
+                    $selectedApp = $_POST['application_id'] ?? null;
+                    $binding = Identifiers::uuid($selectedApp) ? ($byId[$selectedApp] ?? null) : null;
+                    if ($binding === null) {
+                        return $this->render($app,$lang,'invalid',[],400);
+                    }
+                } else {
+                    $binding = $bindings[0];
                 }
                 // A failed/timed-out attempt cannot lock the purchase against
                 // another local customer; uniqueness is customer + app + license.
@@ -86,10 +105,11 @@ final class LicenseController
                 $grants->markAttached($account->id,$binding->applicationId,$link->licenseId,$row['grant_token']);
                 return new Response('',303,['Location'=>'/'.$lang.'/account/licenses/'.$link->licenseId,'Cache-Control'=>'no-store','Referrer-Policy'=>'no-referrer']);
             }
-            $row = $grants->get($account->id,$binding->applicationId,$license);
-            if ($row === null) {
+            $row = $grants->findForApplications($account->id,$boundIds,$license);
+            if ($row === null || !isset($byId[$row['application_id']])) {
                 return $this->render($app,$lang,'not_found',[],404);
             }
+            $binding = $byId[$row['application_id']];
             if ($action === 'revoke') {
                 if (!$client->revoke($binding,$license,$row['grant_token'])) {
                     return $this->render($app,$lang,'unavailable',[],503);

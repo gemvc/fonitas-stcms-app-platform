@@ -50,9 +50,19 @@ final class CheckoutAttempts
 
     public function history(int $customer, string $application): array
     {
-        $stmt = $this->pdo->prepare('SELECT offer_id,central_checkout_id,provider,created_at,accepted_at FROM commerce_checkout_attempts
-            WHERE customer_id=? AND application_id=? ORDER BY id DESC LIMIT 50');
-        $stmt->execute([$customer,$application]);
+        return $this->historyForApplications($customer, [$application]);
+    }
+
+    /** @param list<string> $applications */
+    public function historyForApplications(int $customer, array $applications): array
+    {
+        if ($applications === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($applications), '?'));
+        $stmt = $this->pdo->prepare("SELECT application_id,offer_id,central_checkout_id,provider,created_at,accepted_at FROM commerce_checkout_attempts
+            WHERE customer_id=? AND application_id IN ({$placeholders}) ORDER BY id DESC LIMIT 50");
+        $stmt->execute([$customer, ...$applications]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 }

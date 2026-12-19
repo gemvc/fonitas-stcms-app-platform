@@ -274,18 +274,22 @@ php bin/grant-owner.php verified-owner@example.com
 
 Sign in again (older sessions are invalidated). The owner view is at /en/account/owner or /de/account/owner. This is a role verification page; full owner administration/tickets are future work. Keep the owner account separate from central developer credentials.
 
-## 10. Optionally connect an application
+## 10. Optionally connect one or more applications
 
-The standalone license does not require an app. To enable the shop, approve/publish eligible application and offers centrally, obtain the application's public UUID and a separate OEM connection key for the same registered origin using the existing Custom Domains flow. Use the installed directory, same PHP service identity with safely managed binding storage and the exact central API base:
+The standalone license does not require an app. To enable the shop for one or more approved applications, obtain each application's public UUID and its OEM connection key for the same registered origin using the Custom Domains / OEM flow. Use the installed directory, same PHP service identity with safely managed binding storage and the exact central API base:
 
 ```bash
 read -rs -p 'OEM connection key: ' key
 printf '\n'
 printf '%s\n' "$key" | php bin/fonitas-connect.php "$application_public_uuid"
 unset key
+
+# Repeat with another application UUID to bind additional applications, or inspect/remove:
+php bin/fonitas-connect.php --list
+php bin/fonitas-connect.php --remove "$application_public_uuid"
 ```
 
-The binding token is private (mode 0600 on creation). Do not expose or log it. Keep the binding directory protected; an operator-managed path may be used if the runtime service can safely read it and the responsible operator can perform CLI rotation with the same license-state access. The browser has no app-binding mutation route. Test /en/shop and the local checkout history. A customer-bound purchase requires central signed purchase delivery and a per-purchase grant; do not use the installation runtime token to access customer invoices.
+The binding store is private (mode 0600 on creation) and holds per-application OEM tokens without exposing them to the browser. Keep the binding directory protected; an operator-managed path may be used if the runtime service can safely read it and the responsible operator can perform CLI rotation with the same license-state access. The browser has no app-binding mutation route (the owner view at `/en/account/owner` displays only connected application UUIDs). Test `/en/shop`, `/en/shop/<application-uuid>`, and the local checkout history. A customer-bound purchase requires central signed purchase delivery and a per-purchase grant; do not use the installation runtime token to access customer invoices.
 
 For full operational validation and recovery use the [development and operations guide](selfhosted-development-operations.md). The first real pilot requires owner approval for the target domain, deployment and any test-mode provider activity. Do not send real charges during routine development.
 

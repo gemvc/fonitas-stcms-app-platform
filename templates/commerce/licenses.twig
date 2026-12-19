@@ -23,6 +23,14 @@
       <p>{{ labels.help }}</p>
       <form method="post" action="/{{ lang }}/account/licenses/attach">
         <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if multi_app is defined and multi_app %}
+          <label for="application-id">{{ de ? 'Anwendung' : 'Application' }}</label>
+          <select id="application-id" name="application_id" required>
+            {% for app_id in applications %}
+              <option value="{{ app_id }}">{{ app_id }}</option>
+            {% endfor %}
+          </select>
+        {% endif %}
         <label for="signed-url">{{ labels.link }}</label>
         <input id="signed-url" name="signed_url" type="text" autocomplete="off" maxlength="8192" required>
         <button type="submit">{{ labels.attach }}</button>
@@ -30,6 +38,7 @@
     </article>
     {% for grant in grants %}
       <article class="offer-card">
+        {% if multi_app is defined and multi_app %}<p>{{ de ? 'Anwendung' : 'Application' }}: <code>{{ grant.application_id }}</code></p>{% endif %}
         <a href="/{{ lang }}/account/licenses/{{ grant.license_id }}"><code>{{ grant.license_id }}</code></a>
         <p>{{ grant.attached_at ? labels.linked : labels.pending }}</p>
       </article>

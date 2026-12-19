@@ -39,3 +39,5 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .offer-price { font-size: 1.5rem; font-weight: 650; }
 .offer-price small { font-size: .9rem; font-weight: 400; }
 .offer-card button { padding: .65rem 1rem; background: #193449; color: white; border-radius: .4rem; cursor: pointer; }
+.app-catalogue { margin-bottom: 2.5rem; }
+.commerce-panel select { display: block; width: 100%; max-width: 30rem; padding: .65rem; margin: .35rem 0 .75rem; border: 1px solid #9aadb8; border-radius: .4rem; font: inherit; background: white; }

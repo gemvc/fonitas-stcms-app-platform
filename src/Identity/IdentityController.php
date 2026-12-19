@@ -39,7 +39,7 @@ final class IdentityController
         return $route !== null && in_array($route[1], self::AUTH_ACTIONS, true);
     }
 
-    private function render(Application $app, string $lang, string $action, ?string $notice = null, int $status = 200, ?Account $account = null): Response
+    private function render(Application $app, string $lang, string $action, ?string $notice = null, int $status = 200, ?Account $account = null, array $extra = []): Response
     {
         $content = $app->getTemplateEngine()->render('identity/form.twig', [
             'lang' => $lang,
@@ -47,7 +47,7 @@ final class IdentityController
             'csrf' => $app->getCsrfToken(),
             'notice' => $notice,
             'account' => $account?->forView(),
-        ]);
+        ] + $extra);
         return new Response($content, $status, [
             'Content-Type' => 'text/html; charset=utf-8',
             'Cache-Control' => 'no-store, private',
@@ -92,7 +92,20 @@ final class IdentityController
             if ($action === 'owner' && $account->role !== Role::Owner) {
                 return $this->render($app, $lang, 'account', 'forbidden', 403, $account);
             }
-            return $this->render($app, $lang, $action, null, 200, $account);
+            $extra = [];
+            if ($action === 'owner') {
+                $bound = [];
+                try {
+                    $config = \Fonitas\Platform\FonitasIntegration\RemoteConfig::load();
+                    foreach ((new \Fonitas\Platform\FonitasIntegration\BindingStore($this->root))->loadAll($config) as $binding) {
+                        $bound[] = $binding->applicationId;
+                    }
+                } catch (\Throwable) {
+                    $bound = [];
+                }
+                $extra['bound_applications'] = $bound;
+            }
+            return $this->render($app, $lang, $action, null, 200, $account, $extra);
         }
 
         if ($method !== 'POST') {
