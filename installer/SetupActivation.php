@@ -179,7 +179,7 @@ final class SetupActivation
         $names = array_column($tables, 0);
         $allowed = ['platform_setup_reservation', 'platform_schema_migrations', 'platform_installation',
             'identity_users', 'identity_tokens', 'identity_rate_limits', 'identity_mail_jobs',
-            'commerce_checkout_attempts', 'oem_purchase_grants'];
+            'commerce_checkout_attempts', 'oem_purchase_grants', 'site_appearance'];
         if (array_diff($names, $allowed) !== [] || array_filter($tables, static fn ($row) => $row[1] !== 'BASE TABLE') !== []) {
             throw new \RuntimeException('Database contains unrelated objects.');
         }

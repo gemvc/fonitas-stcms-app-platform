@@ -13,13 +13,14 @@ The Composer PSR-4 namespace Fonitas\Platform maps to src/. The current implemen
 | src/Installation | PDO MySQL connection and immutable Schema migration journal |
 | src/RuntimeLicense | RuntimeGate, RuntimeLicense state machine, CentralAuthority, Certificate, StateStore, LicenseFailure |
 | src/Website | Explicit PublicRouter, published language pages and built AssetManifest |
+| src/Frontend | ThemeRegistry (templates + 10 color palettes + 10 GDPR-safe font palettes), AppearanceRepository, ThemeContext and owner AppearanceController |
 | src/Identity | Local account repository/service, CSRF protected controllers, role/session/version checks and rate limits |
 | src/Mail | Local SMTPS configuration, account mail queue and worker |
 | src/FonitasIntegration | RemoteConfig, private BindingStore, typed catalogue/checkout and scoped purchase access clients |
 | src/CustomerDashboard | CommerceController, LicenseController, local checkout retry journal and purchase grant repository |
 | pages/{en,de}/ | Public page templates, index.twig for each language |
-| templates/themes/default/layout.twig, templates/identity, templates/commerce, components/ | Site theme and scoped private view templates |
-| assets/js and assets/css | React/Vite and shared styling; build output in public/assets/build |
+| templates/themes/, templates/identity, templates/commerce, templates/owner, components/ | Installable frontend themes and scoped private view templates |
+| assets/js and assets/css | React/Vite, CSS design tokens (`palettes.css`, `fonts.css`) and shared styling; build output in public/assets/build |
 | database/migrations | Immutable SQL migrations with SHA-256 journal |
 | bin/ | CLI migration, local mail worker, owner grant, runtime enrollment/recovery, separate OEM connection |
 | installer/ | Independent ReleasePackage verifier, BrowserSetup and SetupActivation transaction |
@@ -77,6 +78,7 @@ php tests/configuration.php
 php tests/identity-unit.php
 php tests/runtime-license.php
 php tests/multi-app.php
+php tests/frontend-theme.php
 ```
 
 The package, browser staging, activation and independent signing integration tests are orchestrated by .github/workflows/release-package.yml using an isolated temporary directory, actual pinned package, fixture HTTPS server and disposable MySQL 8.4. Use the workflow as the source for exact test invocation. These tests are not production release preparation and use no real signing or provider keys.
@@ -94,6 +96,7 @@ When testing central development separately, use the [central backend README](ht
 | 005_identity_mail_jobs | local authentication mail queue |
 | 006_commerce_checkout_attempts | stable per-account/app/offer retry journal |
 | 007_oem_purchase_grants | local account/application/license scoped grant state |
+| 008_site_appearance | singleton active template, color palette, font palette, brand name and tagline |
 
 The browser first-install transaction also creates the dedicated platform_setup_reservation table after valid license authorization to bind interrupted setup recovery to its random reservation. It is outside the normal numbered migration journal, only needed by the migration/setup authority. The schema class is shared by browser activation and the protected CLI. It serializes installation with a MySQL advisory lock, validates exact checksummed history, and applies known-prefix migrations in order. MySQL DDL commits implicitly, so the SQL files use repeatable DDL and the journal transaction records completion separately. Do not edit the text of applied migration files, invent database history, adopt unrelated schemas or downgrade automatically. Add a new ordered immutable migration contract and tests for an upgrade.
 
@@ -137,7 +140,8 @@ Here lang is en or de. The application routes are server-rendered STCMS routes, 
 | GET/POST /{lang}/auth/forgot, /auth/reset | local password reset request and token completion |
 | POST /{lang}/auth/logout | CSRF-protected logout |
 | GET /{lang}/account | local account |
-| GET /{lang}/account/owner | role-gated verification page |
+| GET /{lang}/account/owner | role-gated owner area and connected applications list |
+| GET/POST /{lang}/account/owner/appearance | owner-only frontend template, 10 color palettes, 10 font palettes and brand settings |
 | GET /{lang}/shop | bound application catalogue (or multi-app storefront when multiple apps are bound) |
 | GET /{lang}/shop/{applicationId} | single bound application catalogue |
 | POST /{lang}/shop/checkout, /{lang}/shop/{applicationId}/checkout | verified local buyer, offer ID (and bound application ID in multi-app mode) and CSRF |

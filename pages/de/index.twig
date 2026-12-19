@@ -1,6 +1,6 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% import 'details.twig' as details %}
-{% block title %}Willkommen · Fonitas App Platform{% endblock %}
+{% block title %}Willkommen · {{ theme.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
     <section class="intro">
         <h1>Willkommen auf Ihrer Anwendungswebsite.</h1>

@@ -1,14 +1,20 @@
 <!doctype html>
-<html lang="{{ lang|e('html_attr') }}">
+<html lang="{{ lang|e('html_attr') }}"
+      data-template="{{ theme.template|default('default')|e('html_attr') }}"
+      data-palette="{{ theme.color_palette|default('ocean')|e('html_attr') }}"
+      data-font="{{ theme.font_palette|default('modern-sans')|e('html_attr') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Fonitas App Platform{% endblock %}</title>
+    <title>{% block title %}{{ theme.brand_name|default('Fonitas App Platform') }}{% endblock %}</title>
     {{ vite_assets() }}
 </head>
 <body>
 <header class="site-header">
-    <a class="brand" href="/{{ lang }}/">Fonitas App Platform</a>
+    <div class="brand-group">
+        <a class="brand" href="/{{ lang }}/">{{ theme.brand_name|default('Fonitas App Platform') }}</a>
+        {% if theme.tagline is defined and theme.tagline != '' %}<span class="brand-tagline">{{ theme.tagline }}</span>{% endif %}
+    </div>
     <nav aria-label="{{ lang == 'de' ? 'Navigation und Sprache' : 'Navigation and language' }}">
         <a href="/{{ lang }}/shop">{{ lang == 'de' ? 'Shop' : 'Store' }}</a>
         <a href="/{{ lang }}/account">{{ lang == 'de' ? 'Mein Konto' : 'My account' }}</a>

@@ -32,7 +32,10 @@ final class LicenseController
 
     private function render(Application $app, string $lang, string $view, array $data = [], int $status = 200): Response
     {
-        return new Response($app->getTemplateEngine()->render('commerce/licenses.twig', ['lang'=>$lang, 'view'=>$view, 'csrf'=>$app->getCsrfToken()] + $data), $status, [
+        return new Response($app->getTemplateEngine()->render('commerce/licenses.twig', [
+            'lang'=>$lang, 'view'=>$view, 'csrf'=>$app->getCsrfToken(),
+            'theme'=>\Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+        ] + $data), $status, [
             'Content-Type'=>'text/html; charset=utf-8','Cache-Control'=>'private, no-store','Referrer-Policy'=>'no-referrer',
         ]);
     }

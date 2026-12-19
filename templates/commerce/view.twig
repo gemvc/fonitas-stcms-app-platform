@@ -1,4 +1,4 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% set de = lang == 'de' %}
 {% set labels = de ? {
     catalogue: 'Shop', multi_catalogue: 'Shop', history: 'Checkout-Vorgänge', receipt: 'Checkout-Referenz',

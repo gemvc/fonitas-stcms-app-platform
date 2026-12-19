@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Website;
 
+use Fonitas\Platform\Frontend\{AppearanceController, ThemeContext};
 use Fonitas\Platform\Identity\IdentityController;
 use Fonitas\Platform\CustomerDashboard\CommerceController;
 use Fonitas\Platform\CustomerDashboard\LicenseController;
@@ -22,6 +23,10 @@ final class PublicRouter extends MultilingualRouter
     public function handle(Request $request, Application $app): Response
     {
         $path = $request->getPath();
+        $appearanceLang = AppearanceController::route($path);
+        if ($appearanceLang !== null && in_array($appearanceLang, $this->publicLanguages, true)) {
+            return (new AppearanceController($this->root))->handle($request, $app, $appearanceLang);
+        }
         $identity = IdentityController::route($path);
         if ($identity !== null && in_array($identity[0], $this->publicLanguages, true)) {
             return (new IdentityController($this->root))->handle($request, $app, $identity[0], $identity[1]);
@@ -42,10 +47,20 @@ final class PublicRouter extends MultilingualRouter
             || !in_array($match[1], $this->publicLanguages, true)) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }
-        $page = $this->root . '/pages/' . trim($path, '/');
-        if (!is_file($page . '.twig') && !is_file($page . '/index.twig')) {
+        $trimmed = trim($path, '/');
+        $page = $this->root . '/pages/' . $trimmed;
+        if (is_file($page . '.twig')) {
+            $template = $trimmed . '.twig';
+        } elseif (is_file($page . '/index.twig')) {
+            $template = $trimmed . '/index.twig';
+        } else {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }
-        return parent::handle($request, $app);
+        $content = $app->getTemplateEngine()->render($template, [
+            'lang' => $match[1],
+            'path' => $path,
+            'theme' => ThemeContext::load($this->root),
+        ]);
+        return new Response($content, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store']);
     }
 }

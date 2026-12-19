@@ -10,6 +10,7 @@ A self-hosted modular application platform powered by GEMVC and STCMS, integrate
 | [Backend integration](docs/selfhosted-backend-api.md) | Central REST contracts, authorization, payloads, errors and retries |
 | [Installation and release operator guide](docs/selfhosted-installation-guide.md) | Central setup, release, installer, MySQL, Apache, SMTP and cutover |
 | [Development and operations](docs/selfhosted-development-operations.md) | Local development, source layout, tests, configuration and recovery |
+| [Frontend theme contract](docs/frontend-theme-contract.md) | Frontend/backend boundary, 10 color palettes, 10 GDPR-safe font palettes and theme tokens |
 
 ## Current milestone
 

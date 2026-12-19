@@ -1,4 +1,4 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% set de = lang == 'de' %}
 {% set labels = de ? {
     register: 'Registrieren', login: 'Anmelden', forgot: 'Passwort vergessen',
@@ -35,7 +35,7 @@
     invalid_email: 'Enter a valid email address.',
     invalid_password: 'Check the password length and confirmation.'
 } %}
-{% block title %}{{ labels[action] }} · Fonitas App Platform{% endblock %}
+{% block title %}{{ labels[action] }} · {{ theme.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
 <section class="identity-panel" aria-labelledby="identity-title">
     <h1 id="identity-title">{{ labels[action] }}</h1>
@@ -51,6 +51,7 @@
         {% if action == 'account' and account.role == 'owner' %}
             <a href="/{{ lang }}/account/owner">{{ labels.owner_link }}</a>
         {% elseif action == 'owner' %}
+            <p><a href="/{{ lang }}/account/owner/appearance">{{ de ? 'Design & Theme anpassen' : 'Customize appearance & theme' }}</a></p>
             <h2>{{ de ? 'Verbundene Anwendungen' : 'Connected applications' }}</h2>
             {% if bound_applications is defined and bound_applications|length > 0 %}
                 <ul>
