@@ -1,4 +1,5 @@
 # Sourced after licenses-http.sh. Exercises multi-app binding, storefront, checkout, reconcile, licenses, and removal.
+docker compose exec -T web php -r 'require "vendor/autoload.php"; Fonitas\Platform\Installation\MySqlConnection::open()->exec("DELETE FROM identity_rate_limits");'
 app2_uuid=22222222-2222-4222-8222-222222222222
 paid2_offer=33333333-3333-4333-8333-333333333334
 central_ref2=66666666-6666-4666-8666-666666666667
