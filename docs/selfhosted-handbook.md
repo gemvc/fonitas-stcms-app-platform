@@ -1,6 +1,6 @@
 # Fonitas Selfhosted — system handbook
 
-**Implementation baseline — 18 December 2026**
+**Implementation baseline — 19 December 2026**
 
 This handbook explains the installable platform, central Fonitas integration, developer workflow and operating model. It is the entry point for developers, deployment operators and maintainers. It describes the merged implementation and identifies the remaining pilot work.
 
@@ -19,19 +19,19 @@ Implementation details and historical decisions are maintained in [architecture]
 
 | Repository | Reviewed implementation |
 | --- | --- |
-| [Local STCMS platform](https://github.com/gemvc/fonitas-stcms-app-platform) | [main after PR #13](https://github.com/gemvc/fonitas-stcms-app-platform/tree/a7730c80ed2c2127491f0b66d1a8c1993a0778d9) — SH-06A/B1–B4, local identity and buyer commerce through 4B2B1 |
+| [Local STCMS platform](https://github.com/gemvc/fonitas-stcms-app-platform) | [main after PR #19](https://github.com/gemvc/fonitas-stcms-app-platform/tree/59f7ffba7fae0c046d0287ffddcc8aca0c82070f) — SH-06A/B1–B4, hosted-release readiness probe, HTTPS Apache installer qualification, authorized host compatibility check, local identity and buyer commerce through 4B2B1 |
 | [Central Symfony backend](https://github.com/gemvc/symfony_fonitas) | [SH-04 merge](https://github.com/gemvc/symfony_fonitas/tree/c447abe3f8ea68f09d55b2ba617c454ee52c70cd) and reviewed OpenAPI — installation entitlement, agreement, order and runtime enrollment |
 | [Hosted Developer Panel](https://github.com/gemvc/Fonitas-developer-panel) | [SH-05 merge](https://github.com/gemvc/Fonitas-developer-panel/tree/9d46ea26e32963133cd81b4063378110dbe6ec99) — standalone subscription management at /selfhosted |
 | [STCMS](https://github.com/gemvc/stcms/tree/2.0.0) | 2.0.0, Twig and multilingual frontend foundation |
 | [GEMVC HTTP Client](https://github.com/gemvc/http-client/tree/1.3.0) and [Message Engine](https://github.com/gemvc/message-engine/tree/1.3.0) | Released 1.3.0 dependencies |
 
-The two main-branch CI workflows on the reviewed local platform commit both succeeded. Actual release signing with a production key, hosted distribution and a live installation have yet to be verified.
+The main-branch CI workflows on the reviewed local platform commit succeeded on PHP 8.4 and 8.5. Actual release signing with a production key, hosted distribution and a live installation have yet to be verified.
 
 ## 1. What the system provides
 
-Fonitas Selfhosted is an installable modular PHP application platform for application owners. It provides their branded multilingual website and a local customer dashboard, built on STCMS. The application owner controls the host, local database, customer identity and authentication mail. Fonitas provides centrally managed installation subscriptions, domain-bound runtime authorization, marketplace and authoritative sales, delivery and customer application entitlements.
+Fonitas Selfhosted is an installable modular PHP application platform for web, desktop and mobile application developers who want to sell and license their applications under their own brand (OEM) with Fonitas infrastructure behind the scenes. Built on GEMVC/STCMS, it provides their branded multilingual website and a local customer dashboard. The application owner controls the host, local database, customer identity and authentication mail. Fonitas provides centrally managed installation subscriptions (including the €99/year plan), domain-bound runtime authorization, marketplace and authoritative sales, payment processing and customer application entitlements.
 
-A developer can purchase or activate an installation before an application is registered. Website content and local accounts become available once the installation runtime is authorized and locally ready. The owner may subsequently bind an approved application through a separate OEM connection to expose the central application catalogue and purchase information. This separation is important for deployments that need a website before they offer an application.
+A developer can purchase or activate an installation before an application is registered. Website content and local accounts become available once the installation runtime is authorized and locally ready. The owner may subsequently bind an approved application through a separate OEM connection to expose the central application catalogue and purchase information. This separation is important for deployments that need a website before they offer an application. Additional owner-facing modules (support/ticketing, gallery, help/docs, theme customization and administration views) are planned on top of this foundation.
 
 The main roles are:
 
@@ -176,7 +176,7 @@ flowchart TD
     Ready --> Apache["Operator Apache public-root cutover"]
 ```
 
-Release trust is independent of runtime certificate trust. The built payload contains pinned Composer dependencies and compiled web assets. The release manifest binds version, source commit, byte length and SHA-256; a separately trusted Ed25519 key signs its exact bytes. The browser bootstrap pins the same version/commit, public release key, HTTPS release base and registered site origin at generation time. The release downloader rejects redirects, altered/untrusted bundles and unsafe ZIP entries. Extraction is private and cannot overwrite a live installation.
+Release trust is independent of runtime certificate trust. The built payload contains pinned Composer dependencies and compiled web assets. The release manifest binds version, source commit, byte length and SHA-256; a separately trusted Ed25519 key signs its exact bytes. Before generating installers, operators can run `tools/check-release-host.php` to verify direct HTTPS 200 delivery, TLS trust, signature, digest and safe extraction against the published release host. The browser bootstrap pins the same version/commit, public release key, HTTPS release base and registered site origin at generation time, and includes an optional authorized **Check host requirements** action to validate PHP and private filesystem prerequisites before consuming an enrollment key. The release downloader rejects redirects, altered/untrusted bundles and unsafe ZIP entries. Extraction is private and cannot overwrite a live installation.
 
 The second browser form validates separate non-root database accounts and SMTP configuration, writes private runtime configuration, enrolls or recovers the license, reserves a new DB and runs immutable migrations only after a valid license. A private activation record ties retries to the same stage, database server UUID/name and configuration. Completion is marked once and closes setup. The trusted hosting operator must then configure the HTTPS Apache DocumentRoot to the installed project's public/ directory, remove access to the old bootstrap and verify readiness. The installer cannot change arbitrary shared-host Apache configuration safely.
 
@@ -187,11 +187,11 @@ The second browser form validates separate non-root database accounts and SMTP c
 | SH-01–SH-04 central catalogue, reservation, agreement, trial/order, verified-settlement core, domain/license | Merged; actual payment providers for platform orders pending |
 | SH-05 Developer Panel | Merged installation-first subscription management; no integrated installer download yet |
 | SH-06A runtime gate and recovery | Merged, synthetic HTTPS and local tests |
-| SH-06B1–B3 package, browser staging, enrollment transaction, MySQL setup | Merged, PHP 8.4/8.5 CI, real disposable MySQL 8.4, synthetic authority |
-| SH-06B4 release preparation workflow | Merged, unsigned/sign/verify tested with ephemeral keys; actual protected signing run pending |
+| SH-06B1–B3 package, browser staging, authorized host compatibility check, enrollment transaction, MySQL setup | Merged, PHP 8.4/8.5 CI, real disposable MySQL 8.4, synthetic authority, end-to-end HTTPS Apache staging/activation/cutover/runtime recovery qualification |
+| SH-06B4 release preparation workflow and hosted-release readiness probe | Merged, unsigned/sign/verify and `tools/check-release-host.php` tested with ephemeral keys; actual protected signing run pending |
 | Signed bundle hosting and operator pilot | Pending approved HTTPS location, release environment, signing key and real deployment |
 | SH-07 platform payment adapters and pilot acceptance | Pending |
-| Frontend owner management, application-specific support/CMS editing, fully automated install distribution, update/rollback, subscription mutations | Pending implementation or production qualification |
+| Frontend owner management, application-specific support/ticketing, gallery/help/CMS editing, theme customization, fully automated install distribution, update/rollback, subscription mutations | Pending implementation or production qualification |
 
 See the installation and operations guides for practical instructions and the acceptance gate. Never infer actual deployment or real payments from a merged PR.
 
