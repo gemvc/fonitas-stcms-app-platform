@@ -23,7 +23,7 @@ The Composer PSR-4 namespace Fonitas\Platform maps to src/. The current implemen
 | database/migrations | Immutable SQL migrations with SHA-256 journal |
 | bin/ | CLI migration, local mail worker, owner grant, runtime enrollment/recovery, separate OEM connection |
 | installer/ | Independent ReleasePackage verifier, BrowserSetup and SetupActivation transaction |
-| tools/ | Released dependency probe, package build, isolated signing/verification and generated standalone bootstrap |
+| tools/ | Released dependency probe, package build, isolated signing/verification, hosted-release readiness probe (`check-release-host.php`) and generated standalone bootstrap |
 | Dockerfile, compose.yaml, docker/ | Development-only Apache/PHP/MySQL/Mailpit fixture and baseline server configuration |
 | tests/ and .github/workflows/ | Unit scenarios, isolated HTTP and database integration, signed release pipeline and controlled CI/publish preparation |
 
@@ -203,13 +203,14 @@ If private state is corrupted after a consumed enrollment key, operator recovery
 
 ## 7. Verification evidence and pilot checklist
 
-Current repository CI contains two regular workflows and one manual production preparation workflow.
+Current repository CI contains two regular PR/main workflows, one path-filtered/manual dependency preflight workflow, and one manual production preparation workflow.
 
 | Workflow | Scope |
 | --- | --- |
-| Scaffold CI | PHP 8.4/8.5, Composer validation/audit, config/identity/runtime scenarios, real Apache/MySQL + Mailpit and controlled HTTPS commerce/runtime fixture, customer record preservation |
-| Selfhosted release package | PHP 8.4/8.5, actual package build, signature/digest and ZIP attack rejection, standalone generated installer request harness, real synthetic HTTPS download, operator hosted-release probe with refusal/cleanup tests, actual HTTPS Apache staging, activation, MySQL installation, manual fixture cutover and runtime recovery with network-disabled fixture, MySQL 8.4 setup transaction with signed test authority, separate signing/verification and replay denial |
-| Prepare signed Selfhosted release | Manually triggered main-only exact-commit build after both successful push workflows; protected key and independently pinned public key, no production service test or automatic upload to release host |
+| Scaffold CI (`scaffold-ci.yml`) | PHP 8.4/8.5, Composer validation/audit, config/identity/runtime scenarios, real Apache/MySQL + Mailpit and controlled HTTPS commerce/runtime fixture, customer record preservation |
+| Selfhosted release package (`release-package.yml`) | PHP 8.4/8.5, Node 24 asset build, actual package build, signature/digest and ZIP attack rejection, standalone generated installer request harness and authorized host compatibility check, real synthetic HTTPS download, operator hosted-release probe with refusal/cleanup tests, actual HTTPS Apache staging, activation, MySQL installation, manual fixture cutover and runtime recovery with network-disabled fixture, MySQL 8.4 setup transaction with signed test authority, separate signing/verification and replay denial |
+| MVP dependency preflight (`dependency-preflight.yml`) | Path-filtered PR / manual PHP 8.4/8.5 check resolving exact released GEMVC/STCMS packages (`tools/dependency-probe.json`) and testing InnoDB rollback against disposable MySQL 8.4 |
+| Prepare signed Selfhosted release (`prepare-signed-release.yml`) | Manually triggered main-only exact-commit build after both successful push workflows; Node 24 asset build, protected key and independently pinned public key, no production service test or automatic upload to release host |
 
 The bootstrap request harness supplies synthetic PHP server variables in tests; it is not shipped with the installer. A separate actual Apache HTTPS fixture runs both browser form stages under the PHP service account on both PHP versions: signed release staging, normal production HTTPS runtime transport against a loopback-only synthetic authority, MySQL 8.4 through a shared Unix socket, operator DocumentRoot cutover and runtime denial/recovery. The web and database containers have no external network or published ports. The fixture maps the production issuer hostname only inside the disposable web container. No real central enrollment, DNS, SMTP delivery or payment is performed. Activation uses a real disposable MySQL instance and a synthetic signing authority in the direct transaction test. The independent Apache/runtime HTTPS smoke covers the real central client against a controlled fixture. These combined tests provide useful coverage without establishing a real hosted browser/central/payment acceptance result.
 

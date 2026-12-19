@@ -2,7 +2,7 @@
 
 Status: phase 1 source review documented; released dependencies passed initial PHP 8.4/8.5 qualification. Owner selected Apache and MySQL on 2026-12-16; the revised MySQL probe passed on both PHP versions. See [Foundation and contract review](foundation-review.md). Phase 2 introduces the local runtime scaffold; see [Scaffold installation](scaffold-installation.md). Phase 3 adds local email-first identity, SMTP queue, and account sessions; see [Local identity](local-identity.md). Phase 4A adds the bounded catalogue and central checkout adapter; see [Commerce integration](commerce-integration.md). Phase 4B1 introduces signed purchase linking and per-purchase central license validity; Phase 4B2A adds purchase-scoped, read-only payment, invoice and subscription views; Phase 4B2B1 adds read-only reconciliation of existing checkout attempts; subscription mutations, expired-session replacement and the production pilot remain pending.
 
-SH-06A adds [local installation-scoped runtime licensing](selfhosted-runtime-license.md). SH-06B1–B4 implement signed packaging, standalone browser staging/activation and controlled release preparation. The [system handbook](selfhosted-handbook.md) is the consolidated current reference; see [backend integration](selfhosted-backend-api.md) and [installation guide](selfhosted-installation-guide.md). Existing Apache/MySQL and GEMVC/STCMS versions remain unchanged. Actual protected release signing, HTTPS artifact hosting and hosted acceptance remain pending.
+SH-06A adds [local installation-scoped runtime licensing](selfhosted-runtime-license.md). SH-06B1–B4 implement signed packaging, standalone browser staging/activation (including an optional authorized host compatibility check), controlled release preparation, hosted-release readiness probing (`tools/check-release-host.php`) and end-to-end HTTPS Apache installer CI qualification. The [system handbook](selfhosted-handbook.md) is the consolidated current reference; see [backend integration](selfhosted-backend-api.md) and [installation guide](selfhosted-installation-guide.md). Existing Apache/MySQL and GEMVC/STCMS versions remain unchanged. Actual protected release signing, HTTPS artifact hosting and hosted acceptance remain pending.
 
 ## Purpose
 
@@ -39,7 +39,8 @@ The application owner controls the local account database and authentication mai
 | Module | Scope |
 | --- | --- |
 | Installation & configuration | Project bootstrap, runtime configuration, initial setup, installation state, migration and update workflow |
-| Website & content | Templates, theming, language selection, page/content management |
+| Runtime license | Signed installation-scoped runtime certificate verification, bounded offline grace and HTTP/CLI gate |
+| Website & content | Templates, theming, language selection, page/content management, gallery and help/documentation |
 | Local identity | Account registration, email verification, login/logout, password reset, sessions, role and authorization model |
 | Customer dashboard | Application-specific account and support views, verified purchases, licenses, subscriptions and invoice references |
 | Fonitas integration | Typed, narrowly scoped calls and contracts to central APIs; error handling and reconciliation |
@@ -47,7 +48,7 @@ The application owner controls the local account database and authentication mai
 | Support | Application-owned ticket lifecycle and messages |
 | Mail | Application-owned authentication emails and app-specific notifications |
 
-The scaffold implements Installation & configuration and Website & content under src. Phase 3 implements Identity and Mail under src. Phase 4A adds FonitasIntegration and CustomerDashboard for the bound catalogue, central checkout and local retry journal. Phase 4B1 extends CustomerDashboard with buyer-authorized license validity using central grants. Phase 4B2A extends the same scopes to read-only Payment data and exact invoice links. Phase 4B2B1 adds a separate read-only checkout journal reconciliation. Administration, Support, expired-session replacement and subscription management remain future work. Organize implementation by use case and maintain clear contracts between modules.
+The scaffold implements `Configuration`, `Installation` and `Website` under `src/`. Phase 3 implements `Identity` and `Mail` under `src/`. Phase 4A adds `FonitasIntegration` and `CustomerDashboard` for the bound catalogue, central checkout and local retry journal. Phase 4B1 extends `CustomerDashboard` with buyer-authorized license validity using central grants. Phase 4B2A extends the same scopes to read-only Payment data and exact invoice links. Phase 4B2B1 adds a separate read-only checkout journal reconciliation. SH-06A adds `RuntimeLicense` under `src/`, and SH-06B adds the standalone `installer/` and `tools/` release pipeline. Administration, Support, gallery/help/CMS management, expired-session replacement and subscription management remain future work. Organize implementation by use case and maintain clear contracts between modules.
 
 ## MVP delivery sequence
 
@@ -68,7 +69,7 @@ The scaffold implements Installation & configuration and Website & content under
 
 ## Review and release process
 
-Keep architecture decisions in this repository. Implement small reviewable pull requests, with CI and integration tests before merge. Resolve released Composer dependencies rather than silently targeting development branches. Verify STCMS 2.0.0 availability on Packagist before scaffolding; its GitHub tag exists, but package registry indexing is a separate step. Keep the public packages on their independent release cycles.
+Keep architecture decisions in this repository. Implement small reviewable pull requests, with CI and integration tests before merge. Resolve released Composer dependencies rather than silently targeting development branches (`gemvc/stcms:2.0.0`, `gemvc/http-client:1.3.0`, and `gemvc/message-engine:1.3.0` are resolved and locked in `composer.lock`). Keep the public packages on their independent release cycles.
 
 ## Decisions still to be made
 

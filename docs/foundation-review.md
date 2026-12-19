@@ -1,5 +1,7 @@
 # MVP phase 1 — foundation and contract review
 
+> Historical Phase 1 review record. For the current consolidated architecture, implemented APIs, and installation procedures, start with the [System handbook](selfhosted-handbook.md).
+
 Status: owner selected Apache and MySQL (no SQLite) on 2026-12-16 following source review and initial successful dependency preflight. Revised MySQL dependency qualification passed. No application scaffold, production credential, live API request or central backend change.
 
 ## Reviewed evidence
