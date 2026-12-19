@@ -51,6 +51,16 @@
         {% if action == 'account' and account.role == 'owner' %}
             <a href="/{{ lang }}/account/owner">{{ labels.owner_link }}</a>
         {% elseif action == 'owner' %}
+            <h2>{{ de ? 'Verbundene Anwendungen' : 'Connected applications' }}</h2>
+            {% if bound_applications is defined and bound_applications|length > 0 %}
+                <ul>
+                    {% for app_id in bound_applications %}
+                        <li><a href="/{{ lang }}/shop/{{ app_id }}"><code>{{ app_id }}</code></a></li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>{{ de ? 'Noch keine Anwendungen verbunden.' : 'No applications connected yet.' }}</p>
+            {% endif %}
             <a href="/{{ lang }}/account">{{ labels.account }}</a>
         {% endif %}
         <a href="/{{ lang }}/account/licenses">{{ de ? 'Meine Lizenzen' : 'My licenses' }}</a>

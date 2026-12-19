@@ -1,7 +1,7 @@
 {% extends 'themes/default/layout.twig' %}
 {% set de = lang == 'de' %}
 {% set labels = de ? {
-    catalogue: 'Shop', history: 'Checkout-Vorgänge', receipt: 'Checkout-Referenz',
+    catalogue: 'Shop', multi_catalogue: 'Shop', history: 'Checkout-Vorgänge', receipt: 'Checkout-Referenz',
     unavailable: 'Shop derzeit nicht verfügbar', not_found: 'Angebot nicht verfügbar', rate: 'Zu viele Versuche',
     base: 'Grundpreis', discount: 'Angekündigter Rabatt', support: 'Jährlicher Support',
     trial: 'Testtage', seats: 'Plätze', devices: 'Geräte je Platz', platform: 'Plattformen',
@@ -12,7 +12,8 @@
     pending: 'Noch keine zentrale Referenz gespeichert. Starten Sie das gleiche Angebot erneut, um den Vorgang fortzusetzen.',
     accepted: 'Zentrale Referenz erhalten. Dies ist keine Zahlungs- oder Lizenzbestätigung.',
     email: 'Prüfen Sie Ihre E-Mails von Fonitas für den nächsten Schritt.',
-    stripe: 'Sicheren Stripe-Checkout öffnen', retry: 'Zum Shop', account: 'Mein Konto',
+    stripe: 'Sicheren Stripe-Checkout öffnen', retry: 'Zum Shop', all_apps: 'Alle Anwendungen', account: 'Mein Konto',
+    application: 'Anwendung', view_app: 'Anwendung öffnen',
     offer: 'Angebot', created: 'Erstellt (Serverzeit)',
     reconcile: 'Zahlungsstatus abfragen', reconciled: 'Zentraler Bestellstatus', reconcile_missing: 'Keine passende zentrale Bestellung verfügbar.',
     reconcile_help: 'Der Status stammt vom zentralen Checkout. Eine noch ausstehende Zahlung ist keine Bestätigung der Zahlung oder Lizenz.',
@@ -20,7 +21,7 @@
     existing_link: 'Vorhandenen Stripe-Checkout öffnen', expiry: 'Der bestehende Link kann abgelaufen sein. Es wird kein neuer Checkout erstellt.',
     no_link: 'Kein vorhandener Checkout-Link verfügbar. Sie können dasselbe Angebot im Shop erneut aufrufen; verwenden Sie keinen neuen Kauf für diesen Vorgang.'
 } : {
-    catalogue: 'Store', history: 'Checkout attempts', receipt: 'Checkout reference',
+    catalogue: 'Store', multi_catalogue: 'Store', history: 'Checkout attempts', receipt: 'Checkout reference',
     unavailable: 'Store temporarily unavailable', not_found: 'Offer unavailable', rate: 'Too many attempts',
     base: 'Base price', discount: 'Advertised discount', support: 'Annual support',
     trial: 'Trial days', seats: 'Seats', devices: 'Devices per seat', platform: 'Platforms',
@@ -31,7 +32,8 @@
     pending: 'No central reference saved yet. Start the same offer again to resume the attempt.',
     accepted: 'Central reference received. This is not a payment or license confirmation.',
     email: 'Check your Fonitas email for the next step.',
-    stripe: 'Open secure Stripe checkout', retry: 'Back to store', account: 'My account',
+    stripe: 'Open secure Stripe checkout', retry: 'Back to store', all_apps: 'All applications', account: 'My account',
+    application: 'Application', view_app: 'Open application',
     offer: 'Offer', created: 'Created (server time)',
     reconcile: 'Check payment status', reconciled: 'Central checkout status', reconcile_missing: 'No matching central checkout available.',
     reconcile_help: 'This is the central recorded checkout status, not proof of license delivery.',
@@ -44,7 +46,44 @@
 {% block content %}
 <section class="commerce-panel">
     <h1>{{ labels[view] }}{% if view == 'catalogue' %} · {{ application }}{% endif %}</h1>
-    {% if view == 'catalogue' %}
+    {% if view == 'multi_catalogue' %}
+        <p>{{ labels.final }}</p>
+        {% for entry in catalogues %}
+            <section class="app-catalogue">
+                <h2><a href="/{{ lang }}/shop/{{ entry.application_id }}">{{ entry.application }}</a></h2>
+                <div class="offer-grid">
+                    {% for offer in entry.offers %}
+                        <article class="offer-card">
+                            <h3>{{ offer.title }}</h3>
+                            <p class="offer-price">{{ offer.price }} <small> · {{ periods[offer.period] }}</small></p>
+                            {% if offer.discount > 0 %}<p>{{ labels.discount }}: {{ offer.discount }}%</p>{% endif %}
+                            <dl class="account-data">
+                                <dt>{{ labels.seats }}</dt><dd>{{ offer.seats }}</dd>
+                                <dt>{{ labels.devices }}</dt><dd>{{ offer.devices }}</dd>
+                                <dt>{{ labels.platform }}</dt><dd>{{ offer.platforms|join(', ') }}</dd>
+                                {% if offer.support is not null %}<dt>{{ labels.support }}</dt><dd>{{ offer.support }}</dd>{% endif %}
+                                {% if offer.trial_days is not null %}<dt>{{ labels.trial }}</dt><dd>{{ offer.trial_days }}</dd>{% endif %}
+                            </dl>
+                            {% if signed_in %}
+                                <form method="post" action="/{{ lang }}/shop/{{ entry.application_id }}/checkout">
+                                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                                    <input type="hidden" name="application_id" value="{{ entry.application_id }}">
+                                    <input type="hidden" name="offer_id" value="{{ offer.id }}">
+                                    <button type="submit">{{ labels.continue }}</button>
+                                </form>
+                            {% else %}
+                                <a href="/{{ lang }}/auth/login">{{ labels.login }}</a>
+                            {% endif %}
+                        </article>
+                    {% else %}
+                        <p>{{ labels.empty }}</p>
+                    {% endfor %}
+                </div>
+            </section>
+        {% else %}
+            <p>{{ labels.empty }}</p>
+        {% endfor %}
+    {% elseif view == 'catalogue' %}
         <p>{{ labels.final }}</p>
         <div class="offer-grid">
             {% for offer in offers %}
@@ -62,6 +101,7 @@
                     {% if signed_in %}
                         <form method="post" action="/{{ lang }}/shop/checkout">
                             <input type="hidden" name="csrf" value="{{ csrf }}">
+                            {% if application_id is defined %}<input type="hidden" name="application_id" value="{{ application_id }}">{% endif %}
                             <input type="hidden" name="offer_id" value="{{ offer.id }}">
                             <button type="submit">{{ labels.continue }}</button>
                         </form>
@@ -77,6 +117,7 @@
         <p>{{ labels.disclaimer }}</p>
         {% for attempt in attempts %}
             <article class="offer-card">
+                {% if multi_app is defined and multi_app %}<p>{{ labels.application }}: <code>{{ attempt.application_id }}</code></p>{% endif %}
                 <p>{{ labels.offer }}: <code>{{ attempt.offer_id }}</code></p>
                 <p>{{ labels.created }}: {{ attempt.created_at }}</p>
                 {% if attempt.central_checkout_id %}
@@ -87,6 +128,7 @@
                 {% endif %}
                 <form method="post" action="/{{ lang }}/account/commerce/reconcile">
                     <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <input type="hidden" name="application_id" value="{{ attempt.application_id }}">
                     <input type="hidden" name="offer_id" value="{{ attempt.offer_id }}">
                     <button type="submit">{{ labels.reconcile }}</button>
                 </form>
@@ -121,7 +163,8 @@
         <p>{{ labels.email }}</p>
     {% endif %}
     <nav class="identity-links">
-        {% if view != 'catalogue' %}<a href="/{{ lang }}/shop">{{ labels.retry }}</a>{% endif %}
+        {% if view != 'catalogue' and view != 'multi_catalogue' %}<a href="/{{ lang }}/shop">{{ labels.retry }}</a>{% endif %}
+        {% if view == 'catalogue' and multi_app is defined and multi_app %}<a href="/{{ lang }}/shop">{{ labels.all_apps }}</a>{% endif %}
         <a href="/{{ lang }}/account/licenses">{{ de ? 'Meine Lizenzen' : 'My licenses' }}</a>
         <a href="/{{ lang }}/account/commerce">{{ labels.history }}</a>
         <a href="/{{ lang }}/account">{{ labels.account }}</a>

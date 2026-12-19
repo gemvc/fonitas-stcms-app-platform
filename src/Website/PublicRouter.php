@@ -28,7 +28,7 @@ final class PublicRouter extends MultilingualRouter
         }
         $commerce = CommerceController::route($path);
         if ($commerce !== null && in_array($commerce[0], $this->publicLanguages, true)) {
-            return (new CommerceController($this->root))->handle($request, $app, $commerce[0], $commerce[1]);
+            return (new CommerceController($this->root))->handle($request, $app, $commerce[0], $commerce[1], $commerce[2]);
         }
         $license = LicenseController::route($path);
         if ($license !== null && in_array($license[0], $this->publicLanguages, true)) {

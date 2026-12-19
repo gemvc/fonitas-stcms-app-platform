@@ -171,7 +171,7 @@ Authentication denials (401/403 etc.) or invalid/malformed/TLS-invalid response 
 
 ## 4. Optional application commerce integration
 
-In addition to a valid runtime license, obtain an authorized origin/application-specific legacy OEM connection key through the Developer Panel Custom Domains flow. Use `bin/fonitas-connect.php APPLICATION_PUBLIC_UUID` with the key via stdin as described in the [installation guide](selfhosted-installation-guide.md). This operation writes the app-bound private credential and verifies the returned application. It does not activate the platform subscription. Automatic association with the standalone installation reservation is not implemented; the existing OEM mechanism is intentionally separate.
+In addition to a valid runtime license, obtain an authorized origin/application-specific OEM connection key through the Developer Panel Custom Domains flow for each application to be sold on this installation. Use `bin/fonitas-connect.php APPLICATION_PUBLIC_UUID` with the key via stdin as described in the [installation guide](selfhosted-installation-guide.md) (repeat for additional applications, or use `--list` / `--remove`). This operation upserts the app-bound private credential into the binding store and verifies the returned application. It does not activate the platform subscription. Automatic association with the standalone installation reservation is not implemented; the existing OEM mechanism is intentionally separate.
 
 | Method and API path | Authentication / payload | Result / purpose |
 | --- | --- | --- |

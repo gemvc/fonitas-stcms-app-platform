@@ -75,29 +75,57 @@ if ($path === '/.well-known/jwks.json' || str_starts_with($path, '/api/v1/licens
     send(200, ['token'=>$input . '.' . $encode(sodium_crypto_sign_detached($input,sodium_crypto_sign_secretkey($pair))), 'claims'=>$claims]);
 }
 if ($path === '/api/v1/developer-panels/oem/activate' && $method === 'POST') {
-    if ($auth !== null || $body !== ['connection_key' => 'fpk_' . str_repeat('a',64)]) { send(400); }
-    send(200, ['installation_token' => 'fpi_' . str_repeat('b', 64)]);
+    if ($auth !== null || !is_array($body)) { send(400); }
+    if ($body === ['connection_key' => 'fpk_' . str_repeat('a',64)]) {
+        send(200, ['installation_token' => 'fpi_' . str_repeat('b', 64)]);
+    }
+    if ($body === ['connection_key' => 'fpk_' . str_repeat('c',64)]) {
+        send(200, ['installation_token' => 'fpi_' . str_repeat('d', 64)]);
+    }
+    send(400);
 }
 if ($path === '/api/v1/developer-panels/oem/application' && $method === 'GET') {
-    if ($auth !== 'Bearer fpi_' . str_repeat('b',64) || $mode === 'revoked') { send(401); }
-    send(200, ['application' => ['public_id' => $mode === 'wrong_binding' ? OTHER : APP, 'name' => 'Fixture application', 'slug' => 'fixture', 'status' => 'PUBLISHED']]);
+    if ($mode === 'revoked') { send(401); }
+    if ($auth === 'Bearer fpi_' . str_repeat('b',64)) {
+        send(200, ['application' => ['public_id' => $mode === 'wrong_binding' ? OTHER : APP, 'name' => 'Fixture application', 'slug' => 'fixture', 'status' => 'PUBLISHED']]);
+    }
+    if ($auth === 'Bearer fpi_' . str_repeat('d',64)) {
+        send(200, ['application' => ['public_id' => OTHER, 'name' => 'Second studio app', 'slug' => 'second-app', 'status' => 'PUBLISHED']]);
+    }
+    send(401);
 }
 $paid = offer(PAID,'Professional yearly',5500,'YEARLY');
 $free = offer(FREE,'Free edition',0,'FREEMIUM');
 $trial = offer(TRIAL,'Trial edition',0,'TRIAL');
+$paid2Id = '33333333-3333-4333-8333-333333333334';
+$order2Id = '66666666-6666-4666-8666-666666666667';
+$paid2 = offer($paid2Id,'Second app yearly',2900,'YEARLY');
 if ($path === '/api/v1/catalog/applications' && $method === 'GET') {
     if ($auth !== null || $_GET !== ['page'=>'1','per_page'=>'50']) { send(400); }
-    send(200, [[
+    $listings = [[
         'id' => '88888888-8888-4888-8888-888888888888', 'application_id' => $mode === 'foreign_catalogue' ? OTHER : APP,
         'name' => 'Fixture app', 'offers' => [$paid, $free, $trial, ['id' => '99999999-9999-4999-8999-999999999999', 'title' => 'Unsupported legacy', 'checkout_ready' => true]],
-    ]], ['page'=>1,'per_page'=>50,'total'=>1,'last_page'=>1]);
+    ]];
+    if ($mode === 'multi_app') {
+        $listings[] = [
+            'id' => '88888888-8888-4888-8888-888888888889', 'application_id' => OTHER,
+            'name' => 'Second studio app', 'offers' => [$paid2],
+        ];
+    }
+    send(200, $listings, ['page'=>1,'per_page'=>50,'total'=>count($listings),'last_page'=>1]);
 }
 if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach|view|revoke|billing|invoice|subscription)$#D', $path, $match) && $method === 'POST') {
     $licenseId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-    $signed = 'https://fonitas-fixture/api/v1/license/purchases/'.$licenseId.'?delivery=fixture&_expiration=9999999999&_hash=synthetic';
-    if ($auth !== 'Bearer fpi_'.str_repeat('b',64) || $mode === 'revoked') { send(401); }
-    if ($match[1] !== $licenseId || !is_array($body) || !is_string($body['grant_token'] ?? null) || !preg_match('/^fpg_[0-9a-f]{64}$/D', $body['grant_token'])) { send(404); }
-    $grantFile = '/tmp/fonitas-grant-fixture';
+    $licenseId2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    if ($mode === 'revoked') { send(401); }
+    $isSecond = $match[1] === $licenseId2;
+    $expectedAuth = $isSecond ? 'Bearer fpi_'.str_repeat('d',64) : 'Bearer fpi_'.str_repeat('b',64);
+    $expectedApp = $isSecond ? OTHER : APP;
+    $expectedLicense = $isSecond ? $licenseId2 : $licenseId;
+    $signed = 'https://fonitas-fixture/api/v1/license/purchases/'.$expectedLicense.'?delivery=fixture&_expiration=9999999999&_hash=synthetic';
+    if ($auth !== $expectedAuth) { send(401); }
+    if ($match[1] !== $expectedLicense || !is_array($body) || !is_string($body['grant_token'] ?? null) || !preg_match('/^fpg_[0-9a-f]{64}$/D', $body['grant_token'])) { send(404); }
+    $grantFile = $isSecond ? '/tmp/fonitas-grant-fixture-2' : '/tmp/fonitas-grant-fixture';
     $stored = is_file($grantFile) ? file_get_contents($grantFile) : null;
     $hash = hash('sha256',$body['grant_token']);
     if ($match[2] === 'attach') {
@@ -114,7 +142,7 @@ if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach
     if ($stored !== $hash) { send(404); }
     if ($match[2] === 'billing') {
         send(200, [
-            'license_id'=>$licenseId, 'checkout_id'=>ORDER, 'application_id'=>$mode === 'foreign_billing' ? OTHER : APP,
+            'license_id'=>$expectedLicense, 'checkout_id'=>$isSecond ? $order2Id : ORDER, 'application_id'=>$mode === 'foreign_billing' ? OTHER : $expectedApp,
             'status'=>'PAID', 'provider'=>'STRIPE', 'currency'=>'EUR', 'checkout_net_amount'=>'10.0000',
             'paid_at'=>'2026-12-01T00:00:00+00:00', 'paid_period_until'=>'2027-01-01T00:00:00+00:00',
             'has_subscription'=>true, 'invoices'=>[['id'=>'in_fixture_1','paid_period_until'=>'2027-01-01T00:00:00+00:00']],
@@ -123,30 +151,33 @@ if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach
     }
     if ($match[2] === 'invoice') {
         if ($body['invoice_id'] !== 'in_fixture_1') { send(404); }
-        send(200, ['license_id'=>$licenseId,'invoice_id'=>'in_fixture_1','url'=>$mode === 'invalid_invoice_url' ? 'https://invoice.stripe.com.evil.example/i/fixture' : 'https://invoice.stripe.com/i/fixture']);
+        send(200, ['license_id'=>$expectedLicense,'invoice_id'=>'in_fixture_1','url'=>$mode === 'invalid_invoice_url' ? 'https://invoice.stripe.com.evil.example/i/fixture' : 'https://invoice.stripe.com/i/fixture']);
     }
     if ($match[2] === 'subscription') {
-        send(200, ['license_id'=>$licenseId,'status'=>'active','cancel_at_period_end'=>true,'subscription_id'=>'sub_private_fixture']);
+        send(200, ['license_id'=>$expectedLicense,'status'=>'active','cancel_at_period_end'=>true,'subscription_id'=>'sub_private_fixture']);
     }
     send(200, [
-        'id' => $licenseId, 'application_id' => $mode === 'foreign_grant' ? OTHER : APP,
-        'checkout_id' => ORDER, 'validity' => ['status' => $mode === 'expired_grant_license' ? 'EXPIRED' : 'ACTIVE', 'application_id' => APP, 'edition_id' => 'standard', 'runtime_valid_until' => '2027-01-01T00:00:00+00:00'],
+        'id' => $expectedLicense, 'application_id' => $mode === 'foreign_grant' ? OTHER : $expectedApp,
+        'checkout_id' => $isSecond ? $order2Id : ORDER, 'validity' => ['status' => $mode === 'expired_grant_license' ? 'EXPIRED' : 'ACTIVE', 'application_id' => $expectedApp, 'edition_id' => 'standard', 'runtime_valid_until' => '2027-01-01T00:00:00+00:00'],
         'billing_model'=>'YEARLY','issued_at'=>'2026-12-01T00:00:00+00:00',
     ]);
 }
 if ($path === '/api/v1/developer-panels/oem/checkouts/reconcile' && $method === 'POST') {
-    if ($auth !== 'Bearer fpi_'.str_repeat('b',64) || $mode === 'revoked') { send(401); }
+    if ($mode === 'revoked') { send(401); }
+    $isSecond = $auth === 'Bearer fpi_'.str_repeat('d',64);
+    if (!$isSecond && $auth !== 'Bearer fpi_'.str_repeat('b',64)) { send(401); }
+    $allowedOffers = $isSecond ? [$paid2Id] : [PAID,FREE,TRIAL];
     if (!is_array($body) || array_keys($body) !== ['offer_id','buyer_email','idempotency_key']
-        || $body['buyer_email'] !== 'customer@example.test' || !in_array($body['offer_id'], [PAID,FREE,TRIAL], true)
+        || $body['buyer_email'] !== 'customer@example.test' || !in_array($body['offer_id'], $allowedOffers, true)
         || !is_string($body['idempotency_key']) || !preg_match('/^[0-9a-f]{64}$/D', $body['idempotency_key'])) { send(404); }
     $keyFile = '/tmp/fonitas-key-'.$body['offer_id'];
     if ($mode === 'reconcile_unknown' || !is_file($keyFile) || file_get_contents($keyFile) !== $body['idempotency_key']) { send(404); }
-    $stripe = $body['offer_id'] === PAID;
+    $stripe = $body['offer_id'] === PAID || $body['offer_id'] === $paid2Id;
     $status = !$stripe || $mode === 'reconcile_paid' ? 'PAID' : ($mode === 'reconcile_failed' ? 'FAILED' : 'PENDING');
     $url = $stripe && $status === 'PENDING' && $mode !== 'reconcile_no_link' ? URL : null;
     send(200, [
-        'checkout_id'=>$mode === 'reconcile_wrong_ref' ? OTHER : ($stripe ? ORDER : FREE_ORDER),
-        'application_id'=>$mode === 'reconcile_foreign' ? OTHER : APP,
+        'checkout_id'=>$mode === 'reconcile_wrong_ref' ? OTHER : ($isSecond ? $order2Id : ($stripe ? ORDER : FREE_ORDER)),
+        'application_id'=>$mode === 'reconcile_foreign' ? OTHER : ($isSecond ? OTHER : APP),
         'offer_id'=>$body['offer_id'], 'status'=>$status, 'provider'=>$stripe ? 'STRIPE' : 'FREE',
         'paid_at'=>$status === 'PAID' ? '2026-12-01T00:00:00+00:00' : null,
         'checkout_url'=>$mode === 'reconcile_evil' ? 'https://checkout.stripe.com.evil.example/c/pay/cs_test_bad' : $url,
@@ -159,9 +190,10 @@ if ($path === '/api/v1/payments/checkouts' && $method === 'POST') {
         || !is_string($body['idempotency_key']) || !preg_match('/^[0-9a-f]{64}$/D', $body['idempotency_key'])) {
         send(400);
     }
-    $selected = match ($body['offer_id']) { PAID => $paid, FREE => $free, TRIAL => $trial, default => null };
+    $selected = match ($body['offer_id']) { PAID => $paid, FREE => $free, TRIAL => $trial, $paid2Id => $paid2, default => null };
     if ($selected === null) { send(400); }
-    $paidOffer = $body['offer_id'] === PAID;
+    $isSecond = $body['offer_id'] === $paid2Id;
+    $paidOffer = $body['offer_id'] === PAID || $isSecond;
     $keyFile = '/tmp/fonitas-key-' . $body['offer_id'];
     $first = !is_file($keyFile);
     if ($first) {
@@ -172,7 +204,7 @@ if ($path === '/api/v1/payments/checkouts' && $method === 'POST') {
     if ($mode === 'fail_once' && $first) { send(503); }
     $definition = $selected['license_definition'];
     send(201, [
-        'id' => $paidOffer ? ORDER : FREE_ORDER, 'application_id' => APP, 'offer_id' => $selected['id'],
+        'id' => $isSecond ? $order2Id : ($paidOffer ? ORDER : FREE_ORDER), 'application_id' => $isSecond ? OTHER : APP, 'offer_id' => $selected['id'],
         'buyer_email' => $body['buyer_email'], 'currency' => 'EUR',
         'purchase_snapshot' => $definition['license_terms'] + ['revision'=>1,'pricing'=>$definition['pricing'],'billing_model'=>$definition['billing_model'],'support_pricing'=>null],
         'provider' => $paidOffer ? 'STRIPE' : 'FREE', 'status' => $paidOffer ? 'PENDING' : 'PAID',

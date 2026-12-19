@@ -76,6 +76,7 @@ find src public bin config installer tools -name '*.php' -print0 | xargs -0 -n1 
 php tests/configuration.php
 php tests/identity-unit.php
 php tests/runtime-license.php
+php tests/multi-app.php
 ```
 
 The package, browser staging, activation and independent signing integration tests are orchestrated by .github/workflows/release-package.yml using an isolated temporary directory, actual pinned package, fixture HTTPS server and disposable MySQL 8.4. Use the workflow as the source for exact test invocation. These tests are not production release preparation and use no real signing or provider keys.
@@ -137,12 +138,13 @@ Here lang is en or de. The application routes are server-rendered STCMS routes, 
 | POST /{lang}/auth/logout | CSRF-protected logout |
 | GET /{lang}/account | local account |
 | GET /{lang}/account/owner | role-gated verification page |
-| GET /{lang}/shop | bound application catalogue |
-| POST /{lang}/shop/checkout | verified local buyer, offer ID and CSRF |
-| GET /{lang}/account/commerce | own checkout journal |
+| GET /{lang}/shop | bound application catalogue (or multi-app storefront when multiple apps are bound) |
+| GET /{lang}/shop/{applicationId} | single bound application catalogue |
+| POST /{lang}/shop/checkout, /{lang}/shop/{applicationId}/checkout | verified local buyer, offer ID (and bound application ID in multi-app mode) and CSRF |
+| GET /{lang}/account/commerce | own checkout journal across bound applications |
 | POST /{lang}/account/commerce/reconcile | own existing checkout status |
-| GET /{lang}/account/licenses | own local purchase references |
-| POST /{lang}/account/licenses/attach | signed purchase link plus CSRF |
+| GET /{lang}/account/licenses | own local purchase references across bound applications |
+| POST /{lang}/account/licenses/attach | signed purchase link (and bound application ID in multi-app mode) plus CSRF |
 | GET /{lang}/account/licenses/{licenseId} | live scoped validity |
 | POST /{lang}/account/licenses/{licenseId}/revoke | revoke scoped dashboard grant |
 | GET /{lang}/account/licenses/{licenseId}/billing | exact purchase billing summary |
@@ -165,7 +167,7 @@ Run commands in the activated local project root as the appropriate PHP service 
 | Local schema install/known-prefix upgrade | php bin/install.php with process-only migration credentials, valid runtime license and backup |
 | Worker | php bin/mail-worker.php via cron/service identity, monitor queue/retry errors |
 | Verified local owner grant | php bin/grant-owner.php verified-email@example.com |
-| App binding / same-app credential rotation | Pipe separate OEM connection key to php bin/fonitas-connect.php APPLICATION_PUBLIC_UUID |
+| App binding / add app / token rotation | Pipe OEM connection key to `php bin/fonitas-connect.php APPLICATION_PUBLIC_UUID`; list with `--list`, remove with `--remove APPLICATION_PUBLIC_UUID` |
 | Check liveness/readiness | HTTPS curl /health/live and /health/ready; actual website and private-root checks |
 
 The CLI license recovery commands are available even if normal runtime has been disabled. A successful force refresh can recover renewal or lifted suspension, but cannot override a central refusal or expired entitlement. CLI migration, mail-worker, owner promotion and OEM binding retain the runtime gate. Only a verified existing customer can be granted the local owner role.

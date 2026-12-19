@@ -38,8 +38,33 @@ final class PurchaseGrants
 
     public function list(int $customer, string $application): array
     {
-        $q = $this->pdo->prepare('SELECT license_id,attached_at,created_at FROM oem_purchase_grants WHERE customer_id=? AND application_id=? ORDER BY id DESC LIMIT 50');
-        $q->execute([$customer,$application]);
+        return $this->listForApplications($customer, [$application]);
+    }
+
+    /** @param list<string> $applications */
+    public function listForApplications(int $customer, array $applications): array
+    {
+        if ($applications === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($applications), '?'));
+        $q = $this->pdo->prepare("SELECT application_id,license_id,attached_at,created_at FROM oem_purchase_grants
+            WHERE customer_id=? AND application_id IN ({$placeholders}) ORDER BY id DESC LIMIT 50");
+        $q->execute([$customer, ...$applications]);
         return $q->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @param list<string> $applications */
+    public function findForApplications(int $customer, array $applications, string $license): ?array
+    {
+        if ($applications === []) {
+            return null;
+        }
+        $placeholders = implode(',', array_fill(0, count($applications), '?'));
+        $q = $this->pdo->prepare("SELECT id,application_id,grant_token,attached_at FROM oem_purchase_grants
+            WHERE customer_id=? AND license_id=? AND application_id IN ({$placeholders}) LIMIT 2");
+        $q->execute([$customer, $license, ...$applications]);
+        $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+        return count($rows) === 1 ? $rows[0] : null;
     }
 }

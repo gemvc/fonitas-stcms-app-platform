@@ -14,16 +14,41 @@ require $root . '/vendor/autoload.php';
 try {
     Environment::load($root);
     RuntimeGate::assertAllowed($root);
-    $expected = $argv[1] ?? null;
-    if ($argc !== 2 || !Identifiers::uuid($expected)) {
-        throw new RuntimeException('Expected application UUID argument.');
-    }
     $config = RemoteConfig::load();
     $store = new BindingStore($root);
-    $previous = $store->load($config);
-    if ($previous !== null && $previous->applicationId !== $expected) {
-        throw new RuntimeException('Rebinding to a different application is prohibited.');
+    $arg1 = $argv[1] ?? null;
+
+    if ($argc === 2 && $arg1 === '--list') {
+        $bindings = $store->loadAll($config);
+        if ($bindings === []) {
+            echo "No applications bound.\n";
+        } else {
+            foreach ($bindings as $binding) {
+                echo $binding->applicationId . "\n";
+            }
+        }
+        exit(0);
     }
+
+    if ($argc === 3 && $arg1 === '--remove') {
+        $target = $argv[2] ?? null;
+        if (!Identifiers::uuid($target)) {
+            throw new RuntimeException('Expected application UUID argument.');
+        }
+        $store->assertWritable();
+        if (!$store->remove($config, $target)) {
+            throw new RuntimeException('Application is not currently bound.');
+        }
+        echo "Application binding removed for " . $target . ". Local database records were preserved.\n";
+        exit(0);
+    }
+
+    if ($argc !== 2 || !Identifiers::uuid($arg1)) {
+        fwrite(STDERR, "Usage: php bin/fonitas-connect.php APPLICATION_UUID (key via stdin) | --list | --remove APPLICATION_UUID\n");
+        exit(1);
+    }
+    $expected = $arg1;
+    $existing = $store->load($config, $expected);
     $store->assertWritable();
     $key = trim((string) fgets(STDIN, 256));
     $client = new FonitasClient($config);
@@ -32,8 +57,9 @@ try {
     if ($application->id !== $expected) {
         throw new RuntimeException('Unexpected application.');
     }
-    $store->save(new Binding($expected, $config->origin, $config->base, $token));
-    echo "Installation binding saved for " . $expected . ". Set private web-readable permissions before using commerce.\n";
+    $store->upsert($config, new Binding($expected, $config->origin, $config->base, $token));
+    $action = $existing !== null ? 'rotated' : 'saved';
+    echo "Installation binding {$action} for " . $expected . ". Set private web-readable permissions before using commerce.\n";
 } catch (Throwable $e) {
     fwrite(STDERR, "Connection failed. Check configuration, permissions, expected application and key validity. A consumed key must be reissued.\n");
     exit(1);

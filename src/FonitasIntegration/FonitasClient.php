@@ -85,9 +85,14 @@ final class FonitasClient
         return $application;
     }
 
-    public function catalogue(Binding $binding): Catalogue
+    /** @param list<string> $allowedApplicationIds All application UUIDs bound to this installation. */
+    public function catalogue(Binding $binding, array $allowedApplicationIds = []): Catalogue
     {
         $application = $this->verify($binding);
+        $allowed = $allowedApplicationIds === [] ? [$application->id] : $allowedApplicationIds;
+        if (!in_array($application->id, $allowed, true)) {
+            $allowed[] = $application->id;
+        }
         $offers = [];
         $seen = [];
         for ($page = 1; $page <= 5; $page++) {
@@ -101,13 +106,16 @@ final class FonitasClient
                 throw new ContractError('Unsupported catalog pagination.');
             }
             foreach ($rows as $row) {
-                // A public endpoint may fall back to a global catalogue. Never render even one foreign listing.
-                if (!is_array($row) || ($row['application_id'] ?? null) !== $application->id
+                // A public endpoint may fall back to a global catalogue. Never accept even one foreign listing.
+                if (!is_array($row) || !in_array($row['application_id'] ?? null, $allowed, true)
                     || !Identifiers::uuid($row['id'] ?? null) || isset($seen[$row['id']])
                     || !is_array($row['offers'] ?? null) || !array_is_list($row['offers'])) {
                     throw new ContractError('Catalogue outside installation scope.');
                 }
                 $seen[$row['id']] = true;
+                if ($row['application_id'] !== $application->id) {
+                    continue;
+                }
                 foreach ($row['offers'] as $entry) {
                     if (!is_array($entry)) {
                         throw new ContractError('Invalid offer.');
