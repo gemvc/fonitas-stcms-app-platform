@@ -1,0 +1,134 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    created: 'Hilfeartikel wurde erstellt.',
+    updated: 'Hilfeartikel wurde aktualisiert.',
+    deleted: 'Hilfeartikel wurde gelöscht.',
+    invalid: 'Bitte prüfen Sie Slug (Kleinbuchstaben/Bindestriche), Kategorie sowie Titel und Inhalt (EN & DE).',
+    duplicate_slug: 'Dieser Slug wird bereits verwendet. Wählen Sie einen anderen.',
+    not_found: 'Hilfeartikel wurde nicht gefunden.'
+} : {
+    created: 'Help article has been created.',
+    updated: 'Help article has been updated.',
+    deleted: 'Help article has been deleted.',
+    invalid: 'Please check slug (lowercase letters/hyphens), category, and EN/DE titles & content.',
+    duplicate_slug: 'This slug is already in use. Choose another slug.',
+    not_found: 'Help article not found.'
+} %}
+{% block title %}{{ de ? 'Hilfe & FAQ verwalten' : 'Manage Help & Docs' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="admin-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/help">{{ de ? 'Hilfecenter ansehen' : 'View public Help center' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-card">
+        <h2>{{ editing ? (de ? 'Hilfeartikel bearbeiten' : 'Edit help article') : (de ? 'Neuen Hilfeartikel erstellen' : 'Create help article') }}</h2>
+        <form class="admin-form" method="post" action="/{{ lang }}/admin/help/{{ editing ? (editing.id ~ '/edit') : 'create' }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="slug">{{ de ? 'URL-Slug (z.B. lizenz-aktivieren)' : 'URL slug (e.g. activate-license)' }}</label>
+                    <input id="slug" name="slug" type="text" maxlength="100" required value="{{ editing ? editing.slug : '' }}">
+                </div>
+                <div class="admin-field">
+                    <label for="category">{{ de ? 'Kategorie' : 'Category' }}</label>
+                    <input id="category" name="category" type="text" maxlength="60" required placeholder="Getting Started" value="{{ editing ? editing.category : '' }}">
+                </div>
+                <div class="admin-field">
+                    <label for="sort_order">{{ de ? 'Sortierung' : 'Sort order' }}</label>
+                    <input id="sort_order" name="sort_order" type="number" min="-9999" max="9999" value="{{ editing ? editing.sort_order : 0 }}">
+                </div>
+            </div>
+            {% if applications|length > 0 %}
+                <div class="admin-field">
+                    <label for="application_id">{{ de ? 'Anwendung (optional)' : 'Application scope (optional)' }}</label>
+                    <select id="application_id" name="application_id">
+                        <option value="">{{ de ? 'Alle / Allgemein' : 'Global / All applications' }}</option>
+                        {% for app_id in applications %}
+                            <option value="{{ app_id }}" {% if editing and editing.application_id == app_id %}selected{% endif %}>{{ app_id }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+            <div class="admin-field">
+                <label for="title_en">{{ de ? 'Titel (EN)' : 'Title (EN)' }}</label>
+                <input id="title_en" name="title_en" type="text" maxlength="160" required value="{{ editing ? editing.title_en : '' }}">
+            </div>
+            <div class="admin-field">
+                <label for="body_en">{{ de ? 'Inhalt (EN)' : 'Content (EN)' }}</label>
+                <textarea id="body_en" name="body_en" rows="5" maxlength="20000" required>{{ editing ? editing.body_en : '' }}</textarea>
+            </div>
+            <div class="admin-field">
+                <label for="title_de">{{ de ? 'Titel (DE)' : 'Title (DE)' }}</label>
+                <input id="title_de" name="title_de" type="text" maxlength="160" required value="{{ editing ? editing.title_de : '' }}">
+            </div>
+            <div class="admin-field">
+                <label for="body_de">{{ de ? 'Inhalt (DE)' : 'Content (DE)' }}</label>
+                <textarea id="body_de" name="body_de" rows="5" maxlength="20000" required>{{ editing ? editing.body_de : '' }}</textarea>
+            </div>
+            <label class="admin-checkbox">
+                <input type="checkbox" name="is_published" value="1" {% if not editing or editing.published %}checked{% endif %}>
+                <span>{{ de ? 'Öffentlich im Hilfecenter anzeigen' : 'Publish in Help center' }}</span>
+            </label>
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ editing ? (de ? 'Änderungen speichern' : 'Save changes') : (de ? 'Artikel erstellen' : 'Create article') }}</button>
+                {% if editing %}<a class="admin-btn-link" href="/{{ lang }}/admin/help">{{ de ? 'Abbrechen' : 'Cancel' }}</a>{% endif %}
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Vorhandene Artikel' : 'Help articles' }} ({{ articles|length }})</h2>
+        {% if articles|length > 0 %}
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Kategorie' : 'Category' }}</th>
+                            <th>{{ de ? 'Titel & Slug' : 'Title & slug' }}</th>
+                            <th>{{ de ? 'Status' : 'Status' }}</th>
+                            <th>{{ de ? 'Sort.' : 'Order' }}</th>
+                            <th>{{ de ? 'Aktionen' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in articles %}
+                            <tr>
+                                <td><span class="gallery-name-inline">{{ item.category }}</span></td>
+                                <td>
+                                    <strong>{{ item.title }}</strong><br>
+                                    <a href="/{{ lang }}/help/{{ item.slug }}"><code>/{{ lang }}/help/{{ item.slug }}</code></a>
+                                </td>
+                                <td><span class="admin-badge admin-badge-{{ item.published ? 'ok' : 'pending' }}">{{ item.published ? (de ? 'Live' : 'Published') : (de ? 'Entwurf' : 'Draft') }}</span></td>
+                                <td>{{ item.sort_order }}</td>
+                                <td>
+                                    <div class="admin-row-actions">
+                                        <a class="admin-btn-link" href="/{{ lang }}/admin/help/{{ item.id }}/edit">{{ de ? 'Bearbeiten' : 'Edit' }}</a>
+                                        <form method="post" action="/{{ lang }}/admin/help/{{ item.id }}/delete">
+                                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                                            <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>{{ de ? 'Noch keine Hilfeartikel vorhanden.' : 'No help articles yet.' }}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

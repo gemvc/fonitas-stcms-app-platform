@@ -19,6 +19,19 @@ final class Schema
         '005_identity_mail_jobs',
         '006_commerce_checkout_attempts',
         '007_oem_purchase_grants',
+        '008_admin_site_settings',
+        '009_gallery_items',
+        '010_support_tickets',
+        '011_support_messages',
+        '012_support_mail_jobs',
+        '013_identity_support_role',
+        '014_support_ticket_tracking',
+        '015_support_message_support_role',
+        '016_help_articles',
+        '017_contact_messages',
+        '018_contact_mail_jobs',
+        '019_admin_site_logo',
+        '020_cms_pages',
     ];
 
     public function __construct(private readonly PDO $pdo, private readonly string $root)
@@ -63,6 +76,15 @@ final class Schema
         $this->pdo->query('SELECT id,email,language,purpose,attempts,available_at FROM identity_mail_jobs LIMIT 0');
         $this->pdo->query('SELECT id,customer_id,application_id,offer_id,buyer_email,idempotency_key,central_checkout_id,provider,created_at,accepted_at FROM commerce_checkout_attempts LIMIT 0');
         $this->pdo->query('SELECT id,customer_id,application_id,license_id,grant_token,attached_at,created_at FROM oem_purchase_grants LIMIT 0');
+        $this->pdo->query('SELECT id,brand_name,theme,support_email,logo_mime,logo_etag,hero_title_en,hero_subtitle_en,hero_title_de,hero_subtitle_de,footer_text_en,footer_text_de,updated_by,updated_at FROM admin_site_settings LIMIT 0');
+        $this->pdo->query('SELECT id,application_id,name,title,link_url,description,image_mime,image_etag,sort_order,is_published,created_by,created_at,updated_at FROM gallery_items LIMIT 0');
+        $this->pdo->query('SELECT id,customer_id,assigned_to,application_id,subject,priority,status,language,last_message_at,first_response_at,closed_at,created_at,updated_at FROM support_tickets LIMIT 0');
+        $this->pdo->query('SELECT id,ticket_id,author_id,author_role,body,created_at FROM support_messages LIMIT 0');
+        $this->pdo->query('SELECT id,ticket_id,recipient_email,language,event_type,attempts,available_at FROM support_mail_jobs LIMIT 0');
+        $this->pdo->query('SELECT id,application_id,slug,category,title_en,body_en,title_de,body_de,sort_order,is_published,created_by,created_at,updated_at FROM help_articles LIMIT 0');
+        $this->pdo->query('SELECT id,sender_name,sender_email,subject,message,language,status,created_at FROM contact_messages LIMIT 0');
+        $this->pdo->query('SELECT id,message_id,recipient_email,language,attempts,available_at FROM contact_mail_jobs LIMIT 0');
+        $this->pdo->query('SELECT id,slug,title_en,body_en,title_de,body_de,show_in_footer,sort_order,is_published,updated_by,created_at,updated_at FROM cms_pages LIMIT 0');
         return true;
     }
 

@@ -47,6 +47,7 @@ final class IdentityController
             'csrf' => $app->getCsrfToken(),
             'notice' => $notice,
             'account' => $account?->forView(),
+            'site' => \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang),
         ] + $extra);
         return new Response($content, $status, [
             'Content-Type' => 'text/html; charset=utf-8',

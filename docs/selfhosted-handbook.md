@@ -193,7 +193,8 @@ The second browser form validates separate non-root database accounts and SMTP c
 | SH-06B4 release preparation workflow and hosted-release readiness probe | Merged, unsigned/sign/verify and `tools/check-release-host.php` tested with ephemeral keys; actual protected signing run pending |
 | Signed bundle hosting and operator pilot | Pending approved HTTPS location, release environment, signing key and real deployment |
 | SH-07 platform payment adapters and pilot acceptance | Pending |
-| Frontend owner management, application-specific support/ticketing, gallery/help/CMS editing, theme customization, fully automated install distribution, update/rollback, subscription mutations | Pending implementation or production qualification |
+| Owner administration, branding/logo, custom CMS pages, image gallery, Help/Docs center, support ticketing, support staff & analytics, public contact form | Implemented under `src/Administration`, `src/Cms`, `src/Gallery`, `src/Help`, `src/Support`, `src/Contact` (migrations `008`–`020`) |
+| Fully automated install distribution, update/rollback, subscription mutations, expired-session replacement | Pending implementation or production qualification |
 
 See the installation and operations guides for practical instructions and the acceptance gate. Never infer actual deployment or real payments from a merged PR.
 

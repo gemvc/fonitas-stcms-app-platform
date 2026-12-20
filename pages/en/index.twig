@@ -1,10 +1,10 @@
 {% extends 'themes/default/layout.twig' %}
 {% import 'details.twig' as details %}
-{% block title %}Welcome · Fonitas App Platform{% endblock %}
+{% block title %}Welcome · {{ site.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
     <section class="intro">
-        <h1>Welcome to your application website.</h1>
-        <p>This starter website is served from your own installation. Customize the theme and content for your application.</p>
+        <h1>{{ site.hero_title|default('Welcome to your application website.') }}</h1>
+        <p>{{ site.hero_subtitle|default('This starter website is served from your own installation. Customize the theme and content for your application.') }}</p>
         {{ details.panel('About this installation', 'The public website is available. Local customer accounts are available. Billing and support integration are not enabled.') }}
     </section>
 {% endblock %}

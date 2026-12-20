@@ -1,0 +1,236 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    settings_saved: 'Branding- und Website-Einstellungen wurden gespeichert.',
+    invalid_settings: 'Bitte prüfen Sie die Eingaben (Pflichtfelder, gültige E-Mail-Adresse, maximale Längen).',
+    invalid_logo: 'Bitte laden Sie ein gültiges Logo (PNG, JPEG oder WebP, max. 1 MB) hoch.',
+    session_revoked: 'Alle aktiven Sitzungen dieses Kunden wurden widerrufen.',
+    revoke_failed: 'Sitzungen konnten nicht widerrufen werden (nur Kundenkonten können hier widerrufen werden).'
+} : {
+    settings_saved: 'Branding and website settings have been saved.',
+    invalid_settings: 'Please check your input (required fields, valid email address, and maximum lengths).',
+    invalid_logo: 'Please upload a valid logo image (PNG, JPEG, or WebP, max 1 MB).',
+    session_revoked: 'All active sessions for this customer have been revoked.',
+    revoke_failed: 'Could not revoke sessions (only customer accounts can be revoked here).'
+} %}
+{% set theme_labels = de ? {
+    ocean: 'Ozean (Standard)', slate: 'Schiefer', forest: 'Waldgrün', indigo: 'Indigo', amber: 'Bernstein', rose: 'Rosé'
+} : {
+    ocean: 'Ocean (Default)', slate: 'Slate', forest: 'Forest', indigo: 'Indigo', amber: 'Amber', rose: 'Rose'
+} %}
+{% block title %}{{ de ? 'Admin-Dashboard' : 'Admin dashboard' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="admin-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/account">{{ de ? 'Zurück zu Mein Konto' : 'Back to My account' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    {% if section == 'overview' %}
+        <div class="admin-kpi-grid">
+            <article class="admin-kpi">
+                <span class="admin-kpi-label">{{ de ? 'Verifizierte Kunden' : 'Verified accounts' }}</span>
+                <strong class="admin-kpi-value">{{ summary.verified_users }}</strong>
+                <small>{{ de ? 'Gesamt' : 'Total' }}: {{ summary.total_users }} ({{ de ? 'Support' : 'support' }}: {{ summary.support_users }})</small>
+            </article>
+            <article class="admin-kpi">
+                <span class="admin-kpi-label">{{ de ? 'Offene Tickets' : 'Open tickets' }}</span>
+                <strong class="admin-kpi-value">{{ summary.open_tickets }}</strong>
+                <small><a href="/{{ lang }}/admin/tickets">{{ de ? 'Posteingang' : 'Support inbox' }}</a> · <a href="/{{ lang }}/admin/staff">{{ de ? 'Personal' : 'Staff' }}</a></small>
+            </article>
+            <article class="admin-kpi">
+                <span class="admin-kpi-label">{{ de ? 'Verbundene Apps' : 'Connected apps' }}</span>
+                <strong class="admin-kpi-value">{{ bound_count }}</strong>
+                <small><a href="/{{ lang }}/admin/applications">{{ de ? 'Apps ansehen' : 'View applications' }}</a></small>
+            </article>
+            <article class="admin-kpi">
+                <span class="admin-kpi-label">{{ de ? 'Checkouts / Lizenzen' : 'Checkouts / Grants' }}</span>
+                <strong class="admin-kpi-value">{{ summary.checkout_attempts }} / {{ summary.purchase_grants }}</strong>
+                <small>{{ de ? 'Lokal / Zentral' : 'Local / Central' }}</small>
+            </article>
+        </div>
+
+        <div class="admin-card">
+            <h2>{{ de ? 'Aktuelles Branding' : 'Current branding' }}</h2>
+            <dl class="admin-dl">
+                <dt>{{ de ? 'Markenname' : 'Brand name' }}</dt><dd>{{ site.brand_name }}</dd>
+                <dt>{{ de ? 'Farbschema' : 'Theme preset' }}</dt><dd>{{ theme_labels[site.theme]|default(site.theme) }}</dd>
+                <dt>{{ de ? 'Support-E-Mail' : 'Support email' }}</dt><dd>{{ site.support_email ?: (de ? 'Nicht festgelegt' : 'Not configured') }}</dd>
+            </dl>
+            <a class="admin-btn-link" href="/{{ lang }}/admin/settings">{{ de ? 'Branding bearbeiten' : 'Edit branding & site settings' }}</a>
+        </div>
+
+    {% elseif section == 'settings' %}
+        <form class="admin-form" method="post" enctype="multipart/form-data" action="/{{ lang }}/admin/settings">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+
+            <div class="admin-card">
+                <h2>{{ de ? 'Marke & Design' : 'Brand & appearance' }}</h2>
+                <div class="admin-field">
+                    <label for="brand_name">{{ de ? 'Markenname (Header & Titel)' : 'Brand name (header & page title)' }}</label>
+                    <input id="brand_name" name="brand_name" type="text" maxlength="80" required value="{{ site.brand_name }}">
+                </div>
+                <div class="admin-field">
+                    <label for="logo">{{ de ? 'Markenlogo (optional, PNG/JPEG/WebP, max. 1 MB)' : 'Brand logo (optional, PNG/JPEG/WebP, max 1 MB)' }}</label>
+                    {% if site.logo_url %}
+                        <div class="admin-logo-preview">
+                            <img class="brand-logo-preview" src="{{ site.logo_url }}" alt="{{ site.brand_name }}">
+                            <label class="admin-checkbox">
+                                <input type="checkbox" name="remove_logo" value="1">
+                                <span>{{ de ? 'Aktuelles Logo entfernen' : 'Remove current logo' }}</span>
+                            </label>
+                        </div>
+                    {% endif %}
+                    <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp">
+                </div>
+                <div class="admin-field">
+                    <label for="theme">{{ de ? 'Farbschema' : 'Theme preset' }}</label>
+                    <select id="theme" name="theme">
+                        {% for preset in themes %}
+                            <option value="{{ preset }}" {% if site.theme == preset %}selected{% endif %}>{{ theme_labels[preset]|default(preset) }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="admin-field">
+                    <label for="support_email">{{ de ? 'Öffentliche Support-E-Mail (optional)' : 'Public support email (optional)' }}</label>
+                    <input id="support_email" name="support_email" type="email" maxlength="254" value="{{ site.support_email|default('') }}">
+                </div>
+            </div>
+
+            <div class="admin-card">
+                <h2>{{ de ? 'Startseite — Englisch (EN)' : 'Homepage — English (EN)' }}</h2>
+                <div class="admin-field">
+                    <label for="hero_title_en">{{ de ? 'Überschrift (EN)' : 'Hero headline (EN)' }}</label>
+                    <input id="hero_title_en" name="hero_title_en" type="text" maxlength="160" required value="{{ site.hero_title_en }}">
+                </div>
+                <div class="admin-field">
+                    <label for="hero_subtitle_en">{{ de ? 'Beschreibung (EN)' : 'Hero subtitle (EN)' }}</label>
+                    <textarea id="hero_subtitle_en" name="hero_subtitle_en" rows="3" maxlength="400" required>{{ site.hero_subtitle_en }}</textarea>
+                </div>
+                <div class="admin-field">
+                    <label for="footer_text_en">{{ de ? 'Fußzeile (EN, optional)' : 'Footer text (EN, optional)' }}</label>
+                    <input id="footer_text_en" name="footer_text_en" type="text" maxlength="240" value="{{ site.footer_text_en }}">
+                </div>
+            </div>
+
+            <div class="admin-card">
+                <h2>{{ de ? 'Startseite — Deutsch (DE)' : 'Homepage — German (DE)' }}</h2>
+                <div class="admin-field">
+                    <label for="hero_title_de">{{ de ? 'Überschrift (DE)' : 'Hero headline (DE)' }}</label>
+                    <input id="hero_title_de" name="hero_title_de" type="text" maxlength="160" required value="{{ site.hero_title_de }}">
+                </div>
+                <div class="admin-field">
+                    <label for="hero_subtitle_de">{{ de ? 'Beschreibung (DE)' : 'Hero subtitle (DE)' }}</label>
+                    <textarea id="hero_subtitle_de" name="hero_subtitle_de" rows="3" maxlength="400" required>{{ site.hero_subtitle_de }}</textarea>
+                </div>
+                <div class="admin-field">
+                    <label for="footer_text_de">{{ de ? 'Fußzeile (DE, optional)' : 'Footer text (DE, optional)' }}</label>
+                    <input id="footer_text_de" name="footer_text_de" type="text" maxlength="240" value="{{ site.footer_text_de }}">
+                </div>
+            </div>
+
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ de ? 'Einstellungen speichern' : 'Save settings' }}</button>
+                <a class="admin-btn-link" href="/{{ lang }}/">{{ de ? 'Startseite ansehen' : 'Preview homepage' }}</a>
+            </div>
+        </form>
+
+    {% elseif section == 'customers' %}
+        <div class="admin-card">
+            <h2>{{ de ? 'Lokale Konten' : 'Local accounts' }}</h2>
+            <p class="admin-hint">{{ de ? 'Inhaberrechte werden aus Sicherheitsgründen ausschließlich über das Server-CLI (bin/grant-owner.php) vergeben.' : 'For security, owner privileges are only granted through the protected server CLI (bin/grant-owner.php).' }}</p>
+            {% if customers|length > 0 %}
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>{{ de ? 'E-Mail' : 'Email' }}</th>
+                                <th>{{ de ? 'Rolle' : 'Role' }}</th>
+                                <th>{{ de ? 'Status' : 'Status' }}</th>
+                                <th>{{ de ? 'Checkouts' : 'Checkouts' }}</th>
+                                <th>{{ de ? 'Lizenzen' : 'Grants' }}</th>
+                                <th>{{ de ? 'Erstellt (UTC)' : 'Created (UTC)' }}</th>
+                                <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in customers %}
+                                <tr>
+                                    <td>#{{ item.id }}</td>
+                                    <td>{{ item.email }}</td>
+                                    <td><span class="admin-badge admin-badge-{{ item.role == 'owner' ? 'owner' : 'customer' }}">{{ item.role }}</span></td>
+                                    <td><span class="admin-badge admin-badge-{{ item.verified ? 'ok' : 'pending' }}">{{ item.verified ? (de ? 'Verifiziert' : 'Verified') : (de ? 'Ausstehend' : 'Pending') }}</span></td>
+                                    <td>{{ item.checkouts }}</td>
+                                    <td>{{ item.grants }}</td>
+                                    <td>{{ item.created_at }}</td>
+                                    <td>
+                                        {% if item.role == 'customer' %}
+                                            <form method="post" action="/{{ lang }}/admin/customers/revoke">
+                                                <input type="hidden" name="csrf" value="{{ csrf }}">
+                                                <input type="hidden" name="customer_id" value="{{ item.id }}">
+                                                <button type="submit" class="admin-btn-small">{{ de ? 'Sitzungen widerrufen' : 'Revoke sessions' }}</button>
+                                            </form>
+                                        {% else %}
+                                            <span class="admin-muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p>{{ de ? 'Noch keine lokalen Konten vorhanden.' : 'No local accounts yet.' }}</p>
+            {% endif %}
+        </div>
+
+    {% elseif section == 'applications' %}
+        <div class="admin-card">
+            <h2>{{ de ? 'Verbundene OEM-Anwendungen' : 'Connected OEM applications' }}</h2>
+            {% if applications|length > 0 %}
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>{{ de ? 'Anwendungs-ID' : 'Application ID' }}</th>
+                                <th>{{ de ? 'Checkouts' : 'Checkouts' }}</th>
+                                <th>{{ de ? 'Lizenzen' : 'Grants' }}</th>
+                                <th>{{ de ? 'Shop' : 'Storefront' }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in applications %}
+                                <tr>
+                                    <td><code>{{ item.application_id }}</code></td>
+                                    <td>{{ item.checkouts }}</td>
+                                    <td>{{ item.grants }}</td>
+                                    <td><a href="/{{ lang }}/shop/{{ item.application_id }}">{{ de ? 'Shop öffnen' : 'Open storefront' }}</a></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p>{{ de ? 'Derzeit sind keine Fonitas-Anwendungen mit dieser Installation verbunden.' : 'No Fonitas applications are currently bound to this installation.' }}</p>
+            {% endif %}
+            <div class="admin-cli-box">
+                <h3>{{ de ? 'OEM-Verbindungen über CLI verwalten' : 'Manage OEM bindings via CLI' }}</h3>
+                <p>{{ de ? 'Verbindungsschlüssel werden aus Sicherheitsgründen niemals im Browser gespeichert oder eingegeben:' : 'For security, OEM connection keys are never entered or exposed in the browser:' }}</p>
+                <pre><code>php bin/fonitas-connect.php --list
+php bin/fonitas-connect.php &lt;application-uuid&gt;
+php bin/fonitas-connect.php --remove &lt;application-uuid&gt;</code></pre>
+            </div>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

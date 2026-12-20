@@ -1,0 +1,121 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    created: 'Seite wurde erstellt.',
+    updated: 'Seite wurde aktualisiert.',
+    deleted: 'Seite wurde gelöscht.',
+    invalid: 'Bitte prüfen Sie Slug (z.B. about, privacy, impressum) sowie Titel und Inhalt (EN & DE).',
+    duplicate_slug: 'Dieser Slug existiert bereits.',
+    not_found: 'Seite wurde nicht gefunden.'
+} : {
+    created: 'Page has been created.',
+    updated: 'Page has been updated.',
+    deleted: 'Page has been deleted.',
+    invalid: 'Please check slug (e.g. about, terms, privacy, impressum) and EN/DE titles & content.',
+    duplicate_slug: 'This slug already exists.',
+    not_found: 'Page not found.'
+} %}
+{% block title %}{{ de ? 'Seiten (CMS)' : 'Custom pages (CMS)' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="admin-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/">{{ de ? 'Website ansehen' : 'View website' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-card">
+        <h2>{{ editing ? (de ? 'Seite bearbeiten' : 'Edit page') : (de ? 'Neue Seite erstellen (z.B. About, Terms, Privacy, Impressum)' : 'Create custom page (e.g. About, Terms, Privacy, Impressum)') }}</h2>
+        <form class="admin-form" method="post" action="/{{ lang }}/admin/pages/{{ editing ? (editing.id ~ '/edit') : 'create' }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="slug">{{ de ? 'URL-Slug (wird unter /p/{slug} erreichbar)' : 'URL slug (served at /p/{slug})' }}</label>
+                    <input id="slug" name="slug" type="text" maxlength="80" required placeholder="privacy" value="{{ editing ? editing.slug : '' }}">
+                </div>
+                <div class="admin-field">
+                    <label for="sort_order">{{ de ? 'Sortierung im Footer' : 'Footer sort order' }}</label>
+                    <input id="sort_order" name="sort_order" type="number" min="-9999" max="9999" value="{{ editing ? editing.sort_order : 0 }}">
+                </div>
+            </div>
+            <div class="admin-field">
+                <label for="title_en">{{ de ? 'Titel (EN)' : 'Title (EN)' }}</label>
+                <input id="title_en" name="title_en" type="text" maxlength="160" required value="{{ editing ? editing.title_en : '' }}">
+            </div>
+            <div class="admin-field">
+                <label for="body_en">{{ de ? 'Inhalt (EN)' : 'Content (EN)' }}</label>
+                <textarea id="body_en" name="body_en" rows="6" maxlength="30000" required>{{ editing ? editing.body_en : '' }}</textarea>
+            </div>
+            <div class="admin-field">
+                <label for="title_de">{{ de ? 'Titel (DE)' : 'Title (DE)' }}</label>
+                <input id="title_de" name="title_de" type="text" maxlength="160" required value="{{ editing ? editing.title_de : '' }}">
+            </div>
+            <div class="admin-field">
+                <label for="body_de">{{ de ? 'Inhalt (DE)' : 'Content (DE)' }}</label>
+                <textarea id="body_de" name="body_de" rows="6" maxlength="30000" required>{{ editing ? editing.body_de : '' }}</textarea>
+            </div>
+            <label class="admin-checkbox">
+                <input type="checkbox" name="show_in_footer" value="1" {% if not editing or editing.show_in_footer %}checked{% endif %}>
+                <span>{{ de ? 'Link in der Fußzeile der Website anzeigen' : 'Show link in website footer' }}</span>
+            </label>
+            <label class="admin-checkbox">
+                <input type="checkbox" name="is_published" value="1" {% if not editing or editing.published %}checked{% endif %}>
+                <span>{{ de ? 'Veröffentlichen' : 'Publish page' }}</span>
+            </label>
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ editing ? (de ? 'Änderungen speichern' : 'Save changes') : (de ? 'Seite erstellen' : 'Create page') }}</button>
+                {% if editing %}<a class="admin-btn-link" href="/{{ lang }}/admin/pages">{{ de ? 'Abbrechen' : 'Cancel' }}</a>{% endif %}
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Eigene Seiten' : 'Custom pages' }} ({{ pages|length }})</h2>
+        {% if pages|length > 0 %}
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Titel & URL' : 'Title & URL' }}</th>
+                            <th>{{ de ? 'Footer' : 'Footer' }}</th>
+                            <th>{{ de ? 'Status' : 'Status' }}</th>
+                            <th>{{ de ? 'Aktionen' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in pages %}
+                            <tr>
+                                <td>
+                                    <strong>{{ item.title }}</strong><br>
+                                    <a href="/{{ lang }}/p/{{ item.slug }}"><code>/{{ lang }}/p/{{ item.slug }}</code></a>
+                                </td>
+                                <td>{{ item.show_in_footer ? (de ? 'Ja' : 'Yes') : (de ? 'Nein' : 'No') }}</td>
+                                <td><span class="admin-badge admin-badge-{{ item.published ? 'ok' : 'pending' }}">{{ item.published ? (de ? 'Live' : 'Published') : (de ? 'Entwurf' : 'Draft') }}</span></td>
+                                <td>
+                                    <div class="admin-row-actions">
+                                        <a class="admin-btn-link" href="/{{ lang }}/admin/pages/{{ item.id }}/edit">{{ de ? 'Bearbeiten' : 'Edit' }}</a>
+                                        <form method="post" action="/{{ lang }}/admin/pages/{{ item.id }}/delete">
+                                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                                            <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>{{ de ? 'Noch keine eigenen Seiten erstellt.' : 'No custom pages created yet.' }}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

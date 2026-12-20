@@ -1,0 +1,63 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% block title %}{{ article ? article.title : (de ? 'Hilfe & Dokumentation' : 'Help & documentation') }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="gallery-shell" aria-labelledby="help-title">
+    {% if article %}
+        <div class="admin-card article-reader">
+            <p class="ticket-meta-top">
+                <a href="/{{ lang }}/help">← {{ de ? 'Alle Hilfeartikel' : 'All help articles' }}</a>
+                <span class="gallery-name-inline">{{ article.category }}</span>
+            </p>
+            <h1 id="help-title">{{ article.title }}</h1>
+            <div class="article-body">{{ article.body|nl2br }}</div>
+            <div class="article-footer">
+                <p>{{ de ? 'Noch Fragen? Schreiben Sie uns oder eröffnen Sie ein Support-Ticket.' : 'Still need help? Contact us or open a support ticket.' }}</p>
+                <div class="admin-actions">
+                    <a class="admin-btn-link" href="/{{ lang }}/contact">{{ de ? 'Kontaktformular' : 'Contact us' }}</a>
+                    <a class="admin-btn-link" href="/{{ lang }}/account/tickets">{{ de ? 'Support-Ticket öffnen' : 'Open support ticket' }}</a>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="gallery-header">
+            <div>
+                <h1 id="help-title">{{ de ? 'Hilfe & FAQ' : 'Help & documentation' }}</h1>
+                <p>{{ de ? 'Anleitungen, Antworten auf häufige Fragen und Tipps zu unseren Anwendungen.' : 'Guides, FAQs, and documentation for our applications.' }}</p>
+            </div>
+            <form class="help-search" method="get" action="/{{ lang }}/help">
+                <input type="search" name="q" value="{{ search }}" maxlength="100" placeholder="{{ de ? 'Hilfe durchsuchen…' : 'Search help articles…' }}" aria-label="{{ de ? 'Hilfe durchsuchen' : 'Search help' }}">
+                {% if filter_category %}<input type="hidden" name="category" value="{{ filter_category }}">{% endif %}
+                {% if filter_app %}<input type="hidden" name="app" value="{{ filter_app }}">{% endif %}
+                <button type="submit">{{ de ? 'Suchen' : 'Search' }}</button>
+            </form>
+        </div>
+
+        {% if categories|length > 0 %}
+            <nav class="gallery-filters" aria-label="{{ de ? 'Kategorien' : 'Categories' }}">
+                <a href="/{{ lang }}/help" {% if filter_category is null %}aria-current="page"{% endif %}>{{ de ? 'Alle Kategorien' : 'All categories' }}</a>
+                {% for cat in categories %}
+                    <a href="/{{ lang }}/help?category={{ cat|url_encode }}" {% if filter_category == cat %}aria-current="page"{% endif %}>{{ cat }}</a>
+                {% endfor %}
+            </nav>
+        {% endif %}
+
+        {% if articles|length > 0 %}
+            <div class="help-list">
+                {% for item in articles %}
+                    <article class="admin-card help-card">
+                        <span class="gallery-name-inline">{{ item.category }}</span>
+                        <h2><a href="/{{ lang }}/help/{{ item.slug }}">{{ item.title }}</a></h2>
+                        <p>{{ item.body|length > 180 ? (item.body|slice(0, 180) ~ '…') : item.body }}</p>
+                        <a class="gallery-link" href="/{{ lang }}/help/{{ item.slug }}">{{ de ? 'Artikel lesen →' : 'Read article →' }}</a>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="admin-card">
+                <p>{{ de ? 'Keine passenden Hilfeartikel gefunden.' : 'No matching help articles found.' }}</p>
+            </div>
+        {% endif %}
+    {% endif %}
+</section>
+{% endblock %}
