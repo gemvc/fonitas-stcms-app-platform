@@ -168,6 +168,7 @@ Start with dedicated schema-wide DML for the runtime as the isolated integration
 | identity_mail_jobs | SELECT, INSERT, UPDATE, DELETE |
 | commerce_checkout_attempts | SELECT, INSERT, UPDATE |
 | oem_purchase_grants | SELECT, INSERT, UPDATE, DELETE |
+| site_appearance | SELECT, INSERT, UPDATE |
 | platform_setup_reservation | None required by production web runtime |
 
 Example narrowing (adapt user/database/host exactly):
@@ -181,6 +182,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON fonitas_app_example.identity_rate_limits
 GRANT SELECT, INSERT, UPDATE, DELETE ON fonitas_app_example.identity_mail_jobs TO 'example_runtime'@'localhost';
 GRANT SELECT, INSERT, UPDATE ON fonitas_app_example.commerce_checkout_attempts TO 'example_runtime'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE ON fonitas_app_example.oem_purchase_grants TO 'example_runtime'@'localhost';
+GRANT SELECT, INSERT, UPDATE ON fonitas_app_example.site_appearance TO 'example_runtime'@'localhost';
 REVOKE SELECT, INSERT, UPDATE, DELETE ON fonitas_app_example.* FROM 'example_runtime'@'localhost';
 ```
 

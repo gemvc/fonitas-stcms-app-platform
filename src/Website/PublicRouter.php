@@ -8,6 +8,7 @@ use Fonitas\Platform\Administration\AdminController;
 use Fonitas\Platform\Administration\SiteSettingsRepository;
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Contact\ContactController;
+use Fonitas\Platform\Frontend\{AppearanceController, ThemeContext};
 use Fonitas\Platform\Gallery\GalleryController;
 use Fonitas\Platform\Help\HelpController;
 use Fonitas\Platform\Identity\IdentityController;
@@ -29,6 +30,10 @@ final class PublicRouter extends MultilingualRouter
     public function handle(Request $request, Application $app): Response
     {
         $path = $request->getPath();
+        $appearanceLang = AppearanceController::route($path);
+        if ($appearanceLang !== null && in_array($appearanceLang, $this->publicLanguages, true)) {
+            return (new AppearanceController($this->root))->handle($request, $app, $appearanceLang);
+        }
         $gallery = GalleryController::route($path);
         if ($gallery !== null && ($gallery[1] === 'media' || in_array($gallery[0], $this->publicLanguages, true))) {
             return (new GalleryController($this->root))->handle($request, $app, $gallery[0], $gallery[1], $gallery[2]);
@@ -84,6 +89,7 @@ final class PublicRouter extends MultilingualRouter
             'path' => $path,
             'request' => $request->forTemplate(),
             'get_params' => $request->getQuery(),
+            'theme' => ThemeContext::load($this->root),
             'site' => SiteSettingsRepository::loadForView($match[1]),
         ]);
         return new Response($content, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store, private']);

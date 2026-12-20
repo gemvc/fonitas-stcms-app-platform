@@ -32,6 +32,7 @@ final class Schema
         '018_contact_mail_jobs',
         '019_admin_site_logo',
         '020_cms_pages',
+        '021_site_appearance',
     ];
 
     public function __construct(private readonly PDO $pdo, private readonly string $root)
@@ -85,6 +86,7 @@ final class Schema
         $this->pdo->query('SELECT id,sender_name,sender_email,subject,message,language,status,created_at FROM contact_messages LIMIT 0');
         $this->pdo->query('SELECT id,message_id,recipient_email,language,attempts,available_at FROM contact_mail_jobs LIMIT 0');
         $this->pdo->query('SELECT id,slug,title_en,body_en,title_de,body_de,show_in_footer,sort_order,is_published,updated_by,created_at,updated_at FROM cms_pages LIMIT 0');
+        $this->pdo->query('SELECT id,template_slug,color_palette,font_palette,brand_name,tagline FROM site_appearance LIMIT 0');
         return true;
     }
 

@@ -1,4 +1,4 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% set de = lang == 'de' %}
 {% set labels = de ? {
   title:'Meine Lizenzen', attach:'Kauf verknüpfen', link:'Signierter Kauflink', help:'Kopieren Sie den Wiederherstellungslink aus Ihrer Fonitas-Kauf-E-Mail. Er muss zur E-Mail Ihres lokalen Kontos gehören.',

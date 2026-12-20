@@ -32,6 +32,7 @@ jobs:
       - run: php tests/identity-unit.php
       - run: php tests/runtime-license.php
       - run: php tests/multi-app.php
+      - run: php tests/frontend-theme.php
       - run: php tests/admin-unit.php
       - run: php tests/gallery-unit.php
       - run: php tests/support-unit.php

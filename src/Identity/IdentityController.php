@@ -47,6 +47,7 @@ final class IdentityController
             'csrf' => $app->getCsrfToken(),
             'notice' => $notice,
             'account' => $account?->forView(),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'site' => \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang),
         ] + $extra);
         return new Response($content, $status, [

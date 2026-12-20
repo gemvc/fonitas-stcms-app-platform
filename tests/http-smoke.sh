@@ -111,6 +111,7 @@ source tests/identity-http.sh
 source tests/commerce-http.sh
 source tests/licenses-http.sh
 source tests/multi-app-http.sh
+source tests/appearance-http.sh
 source tests/runtime-license-http.sh
 # Check failure behavior on unavailable DB while the public website remains available.
 docker compose stop db

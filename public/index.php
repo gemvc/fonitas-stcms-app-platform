@@ -6,6 +6,7 @@ use Fonitas\Platform\Administration\AdminController;
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Configuration\Environment;
 use Fonitas\Platform\Contact\ContactController;
+use Fonitas\Platform\Frontend\AppearanceController;
 use Fonitas\Platform\Gallery\GalleryController;
 use Fonitas\Platform\Help\HelpController;
 use Fonitas\Platform\RuntimeLicense\RuntimeGate;
@@ -31,6 +32,7 @@ if ($method !== 'GET' && $method !== 'HEAD'
         IdentityController::allowsPost($path)
         || CommerceController::allowsPost($path)
         || LicenseController::allowsPost($path)
+        || AppearanceController::allowsPost($path)
         || AdminController::allowsPost($path)
         || GalleryController::allowsPost($path)
         || SupportController::allowsPost($path)

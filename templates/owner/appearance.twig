@@ -1,0 +1,110 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% set labels = de ? {
+    title: 'Design & Theme anpassen',
+    intro: 'Wählen Sie ein Layout-Template, eine von 10 Farbpaletten, eine von 10 DSGVO-konformen Schriftpaletten sowie Ihren Markennamen. Änderungen gelten sofort für Website und Kundenbereich.',
+    saved: 'Design-Einstellungen wurden gespeichert.',
+    invalid: 'Bitte prüfen Sie Ihre Auswahl und Eingaben.',
+    brand_section: 'Marke',
+    brand_name: 'Markenname',
+    tagline: 'Untertitel (optional)',
+    templates: 'Templates',
+    colors: 'Farbpaletten (10)',
+    fonts: 'Schriftpaletten (10)',
+    save: 'Design speichern',
+    back_owner: 'Zurück zum Inhaberbereich',
+    view_site: 'Website ansehen'
+} : {
+    title: 'Customize appearance & theme',
+    intro: 'Choose a layout template, one of 10 color palettes, one of 10 GDPR-safe font palettes, and your brand name. Changes apply immediately across the public website and customer dashboard.',
+    saved: 'Appearance settings saved.',
+    invalid: 'Please check your selected options and brand text.',
+    brand_section: 'Brand',
+    brand_name: 'Brand name',
+    tagline: 'Tagline (optional)',
+    templates: 'Templates',
+    colors: 'Color palettes (10)',
+    fonts: 'Font palettes (10)',
+    save: 'Save appearance',
+    back_owner: 'Back to owner area',
+    view_site: 'View public site'
+} %}
+{% block title %}{{ labels.title }} · {{ theme.brand_name|default('Fonitas App Platform') }}{% endblock %}
+{% block content %}
+<section class="appearance-panel" aria-labelledby="appearance-title">
+    <h1 id="appearance-title">{{ labels.title }}</h1>
+    <p>{{ labels.intro }}</p>
+    {% if notice %}
+        <p class="identity-notice" role="status">{{ labels[notice] }}</p>
+    {% endif %}
+    <form class="appearance-form" method="post" action="/{{ lang }}/account/owner/appearance" data-appearance-form>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+
+        <fieldset class="appearance-fieldset">
+            <legend>{{ labels.brand_section }}</legend>
+            <div class="appearance-fields">
+                <label>
+                    {{ labels.brand_name }}
+                    <input type="text" name="brand_name" value="{{ theme.brand_name }}" maxlength="120" required>
+                </label>
+                <label>
+                    {{ labels.tagline }}
+                    <input type="text" name="tagline" value="{{ theme.tagline }}" maxlength="255">
+                </label>
+            </div>
+        </fieldset>
+
+        <fieldset class="appearance-fieldset">
+            <legend>{{ labels.templates }} ({{ templates|length }})</legend>
+            <div class="appearance-grid">
+                {% for slug, tpl in templates %}
+                    <label class="appearance-option">
+                        <span>
+                            <input type="radio" name="template_slug" value="{{ slug }}" {% if theme.template == slug %}checked{% endif %} required>
+                            <strong>{{ tpl.name }}</strong>
+                        </span>
+                        <span class="appearance-meta">{{ tpl.category }}{% if tpl.description %} · {{ tpl.description }}{% endif %}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <fieldset class="appearance-fieldset">
+            <legend>{{ labels.colors }}</legend>
+            <div class="appearance-grid">
+                {% for slug, palette in color_palettes %}
+                    <label class="appearance-option">
+                        <span>
+                            <input type="radio" name="color_palette" value="{{ slug }}" {% if theme.color_palette == slug %}checked{% endif %} required>
+                            <strong>{{ de ? palette.de : palette.en }}</strong>
+                        </span>
+                        <span class="appearance-meta">{{ palette.mode }} · {{ palette.swatches|join(' / ') }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <fieldset class="appearance-fieldset">
+            <legend>{{ labels.fonts }}</legend>
+            <div class="appearance-grid">
+                {% for slug, font in font_palettes %}
+                    <label class="appearance-option">
+                        <span>
+                            <input type="radio" name="font_palette" value="{{ slug }}" {% if theme.font_palette == slug %}checked{% endif %} required>
+                            <strong>{{ de ? font.de : font.en }}</strong>
+                        </span>
+                        <span class="appearance-meta">{{ font.sample }}</span>
+                    </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <button class="appearance-submit" type="submit">{{ labels.save }}</button>
+    </form>
+
+    <nav class="identity-links">
+        <a href="/{{ lang }}/account/owner">{{ labels.back_owner }}</a>
+        <a href="/{{ lang }}/">{{ labels.view_site }}</a>
+    </nav>
+</section>
+{% endblock %}
