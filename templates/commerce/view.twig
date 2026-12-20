@@ -18,8 +18,9 @@
     reconcile: 'Zahlungsstatus abfragen', reconciled: 'Zentraler Bestellstatus', reconcile_missing: 'Keine passende zentrale Bestellung verfügbar.',
     reconcile_help: 'Der Status stammt vom zentralen Checkout. Eine noch ausstehende Zahlung ist keine Bestätigung der Zahlung oder Lizenz.',
     pending_state: 'Ausstehend', paid_state: 'Bezahlt', failed_state: 'Fehlgeschlagen', paid_at: 'Bezahlt am',
-    existing_link: 'Vorhandenen Stripe-Checkout öffnen', expiry: 'Der bestehende Link kann abgelaufen sein. Es wird kein neuer Checkout erstellt.',
-    no_link: 'Kein vorhandener Checkout-Link verfügbar. Sie können dasselbe Angebot im Shop erneut aufrufen; verwenden Sie keinen neuen Kauf für diesen Vorgang.'
+    existing_link: 'Vorhandenen Stripe-Checkout öffnen', expiry: 'Falls der bestehende Link abgelaufen ist, können Sie eine neue Stripe-Checkout-Sitzung erstellen.',
+    no_link: 'Kein vorhandener Checkout-Link verfügbar. Sie können eine neue Checkout-Sitzung erstellen oder dasselbe Angebot im Shop erneut aufrufen.',
+    replace_session: 'Neue Checkout-Sitzung erstellen', replace_unavailable: 'Checkout-Sitzung kann nicht ersetzt werden (möglicherweise bereits bezahlt).'
 } : {
     catalogue: 'Store', multi_catalogue: 'Store', history: 'Checkout attempts', receipt: 'Checkout reference',
     unavailable: 'Store temporarily unavailable', not_found: 'Offer unavailable', rate: 'Too many attempts',
@@ -38,8 +39,9 @@
     reconcile: 'Check payment status', reconciled: 'Central checkout status', reconcile_missing: 'No matching central checkout available.',
     reconcile_help: 'This is the central recorded checkout status, not proof of license delivery.',
     pending_state: 'Pending', paid_state: 'Paid', failed_state: 'Failed', paid_at: 'Paid at',
-    existing_link: 'Open existing Stripe checkout', expiry: 'The existing link may have expired. No new checkout is created.',
-    no_link: 'No existing checkout link is available. You may explicitly retry the same offer in the store using the same checkout attempt.'
+    existing_link: 'Open existing Stripe checkout', expiry: 'If the existing link has expired, you can create a fresh Stripe checkout session below.',
+    no_link: 'No existing checkout link is available. You can create a fresh checkout session below or retry the same offer in the store.',
+    replace_session: 'Create new checkout session', replace_unavailable: 'Checkout session cannot be replaced (it may already be paid).'
 } %}
 {% set periods = de ? {ONE_TIME:'einmalig',MONTHLY:'monatlich',QUARTERLY:'vierteljährlich',SEMIANNUAL:'halbjährlich',YEARLY:'jährlich'} : {ONE_TIME:'one-time',MONTHLY:'monthly',QUARTERLY:'quarterly',SEMIANNUAL:'semiannual',YEARLY:'yearly'} %}
 {% block title %}{{ labels[view] }} · Fonitas App Platform{% endblock %}
@@ -152,8 +154,18 @@
         {% elseif checkout_status == 'PAID' %}
             <p>{{ labels.email }}</p>
         {% endif %}
+        {% if checkout_status != 'PAID' and offer_id is defined %}
+            <form method="post" action="/{{ lang }}/account/commerce/replace">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                {% if application_id is defined %}<input type="hidden" name="application_id" value="{{ application_id }}">{% endif %}
+                <input type="hidden" name="offer_id" value="{{ offer_id }}">
+                <button type="submit">{{ labels.replace_session }}</button>
+            </form>
+        {% endif %}
     {% elseif view == 'reconcile_missing' %}
         <p>{{ labels.no_link }}</p>
+    {% elseif view == 'replace_unavailable' %}
+        <p role="status">{{ labels.replace_unavailable }}</p>
     {% elseif view == 'receipt' %}
         <p>{{ labels.accepted }}</p>
         <p>{{ labels.reference }}: <code>{{ reference }}</code></p>

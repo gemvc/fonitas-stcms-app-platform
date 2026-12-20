@@ -48,6 +48,15 @@ final class CheckoutAttempts
         }
     }
 
+    public function replaceAttempt(int $id, #[\SensitiveParameter] string $newKey, CheckoutReceipt $receipt): void
+    {
+        if (preg_match('/^[0-9a-f]{64}$/D', $newKey) !== 1) {
+            throw new \InvalidArgumentException('Invalid replacement idempotency key.');
+        }
+        $stmt = $this->pdo->prepare('UPDATE commerce_checkout_attempts SET idempotency_key=?,central_checkout_id=?,provider=?,accepted_at=CURRENT_TIMESTAMP WHERE id=?');
+        $stmt->execute([$newKey, $receipt->id, $receipt->provider, $id]);
+    }
+
     public function history(int $customer, string $application): array
     {
         return $this->historyForApplications($customer, [$application]);

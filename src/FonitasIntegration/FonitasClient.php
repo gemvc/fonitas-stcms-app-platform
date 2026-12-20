@@ -216,4 +216,41 @@ final class FonitasClient
         }
         return new CheckoutState(new CheckoutReceipt($data['checkout_id'],$data['provider'],$url),$data['status'],$paidAt);
     }
+
+    /** Phase 4B2B2: Replace an expired or pending Stripe checkout session using the original idempotency key and a fresh replacement key. */
+    public function replaceCheckout(Binding $binding, string $offer, string $email, #[\SensitiveParameter] string $key, #[\SensitiveParameter] string $replacementKey): ?CheckoutReceipt
+    {
+        $this->boundApplication($binding);
+        if (!Identifiers::uuid($offer) || preg_match('/^[0-9a-f]{64}$/D', $key) !== 1
+            || preg_match('/^[0-9a-f]{64}$/D', $replacementKey) !== 1 || hash_equals($key, $replacementKey)
+            || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new ContractError('Invalid local checkout replacement request.');
+        }
+        $response = $this->api->request('POST', '/developer-panels/oem/checkouts/replace', [
+            'Origin'=>$binding->origin, 'Authorization'=>'Bearer '.$binding->token,
+            'Accept'=>'application/json', 'Content-Type'=>'application/json',
+        ], json_encode([
+            'offer_id'=>$offer,
+            'buyer_email'=>$email,
+            'idempotency_key'=>$key,
+            'replacement_key'=>$replacementKey,
+        ], JSON_THROW_ON_ERROR));
+        if (in_array($response->statusCode, [404, 409], true)) {
+            return null;
+        }
+        if ($response->statusCode !== 200 || !preg_match('#^application/json(?:\s*;\s*charset=[a-zA-Z0-9_-]+)?$#iD', $response->header('Content-Type') ?? '')) {
+            throw new ContractError('Central checkout replacement unavailable.');
+        }
+        $decoded = json_decode($response->body, true, 16, JSON_THROW_ON_ERROR);
+        $data = $decoded['data'] ?? null;
+        $url = is_array($data) ? ($data['checkout_url'] ?? null) : null;
+        if (!is_array($data) || !Identifiers::uuid($data['checkout_id'] ?? null)
+            || !Identifiers::uuid($data['replaced_checkout_id'] ?? null)
+            || ($data['application_id'] ?? null) !== $binding->applicationId || ($data['offer_id'] ?? null) !== $offer
+            || ($data['status'] ?? null) !== 'PENDING' || ($data['provider'] ?? null) !== 'STRIPE'
+            || !self::validCheckoutUrl($url)) {
+            throw new ContractError('Invalid replacement checkout response.');
+        }
+        return new CheckoutReceipt($data['checkout_id'], 'STRIPE', $url);
+    }
 }

@@ -114,7 +114,7 @@ if ($path === '/api/v1/catalog/applications' && $method === 'GET') {
     }
     send(200, $listings, ['page'=>1,'per_page'=>50,'total'=>count($listings),'last_page'=>1]);
 }
-if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach|view|revoke|billing|invoice|subscription)$#D', $path, $match) && $method === 'POST') {
+if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach|view|revoke|billing|invoice|subscription|subscription/cancel|subscription/resume|subscription/change-plan)$#D', $path, $match) && $method === 'POST') {
     $licenseId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     $licenseId2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     if ($mode === 'revoked') { send(401); }
@@ -126,17 +126,28 @@ if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach
     if ($auth !== $expectedAuth) { send(401); }
     if ($match[1] !== $expectedLicense || !is_array($body) || !is_string($body['grant_token'] ?? null) || !preg_match('/^fpg_[0-9a-f]{64}$/D', $body['grant_token'])) { send(404); }
     $grantFile = $isSecond ? '/tmp/fonitas-grant-fixture-2' : '/tmp/fonitas-grant-fixture';
+    $manageFile = $grantFile.'-manage';
     $stored = is_file($grantFile) ? file_get_contents($grantFile) : null;
     $hash = hash('sha256',$body['grant_token']);
     if ($match[2] === 'attach') {
-        if (array_keys($body) !== ['signed_url','buyer_email','grant_token'] || $body['signed_url'] !== $signed || $body['buyer_email'] !== 'customer@example.test' || ($stored !== null && $stored !== $hash)) { send(404); }
+        $keys = array_keys($body);
+        $validKeys = $keys === ['signed_url','buyer_email','grant_token'] || $keys === ['signed_url','buyer_email','grant_token','allow_subscription_management'];
+        if (!$validKeys || $body['signed_url'] !== $signed || $body['buyer_email'] !== 'customer@example.test' || ($stored !== null && $stored !== $hash)) { send(404); }
         file_put_contents($grantFile,$hash,LOCK_EX);
+        if (($body['allow_subscription_management'] ?? false) === true) {
+            file_put_contents($manageFile, '1', LOCK_EX);
+        }
         if ($mode === 'grant_lost_response') { send(503); }
         http_response_code(204); exit;
     }
-    if (array_keys($body) !== ($match[2] === 'invoice' ? ['grant_token','invoice_id'] : ['grant_token'])) { send(400); }
+    $expectedKeys = match ($match[2]) {
+        'invoice' => ['grant_token','invoice_id'],
+        'subscription/change-plan' => ['grant_token','target_offer_id'],
+        default => ['grant_token'],
+    };
+    if (array_keys($body) !== $expectedKeys) { send(400); }
     if ($match[2] === 'revoke') {
-        if ($stored === $hash) { file_put_contents($grantFile,'revoked',LOCK_EX); }
+        if ($stored === $hash) { file_put_contents($grantFile,'revoked',LOCK_EX); @unlink($manageFile); }
         http_response_code(204); exit;
     }
     if ($stored !== $hash) { send(404); }
@@ -154,7 +165,17 @@ if (preg_match('#^/api/v1/developer-panels/oem/purchases/([0-9a-f-]{36})/(attach
         send(200, ['license_id'=>$expectedLicense,'invoice_id'=>'in_fixture_1','url'=>$mode === 'invalid_invoice_url' ? 'https://invoice.stripe.com.evil.example/i/fixture' : 'https://invoice.stripe.com/i/fixture']);
     }
     if ($match[2] === 'subscription') {
-        send(200, ['license_id'=>$expectedLicense,'status'=>'active','cancel_at_period_end'=>true,'subscription_id'=>'sub_private_fixture']);
+        send(200, ['license_id'=>$expectedLicense,'status'=>'active','cancel_at_period_end'=>true,'can_manage'=>is_file($manageFile),'subscription_id'=>'sub_private_fixture']);
+    }
+    if (in_array($match[2], ['subscription/cancel','subscription/resume','subscription/change-plan'], true)) {
+        if (!is_file($manageFile)) { send(404); }
+        if ($match[2] === 'subscription/cancel') {
+            send(200, ['license_id'=>$expectedLicense,'status'=>'active','cancel_at_period_end'=>true]);
+        }
+        if ($match[2] === 'subscription/resume') {
+            send(200, ['license_id'=>$expectedLicense,'status'=>'active','cancel_at_period_end'=>false]);
+        }
+        send(200, ['license_id'=>$expectedLicense,'status'=>'active','cancel_at_period_end'=>false,'target_offer_id'=>$body['target_offer_id']]);
     }
     send(200, [
         'id' => $expectedLicense, 'application_id' => $mode === 'foreign_grant' ? OTHER : $expectedApp,
@@ -182,6 +203,30 @@ if ($path === '/api/v1/developer-panels/oem/checkouts/reconcile' && $method === 
         'paid_at'=>$status === 'PAID' ? '2026-12-01T00:00:00+00:00' : null,
         'checkout_url'=>$mode === 'reconcile_evil' ? 'https://checkout.stripe.com.evil.example/c/pay/cs_test_bad' : $url,
         'private_key'=>$body['idempotency_key'],
+    ]);
+}
+if ($path === '/api/v1/developer-panels/oem/checkouts/replace' && $method === 'POST') {
+    if ($mode === 'revoked') { send(401); }
+    $isSecond = $auth === 'Bearer fpi_'.str_repeat('d',64);
+    if (!$isSecond && $auth !== 'Bearer fpi_'.str_repeat('b',64)) { send(401); }
+    $allowedOffers = $isSecond ? [$paid2Id] : [PAID];
+    if (!is_array($body) || array_keys($body) !== ['offer_id','buyer_email','idempotency_key','replacement_key']
+        || $body['buyer_email'] !== 'customer@example.test' || !in_array($body['offer_id'], $allowedOffers, true)
+        || !is_string($body['idempotency_key']) || !preg_match('/^[0-9a-f]{64}$/D', $body['idempotency_key'])
+        || !is_string($body['replacement_key']) || !preg_match('/^[0-9a-f]{64}$/D', $body['replacement_key'])
+        || $body['idempotency_key'] === $body['replacement_key']) { send(404); }
+    $keyFile = '/tmp/fonitas-key-'.$body['offer_id'];
+    if ($mode === 'replace_paid') { send(409); }
+    if (!is_file($keyFile) || file_get_contents($keyFile) !== $body['idempotency_key']) { send(404); }
+    file_put_contents($keyFile, $body['replacement_key'], LOCK_EX);
+    send(200, [
+        'checkout_id'=>'99999999-9999-4999-8999-999999999999',
+        'replaced_checkout_id'=>$isSecond ? $order2Id : ORDER,
+        'application_id'=>$isSecond ? OTHER : APP,
+        'offer_id'=>$body['offer_id'],
+        'status'=>'PENDING',
+        'provider'=>'STRIPE',
+        'checkout_url'=>'https://checkout.stripe.com/c/pay/cs_test_replaced',
     ]);
 }
 if ($path === '/api/v1/payments/checkouts' && $method === 'POST') {

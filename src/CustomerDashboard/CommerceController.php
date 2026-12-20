@@ -14,7 +14,7 @@ final class CommerceController
 
     public static function route(string $path): ?array
     {
-        if (preg_match('#^/(en|de)/(shop|shop/checkout|account/commerce|account/commerce/reconcile)$#D', $path, $parts)) {
+        if (preg_match('#^/(en|de)/(shop|shop/checkout|account/commerce|account/commerce/reconcile|account/commerce/replace)$#D', $path, $parts)) {
             return [$parts[1], $parts[2], null];
         }
         if (preg_match('#^/(en|de)/shop/([0-9a-f-]{36})(?:/(checkout))?$#D', $path, $parts)
@@ -26,7 +26,7 @@ final class CommerceController
 
     public static function allowsPost(string $path): bool
     {
-        return in_array(self::route($path)[1] ?? null, ['shop/checkout','account/commerce/reconcile'], true);
+        return in_array(self::route($path)[1] ?? null, ['shop/checkout','account/commerce/reconcile','account/commerce/replace'], true);
     }
 
     private function render(Application $app, string $lang, string $view, array $data = [], int $status = 200): Response
@@ -62,7 +62,8 @@ final class CommerceController
     {
         $checkout = $action === 'shop/checkout';
         $reconcile = $action === 'account/commerce/reconcile';
-        $post = $checkout || $reconcile;
+        $replace = $action === 'account/commerce/replace';
+        $post = $checkout || $reconcile || $replace;
         $method = $request->getMethod();
         if ($post ? $method !== 'POST' : !in_array($method, ['GET','HEAD'], true)) {
             return new Response('Method not allowed', 405, ['Allow' => $post ? 'POST' : 'GET, HEAD']);
@@ -85,7 +86,8 @@ final class CommerceController
                 if (!Identifiers::uuid($offerId)) {
                     return $this->render($app, $lang, 'not_found', [], 404);
                 }
-                if (!(new RateLimiter($pdo))->allow($reconcile ? 'checkout_reconcile' : 'checkout', $account->email)) {
+                $rateBucket = $reconcile ? 'checkout_reconcile' : ($replace ? 'checkout_replace' : 'checkout');
+                if (!(new RateLimiter($pdo))->allow($rateBucket, $account->email)) {
                     return $this->render($app, $lang, 'rate', [], 429);
                 }
             }
@@ -108,7 +110,7 @@ final class CommerceController
                 ]);
             }
             $client = new FonitasClient($config);
-            if ($reconcile) {
+            if ($reconcile || $replace) {
                 $binding = self::resolveBinding($byId, null, $_POST['application_id'] ?? null);
                 if ($binding === null) {
                     return $this->render($app, $lang, 'not_found', [], 404);
@@ -117,6 +119,15 @@ final class CommerceController
                 $attempt = $attempts->find($account, $binding->applicationId, $offerId);
                 if ($attempt === null) {
                     return $this->render($app, $lang, 'not_found', [], 404);
+                }
+                if ($replace) {
+                    $replacementKey = bin2hex(random_bytes(32));
+                    $receipt = $client->replaceCheckout($binding, $offerId, $account->email, $attempt['idempotency_key'], $replacementKey);
+                    if ($receipt === null) {
+                        return $this->render($app, $lang, 'replace_unavailable', [], 409);
+                    }
+                    $attempts->replaceAttempt((int) $attempt['id'], $replacementKey, $receipt);
+                    return $this->render($app, $lang, 'receipt', ['reference' => $receipt->id, 'checkout_url' => $receipt->url]);
                 }
                 $state = $client->reconcile($binding, $offerId, $account->email, $attempt['idempotency_key']);
                 if ($state === null) {
@@ -127,6 +138,7 @@ final class CommerceController
                 return $this->render($app, $lang, 'reconciled', [
                     'reference' => $state->receipt->id, 'checkout_url' => $state->receipt->url,
                     'checkout_status' => $state->status, 'paid_at' => $state->paidAt,
+                    'application_id' => $binding->applicationId, 'offer_id' => $offerId,
                 ]);
             }
             if ($action === 'shop' && $applicationId === null && $multiApp) {

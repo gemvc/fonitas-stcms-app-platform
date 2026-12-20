@@ -14,6 +14,10 @@ final class LicenseController
 
     public static function route(string $path): ?array
     {
+        if (preg_match('#^/(en|de)/account/licenses/([0-9a-f-]{36})/subscription/(cancel|resume|change-plan)$#D', $path, $parts)
+            && Identifiers::uuid($parts[2])) {
+            return [$parts[1], 'subscription/'.$parts[3], $parts[2]];
+        }
         if (!preg_match('#^/(en|de)/account/licenses(?:/(attach|[0-9a-f-]{36})(?:/(revoke|billing|invoice|subscription))?)?$#D', $path, $parts)) {
             return null;
         }
@@ -27,7 +31,7 @@ final class LicenseController
 
     public static function allowsPost(string $path): bool
     {
-        return in_array(self::route($path)[1] ?? null, ['attach','revoke','invoice'], true);
+        return in_array(self::route($path)[1] ?? null, ['attach','revoke','invoice','subscription/cancel','subscription/resume','subscription/change-plan'], true);
     }
 
     private function render(Application $app, string $lang, string $view, array $data = [], int $status = 200): Response
@@ -43,7 +47,8 @@ final class LicenseController
 
     public function handle(Request $request, Application $app, string $lang, string $action, ?string $license): Response
     {
-        $mutation = in_array($action, ['attach','revoke','invoice'], true);
+        $subMutation = in_array($action, ['subscription/cancel','subscription/resume','subscription/change-plan'], true);
+        $mutation = in_array($action, ['attach','revoke','invoice'], true) || $subMutation;
         $method = $request->getMethod();
         if ($mutation ? $method !== 'POST' : !in_array($method, ['GET','HEAD'], true)) {
             return new Response('Method not allowed', 405, ['Allow'=>$mutation ? 'POST' : 'GET, HEAD']);
@@ -103,7 +108,8 @@ final class LicenseController
                 // A failed/timed-out attempt cannot lock the purchase against
                 // another local customer; uniqueness is customer + app + license.
                 $row = $grants->reserve($account->id,$binding->applicationId,$link->licenseId);
-                if (!$client->attach($binding,$link,$account->email,$row['grant_token'])) {
+                $allowManage = ($_POST['allow_subscription_management'] ?? '') === '1';
+                if (!$client->attach($binding,$link,$account->email,$row['grant_token'],$allowManage)) {
                     return $this->render($app,$lang,'not_found',[],404);
                 }
                 $grants->markAttached($account->id,$binding->applicationId,$link->licenseId,$row['grant_token']);
@@ -125,6 +131,31 @@ final class LicenseController
             if ($method === 'HEAD') {
                 return new Response('',200,['Cache-Control'=>'private, no-store']);
             }
+            if ($subMutation) {
+                $flash = null;
+                if ($action === 'subscription/cancel') {
+                    $data = $client->cancelSubscription($binding,$license,$row['grant_token']);
+                    $flash = 'sub_canceled';
+                } elseif ($action === 'subscription/resume') {
+                    $data = $client->resumeSubscription($binding,$license,$row['grant_token']);
+                    $flash = 'sub_resumed';
+                } else {
+                    $targetOffer = $_POST['target_offer_id'] ?? null;
+                    if (!Identifiers::uuid($targetOffer)) {
+                        return $this->render($app,$lang,'invalid',[],400);
+                    }
+                    $data = $client->changeSubscriptionPlan($binding,$license,$targetOffer,$row['grant_token']);
+                    $flash = 'sub_changed';
+                }
+                if ($data === null) {
+                    return $this->render($app,$lang,'billing_not_found',[],404);
+                }
+                return $this->render($app,$lang,'subscription',[
+                    'billing'=>$data,
+                    'flash'=>$flash,
+                    'plan_offers'=>$this->recurringOffers($config,$binding,$boundIds,$lang),
+                ]);
+            }
             if (in_array($action, ['billing','invoice','subscription'], true)) {
                 if ($action === 'invoice') {
                     $invoice = $_POST['invoice_id'] ?? null;
@@ -138,7 +169,11 @@ final class LicenseController
                 if ($data === null) {
                     return $this->render($app,$lang,'billing_not_found',[],404);
                 }
-                return $this->render($app,$lang,$action,['billing'=>$data]);
+                $extra = [];
+                if ($action === 'subscription' && ($data['can_manage'] ?? false) === true) {
+                    $extra['plan_offers'] = $this->recurringOffers($config,$binding,$boundIds,$lang);
+                }
+                return $this->render($app,$lang,$action,['billing'=>$data] + $extra);
             }
             $data = $client->view($binding,$license,$row['grant_token']);
             if ($data === null) {
@@ -149,6 +184,23 @@ final class LicenseController
         } catch (\Throwable $e) {
             error_log('Purchase access unavailable: '.get_class($e));
             return $this->render($app,$lang,'unavailable',[],503);
+        }
+    }
+
+    /** @param list<string> $boundIds */
+    private function recurringOffers(RemoteConfig $config, \Fonitas\Platform\FonitasIntegration\Binding $binding, array $boundIds, string $lang): array
+    {
+        try {
+            $catalogue = (new \Fonitas\Platform\FonitasIntegration\FonitasClient($config))->catalogue($binding, $boundIds);
+            $offers = [];
+            foreach ($catalogue->offers as $offer) {
+                if ($offer->amountMinor > 0 && $offer->period !== 'ONE_TIME') {
+                    $offers[] = $offer->forView($lang);
+                }
+            }
+            return $offers;
+        } catch (\Throwable) {
+            return [];
         }
     }
 }

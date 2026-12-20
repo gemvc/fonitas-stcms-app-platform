@@ -75,9 +75,13 @@ final class PurchaseAccessClient
         ];
     }
 
-    public function attach(Binding $binding, PurchaseLink $link, string $email, #[\SensitiveParameter] string $token): bool
+    public function attach(Binding $binding, PurchaseLink $link, string $email, #[\SensitiveParameter] string $token, bool $allowSubscriptionManagement = false): bool
     {
-        return $this->request($binding, $link->licenseId, 'attach', ['signed_url'=>$link->url, 'buyer_email'=>$email, 'grant_token'=>$token]) !== null;
+        $payload = ['signed_url'=>$link->url, 'buyer_email'=>$email, 'grant_token'=>$token];
+        if ($allowSubscriptionManagement) {
+            $payload['allow_subscription_management'] = true;
+        }
+        return $this->request($binding, $link->licenseId, 'attach', $payload) !== null;
     }
 
     public function view(Binding $binding, string $license, #[\SensitiveParameter] string $token): ?array
@@ -181,10 +185,47 @@ final class PurchaseAccessClient
         if ($data === null) {
             return null;
         }
+        return $this->projectSubscription($license, $data, is_bool($data['can_manage'] ?? null) ? $data['can_manage'] : false);
+    }
+
+    public function cancelSubscription(Binding $binding, string $license, #[\SensitiveParameter] string $token): ?array
+    {
+        $data = $this->billingRead($binding, $license, 'subscription/cancel', ['grant_token'=>$token]);
+        return $data === null ? null : $this->projectSubscription($license, $data, true);
+    }
+
+    public function resumeSubscription(Binding $binding, string $license, #[\SensitiveParameter] string $token): ?array
+    {
+        $data = $this->billingRead($binding, $license, 'subscription/resume', ['grant_token'=>$token]);
+        return $data === null ? null : $this->projectSubscription($license, $data, true);
+    }
+
+    public function changeSubscriptionPlan(Binding $binding, string $license, string $targetOfferId, #[\SensitiveParameter] string $token): ?array
+    {
+        if (!Identifiers::uuid($targetOfferId)) {
+            throw new ContractError('Invalid target offer.');
+        }
+        $data = $this->billingRead($binding, $license, 'subscription/change-plan', ['grant_token'=>$token, 'target_offer_id'=>$targetOfferId]);
+        if ($data === null) {
+            return null;
+        }
+        if (($data['target_offer_id'] ?? null) !== $targetOfferId) {
+            throw new ContractError('Invalid plan change response.');
+        }
+        return $this->projectSubscription($license, $data, true) + ['target_offer_id'=>$targetOfferId];
+    }
+
+    private function projectSubscription(string $license, array $data, bool $canManage): array
+    {
         if (!in_array($data['status'] ?? null, ['incomplete','incomplete_expired','trialing','active','past_due','canceled','unpaid','paused'], true)
             || !is_bool($data['cancel_at_period_end'] ?? null)) {
             throw new ContractError('Invalid subscription status.');
         }
-        return ['license_id'=>$license,'status'=>$data['status'],'cancel_at_period_end'=>$data['cancel_at_period_end']];
+        return [
+            'license_id'=>$license,
+            'status'=>$data['status'],
+            'cancel_at_period_end'=>$data['cancel_at_period_end'],
+            'can_manage'=>$canManage,
+        ];
     }
 }
