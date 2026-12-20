@@ -1,0 +1,78 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    status_updated: 'Nachrichtenstatus wurde aktualisiert.',
+    deleted: 'Nachricht wurde gelöscht.',
+    invalid_status: 'Ungültiger Status.',
+    not_found: 'Nachricht nicht gefunden.'
+} : {
+    status_updated: 'Message status updated.',
+    deleted: 'Message deleted.',
+    invalid_status: 'Invalid status.',
+    not_found: 'Message not found.'
+} %}
+{% set status_labels = de ? { new: 'Neu', read: 'Gelesen', archived: 'Archiviert' } : { new: 'New', read: 'Read', archived: 'Archived' } %}
+{% block title %}{{ de ? 'Kontaktanfragen' : 'Contact messages' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="admin-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/contact">{{ de ? 'Kontaktformular ansehen' : 'View public contact form' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-card">
+        <div class="gallery-header">
+            <h2>{{ de ? 'Öffentliche Kontaktanfragen' : 'Public contact inbox' }}</h2>
+            <nav class="gallery-filters" aria-label="{{ de ? 'Nach Status filtern' : 'Filter by status' }}">
+                <a href="/{{ lang }}/admin/messages" {% if filter_status is null %}aria-current="page"{% endif %}>{{ de ? 'Alle' : 'All' }} ({{ counts.all }})</a>
+                <a href="/{{ lang }}/admin/messages?status=new" {% if filter_status == 'new' %}aria-current="page"{% endif %}>{{ status_labels.new }} ({{ counts.new }})</a>
+                <a href="/{{ lang }}/admin/messages?status=read" {% if filter_status == 'read' %}aria-current="page"{% endif %}>{{ status_labels.read }} ({{ counts.read }})</a>
+                <a href="/{{ lang }}/admin/messages?status=archived" {% if filter_status == 'archived' %}aria-current="page"{% endif %}>{{ status_labels.archived }} ({{ counts.archived }})</a>
+            </nav>
+        </div>
+
+        {% if messages|length > 0 %}
+            <div class="ticket-thread">
+                {% for item in messages %}
+                    <article class="ticket-msg">
+                        <header class="ticket-msg-head">
+                            <div>
+                                <span class="ticket-badge ticket-status-{{ item.status == 'new' ? 'open' : (item.status == 'read' ? 'answered' : 'closed') }}">{{ status_labels[item.status]|default(item.status) }}</span>
+                                <strong>{{ item.subject }}</strong> — {{ item.sender_name }} (<a href="mailto:{{ item.sender_email }}">{{ item.sender_email }}</a>)
+                            </div>
+                            <time>{{ item.created_at }} UTC</time>
+                        </header>
+                        <div class="ticket-msg-body">{{ item.message|nl2br }}</div>
+                        <div class="admin-row-actions contact-msg-actions">
+                            <form class="ticket-status-form" method="post" action="/{{ lang }}/admin/messages/{{ item.id }}/status">
+                                <input type="hidden" name="csrf" value="{{ csrf }}">
+                                <select name="status" aria-label="{{ de ? 'Status' : 'Status' }}">
+                                    {% for s in statuses %}
+                                        <option value="{{ s }}" {% if item.status == s %}selected{% endif %}>{{ status_labels[s]|default(s) }}</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="admin-btn-small">{{ de ? 'Aktualisieren' : 'Update' }}</button>
+                            </form>
+                            <form method="post" action="/{{ lang }}/admin/messages/{{ item.id }}/delete">
+                                <input type="hidden" name="csrf" value="{{ csrf }}">
+                                <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
+                            </form>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p>{{ de ? 'Keine Kontaktanfragen in dieser Ansicht.' : 'No contact messages in this view.' }}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    reply_sent: 'Ihre Antwort wurde gesendet.',
+    closed: 'Das Ticket wurde geschlossen.',
+    invalid_ticket: 'Bitte geben Sie einen Betreff (mind. 3 Zeichen) und eine Nachricht (mind. 5 Zeichen) ein.',
+    invalid_reply: 'Bitte geben Sie eine Nachricht (mind. 2 Zeichen) ein.',
+    ticket_closed: 'Auf ein geschlossenes Ticket kann nicht geantwortet werden.',
+    not_found: 'Das Ticket wurde nicht gefunden.',
+    rate: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.'
+} : {
+    reply_sent: 'Your reply has been sent.',
+    closed: 'This ticket has been closed.',
+    invalid_ticket: 'Please enter a subject (at least 3 characters) and a message (at least 5 characters).',
+    invalid_reply: 'Please enter a reply message (at least 2 characters).',
+    ticket_closed: 'Replies cannot be added to a closed ticket.',
+    not_found: 'Ticket not found.',
+    rate: 'Too many requests. Please try again later.'
+} %}
+{% set status_labels = de ? { open: 'Offen', answered: 'Beantwortet', closed: 'Geschlossen' } : { open: 'Open', answered: 'Answered', closed: 'Closed' } %}
+{% set priority_labels = de ? { low: 'Niedrig', normal: 'Normal', high: 'Hoch' } : { low: 'Low', normal: 'Normal', high: 'High' } %}
+{% block title %}{{ de ? 'Support-Tickets' : 'Support tickets' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="support-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="support-title">{{ de ? 'Support-Tickets' : 'Support tickets' }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/account">{{ de ? 'Zurück zu Mein Konto' : 'Back to My account' }}</a>
+    </div>
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    {% if ticket %}
+        <div class="admin-card">
+            <div class="ticket-head">
+                <div>
+                    <p class="ticket-meta-top">
+                        <span>#{{ ticket.id }}</span>
+                        <span class="ticket-badge ticket-status-{{ ticket.status }}">{{ status_labels[ticket.status]|default(ticket.status) }}</span>
+                        <span class="ticket-badge ticket-priority-{{ ticket.priority }}">{{ priority_labels[ticket.priority]|default(ticket.priority) }}</span>
+                    </p>
+                    <h2>{{ ticket.subject }}</h2>
+                    {% if ticket.application_id %}
+                        <p class="admin-hint">{{ de ? 'Anwendung' : 'Application' }}: <code>{{ ticket.application_id }}</code></p>
+                    {% endif %}
+                </div>
+                <div class="admin-row-actions">
+                    <a class="admin-btn-link" href="/{{ lang }}/account/tickets">{{ de ? 'Alle Tickets' : 'All tickets' }}</a>
+                    {% if ticket.status != 'closed' %}
+                        <form method="post" action="/{{ lang }}/account/tickets/{{ ticket.id }}/close">
+                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                            <button type="submit" class="admin-btn-small">{{ de ? 'Ticket schließen' : 'Close ticket' }}</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="ticket-thread">
+                {% for msg in messages %}
+                    <article class="ticket-msg ticket-msg-{{ msg.author_role == 'customer' ? 'customer' : 'owner' }}">
+                        <header class="ticket-msg-head">
+                            <strong>{{ msg.author_role != 'customer' ? (de ? 'Support-Team' : 'Support team') : msg.author_email }}</strong>
+                            <time>{{ msg.created_at }} UTC</time>
+                        </header>
+                        <div class="ticket-msg-body">{{ msg.body|nl2br }}</div>
+                    </article>
+                {% endfor %}
+            </div>
+
+            {% if ticket.status != 'closed' %}
+                <form class="admin-form ticket-reply-form" method="post" action="/{{ lang }}/account/tickets/{{ ticket.id }}/reply">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <div class="admin-field">
+                        <label for="reply_message">{{ de ? 'Antwort schreiben' : 'Write a reply' }}</label>
+                        <textarea id="reply_message" name="message" rows="4" maxlength="4000" required></textarea>
+                    </div>
+                    <div class="admin-actions">
+                        <button type="submit" class="admin-btn-primary">{{ de ? 'Antwort senden' : 'Send reply' }}</button>
+                    </div>
+                </form>
+            {% else %}
+                <p class="admin-hint">{{ de ? 'Dieses Ticket ist geschlossen.' : 'This ticket is closed.' }}</p>
+            {% endif %}
+        </div>
+    {% else %}
+        <div class="admin-card">
+            <h2>{{ de ? 'Neues Support-Ticket erstellen' : 'Open a new support ticket' }}</h2>
+            <form class="admin-form" method="post" action="/{{ lang }}/account/tickets/create">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <div class="admin-field-row">
+                    <div class="admin-field">
+                        <label for="subject">{{ de ? 'Betreff' : 'Subject' }}</label>
+                        <input id="subject" name="subject" type="text" minlength="3" maxlength="160" required>
+                    </div>
+                    <div class="admin-field">
+                        <label for="priority">{{ de ? 'Priorität' : 'Priority' }}</label>
+                        <select id="priority" name="priority">
+                            {% for p in priorities %}
+                                <option value="{{ p }}" {% if p == 'normal' %}selected{% endif %}>{{ priority_labels[p]|default(p) }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                {% if applications|length > 0 %}
+                    <div class="admin-field">
+                        <label for="application_id">{{ de ? 'Betroffene Anwendung (optional)' : 'Related application (optional)' }}</label>
+                        <select id="application_id" name="application_id">
+                            <option value="">{{ de ? 'Allgemein' : 'General' }}</option>
+                            {% for app_id in applications %}
+                                <option value="{{ app_id }}">{{ app_id }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                <div class="admin-field">
+                    <label for="message">{{ de ? 'Nachricht' : 'Message' }}</label>
+                    <textarea id="message" name="message" rows="5" minlength="5" maxlength="4000" required></textarea>
+                </div>
+                <div class="admin-actions">
+                    <button type="submit" class="admin-btn-primary">{{ de ? 'Ticket absenden' : 'Submit ticket' }}</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="admin-card">
+            <h2>{{ de ? 'Meine Tickets' : 'My tickets' }} ({{ tickets|length }})</h2>
+            {% if tickets|length > 0 %}
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>{{ de ? 'Betreff' : 'Subject' }}</th>
+                                <th>{{ de ? 'Status' : 'Status' }}</th>
+                                <th>{{ de ? 'Priorität' : 'Priority' }}</th>
+                                <th>{{ de ? 'Nachrichten' : 'Messages' }}</th>
+                                <th>{{ de ? 'Letzte Aktivität (UTC)' : 'Updated (UTC)' }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in tickets %}
+                                <tr>
+                                    <td>#{{ item.id }}</td>
+                                    <td><a href="/{{ lang }}/account/tickets/{{ item.id }}"><strong>{{ item.subject }}</strong></a></td>
+                                    <td><span class="ticket-badge ticket-status-{{ item.status }}">{{ status_labels[item.status]|default(item.status) }}</span></td>
+                                    <td><span class="ticket-badge ticket-priority-{{ item.priority }}">{{ priority_labels[item.priority]|default(item.priority) }}</span></td>
+                                    <td>{{ item.message_count }}</td>
+                                    <td>{{ item.last_message_at }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p>{{ de ? 'Sie haben noch keine Support-Tickets erstellt.' : 'You have not opened any support tickets yet.' }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,185 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    reply_sent: 'Antwort wurde gespeichert und eine E-Mail-Benachrichtigung an den Kunden eingereiht.',
+    status_updated: 'Ticket-Status wurde aktualisiert.',
+    assigned_updated: 'Zuständiger Bearbeiter wurde aktualisiert.',
+    invalid_reply: 'Bitte geben Sie eine Antwort (mind. 2 Zeichen) ein.',
+    invalid_status: 'Ungültiger Status.',
+    invalid_assignee: 'Ungültiger Bearbeiter ausgewählt.',
+    ticket_closed: 'Öffnen Sie das Ticket zuerst erneut, um darauf zu antworten.',
+    not_found: 'Das Ticket wurde nicht gefunden.'
+} : {
+    reply_sent: 'Reply saved and email notification queued for the customer.',
+    status_updated: 'Ticket status has been updated.',
+    assigned_updated: 'Ticket assignee has been updated.',
+    invalid_reply: 'Please enter a reply message (at least 2 characters).',
+    invalid_status: 'Invalid ticket status.',
+    invalid_assignee: 'Selected support agent is not valid.',
+    ticket_closed: 'Reopen this ticket first before posting a reply.',
+    not_found: 'Ticket not found.'
+} %}
+{% set status_labels = de ? { open: 'Offen', answered: 'Beantwortet', closed: 'Geschlossen' } : { open: 'Open', answered: 'Answered', closed: 'Closed' } %}
+{% set priority_labels = de ? { low: 'Niedrig', normal: 'Normal', high: 'Hoch' } : { low: 'Low', normal: 'Normal', high: 'High' } %}
+{% block title %}{{ de ? 'Support-Tickets' : 'Support tickets' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="admin-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="admin-title">{{ is_owner ? (de ? 'Inhaber-Verwaltung' : 'Owner administration') : (de ? 'Support-Bereich' : 'Support desk') }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/account">{{ de ? 'Zurück zu Mein Konto' : 'Back to My account' }}</a>
+    </div>
+
+    {% if is_owner %}
+        {% include 'admin/_tabs.twig' %}
+    {% endif %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    {% if ticket %}
+        <div class="admin-card">
+            <div class="ticket-head">
+                <div>
+                    <p class="ticket-meta-top">
+                        <span>#{{ ticket.id }}</span>
+                        <span class="ticket-badge ticket-status-{{ ticket.status }}">{{ status_labels[ticket.status]|default(ticket.status) }}</span>
+                        <span class="ticket-badge ticket-priority-{{ ticket.priority }}">{{ priority_labels[ticket.priority]|default(ticket.priority) }}</span>
+                    </p>
+                    <h2>{{ ticket.subject }}</h2>
+                    <p class="admin-hint">
+                        {{ de ? 'Kunde' : 'Customer' }}: <strong>{{ ticket.customer_email }}</strong>
+                        · {{ de ? 'Bearbeiter' : 'Assigned' }}: <strong>{{ ticket.assigned_email ?: (de ? 'Nicht zugewiesen' : 'Unassigned') }}</strong>
+                        {% if ticket.application_id %} · {{ de ? 'App' : 'App' }}: <code>{{ ticket.application_id }}</code>{% endif %}
+                    </p>
+                </div>
+                <div class="admin-row-actions">
+                    <a class="admin-btn-link" href="/{{ lang }}/admin/tickets">{{ de ? 'Alle Tickets' : 'Back to queue' }}</a>
+                    <form class="ticket-status-form" method="post" action="/{{ lang }}/admin/tickets/{{ ticket.id }}/assign">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <select name="assigned_to" aria-label="{{ de ? 'Bearbeiter zuweisen' : 'Assign agent' }}">
+                            <option value="">{{ de ? 'Nicht zugewiesen' : 'Unassigned' }}</option>
+                            {% for agent in agents %}
+                                <option value="{{ agent.id }}" {% if ticket.assigned_to == agent.id %}selected{% endif %}>{{ agent.email }} ({{ agent.role }})</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="admin-btn-small">{{ de ? 'Zuweisen' : 'Assign' }}</button>
+                    </form>
+                    <form class="ticket-status-form" method="post" action="/{{ lang }}/admin/tickets/{{ ticket.id }}/status">
+                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                        <select name="status" aria-label="{{ de ? 'Status ändern' : 'Change status' }}">
+                            {% for s in statuses %}
+                                <option value="{{ s }}" {% if ticket.status == s %}selected{% endif %}>{{ status_labels[s]|default(s) }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="admin-btn-small">{{ de ? 'Status setzen' : 'Update status' }}</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="ticket-thread">
+                {% for msg in messages %}
+                    <article class="ticket-msg ticket-msg-{{ msg.author_role == 'customer' ? 'customer' : 'owner' }}">
+                        <header class="ticket-msg-head">
+                            <strong>
+                                {% if msg.author_role == 'customer' %}
+                                    {{ msg.author_email }}
+                                {% else %}
+                                    {{ msg.author_email }} ({{ msg.author_role }})
+                                {% endif %}
+                            </strong>
+                            <time>{{ msg.created_at }} UTC</time>
+                        </header>
+                        <div class="ticket-msg-body">{{ msg.body|nl2br }}</div>
+                    </article>
+                {% endfor %}
+            </div>
+
+            {% if ticket.status != 'closed' %}
+                <form class="admin-form ticket-reply-form" method="post" action="/{{ lang }}/admin/tickets/{{ ticket.id }}/reply">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <div class="admin-field">
+                        <label for="admin_reply">{{ de ? 'Antwort an den Kunden' : 'Reply to customer' }}</label>
+                        <textarea id="admin_reply" name="message" rows="5" maxlength="4000" required></textarea>
+                    </div>
+                    <div class="admin-actions">
+                        <button type="submit" class="admin-btn-primary">{{ de ? 'Antwort senden & als beantwortet markieren' : 'Send reply & mark answered' }}</button>
+                    </div>
+                </form>
+            {% else %}
+                <p class="admin-hint">{{ de ? 'Dieses Ticket ist geschlossen. Ändern Sie oben den Status auf "Offen", um erneut zu antworten.' : 'This ticket is closed. Change the status above to Open to reply again.' }}</p>
+            {% endif %}
+        </div>
+    {% else %}
+        <div class="admin-kpi-grid">
+            <article class="admin-kpi">
+                <span class="admin-kpi-label">{{ de ? 'Offen' : 'Open' }}</span>
+                <strong class="admin-kpi-value">{{ analytics.open }}</strong>
+                <small>{{ de ? 'Nicht zugewiesen' : 'Unassigned' }}: {{ analytics.unassigned_open }}</small>
+            </article>
+            <article class="admin-kpi">
+                <span class="admin-kpi-label">{{ de ? 'Hohe Priorität' : 'High priority active' }}</span>
+                <strong class="admin-kpi-value">{{ analytics.high_priority_open }}</strong>
+                <small>{{ de ? 'Offen / Beantwortet' : 'Open / Answered' }}</small>
+            </article>
+            <article class="admin-kpi">
+                <span class="admin-kpi-label">{{ de ? 'Ø Erste Antwort' : 'Avg first response' }}</span>
+                <strong class="admin-kpi-value">{{ analytics.avg_first_response_minutes is not null ? (analytics.avg_first_response_minutes ~ 'm') : '—' }}</strong>
+                <small>{{ de ? 'Lösungsquote' : 'Resolution rate' }}: {{ analytics.resolution_rate }}%</small>
+            </article>
+        </div>
+
+        <div class="admin-card">
+            <div class="gallery-header">
+                <h2>{{ de ? 'Support-Posteingang' : 'Support inbox' }}</h2>
+                <nav class="gallery-filters" aria-label="{{ de ? 'Filter' : 'Filters' }}">
+                    <a href="/{{ lang }}/admin/tickets" {% if filter_status is null and filter_assignee is null %}aria-current="page"{% endif %}>{{ de ? 'Alle' : 'All' }} ({{ counts.all }})</a>
+                    <a href="/{{ lang }}/admin/tickets?status=open" {% if filter_status == 'open' %}aria-current="page"{% endif %}>{{ status_labels.open }} ({{ counts.open }})</a>
+                    <a href="/{{ lang }}/admin/tickets?status=answered" {% if filter_status == 'answered' %}aria-current="page"{% endif %}>{{ status_labels.answered }} ({{ counts.answered }})</a>
+                    <a href="/{{ lang }}/admin/tickets?status=closed" {% if filter_status == 'closed' %}aria-current="page"{% endif %}>{{ status_labels.closed }} ({{ counts.closed }})</a>
+                    <a href="/{{ lang }}/admin/tickets?assignee=unassigned" {% if filter_assignee == 'unassigned' %}aria-current="page"{% endif %}>{{ de ? 'Nicht zugewiesen' : 'Unassigned' }}</a>
+                    <a href="/{{ lang }}/admin/tickets?assignee=me" {% if filter_assignee == 'me' %}aria-current="page"{% endif %}>{{ de ? 'Meine Tickets' : 'Assigned to me' }}</a>
+                </nav>
+            </div>
+
+            {% if tickets|length > 0 %}
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>{{ de ? 'Betreff' : 'Subject' }}</th>
+                                <th>{{ de ? 'Kunde' : 'Customer' }}</th>
+                                <th>{{ de ? 'Bearbeiter' : 'Assigned' }}</th>
+                                <th>{{ de ? 'Status' : 'Status' }}</th>
+                                <th>{{ de ? 'Priorität' : 'Priority' }}</th>
+                                <th>{{ de ? 'Nachr.' : 'Msgs' }}</th>
+                                <th>{{ de ? 'Aktualisiert (UTC)' : 'Updated (UTC)' }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in tickets %}
+                                <tr>
+                                    <td>#{{ item.id }}</td>
+                                    <td><a href="/{{ lang }}/admin/tickets/{{ item.id }}"><strong>{{ item.subject }}</strong></a></td>
+                                    <td>{{ item.customer_email }}</td>
+                                    <td>{{ item.assigned_email ?: (de ? '—' : '—') }}</td>
+                                    <td><span class="ticket-badge ticket-status-{{ item.status }}">{{ status_labels[item.status]|default(item.status) }}</span></td>
+                                    <td><span class="ticket-badge ticket-priority-{{ item.priority }}">{{ priority_labels[item.priority]|default(item.priority) }}</span></td>
+                                    <td>{{ item.message_count }}</td>
+                                    <td>{{ item.last_message_at }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p>{{ de ? 'Keine Support-Tickets in dieser Ansicht.' : 'No support tickets in this view.' }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
