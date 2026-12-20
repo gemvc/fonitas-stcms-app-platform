@@ -48,6 +48,7 @@ final class IdentityController
             'notice' => $notice,
             'account' => $account?->forView(),
             'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'site' => \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang),
         ] + $extra);
         return new Response($content, $status, [
             'Content-Type' => 'text/html; charset=utf-8',

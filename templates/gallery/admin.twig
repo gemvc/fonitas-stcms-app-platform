@@ -1,0 +1,155 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    created: 'Galerieeintrag wurde erfolgreich erstellt.',
+    updated: 'Galerieeintrag wurde aktualisiert.',
+    deleted: 'Galerieeintrag wurde gelöscht.',
+    invalid_meta: 'Bitte prüfen Sie Name, Titel, Beschreibung und Link (nur https:// oder relative Pfade /...).',
+    invalid_image: 'Bitte laden Sie eine gültige Bilddatei (PNG, JPEG oder WebP, max. 2 MB) hoch.',
+    not_found: 'Der gewünschte Galerieeintrag wurde nicht gefunden.'
+} : {
+    created: 'Gallery item has been created.',
+    updated: 'Gallery item has been updated.',
+    deleted: 'Gallery item has been deleted.',
+    invalid_meta: 'Please check name, title, description, and link (only https:// URLs or relative /... paths are allowed).',
+    invalid_image: 'Please upload a valid image file (PNG, JPEG, or WebP, max 2 MB).',
+    not_found: 'The requested gallery item was not found.'
+} %}
+{% block title %}{{ de ? 'Galerie verwalten' : 'Manage gallery' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="admin-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/gallery">{{ de ? 'Öffentliche Galerie ansehen' : 'View public gallery' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-card">
+        <h2>{{ editing ? (de ? 'Galerieeintrag bearbeiten' : 'Edit gallery item') : (de ? 'Neuen Galerieeintrag hinzufügen' : 'Add gallery item') }}</h2>
+        <form class="admin-form" method="post" enctype="multipart/form-data"
+              action="/{{ lang }}/admin/gallery/{{ editing ? (editing.id ~ '/edit') : 'create' }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="name">{{ de ? 'Name (Kurzbezeichnung)' : 'Name (short label)' }}</label>
+                    <input id="name" name="name" type="text" maxlength="100" required value="{{ editing ? editing.name : '' }}">
+                </div>
+                <div class="admin-field">
+                    <label for="title">{{ de ? 'Titel' : 'Title' }}</label>
+                    <input id="title" name="title" type="text" maxlength="160" required value="{{ editing ? editing.title : '' }}">
+                </div>
+            </div>
+
+            <div class="admin-field">
+                <label for="link_url">{{ de ? 'Link (optional — https://... oder /...)' : 'Link (optional — https://... or /...)' }}</label>
+                <input id="link_url" name="link_url" type="text" maxlength="512" placeholder="https://example.com or /en/shop" value="{{ editing ? (editing.link_url|default('')) : '' }}">
+            </div>
+
+            <div class="admin-field">
+                <label for="description">{{ de ? 'Beschreibung' : 'Description' }}</label>
+                <textarea id="description" name="description" rows="4" maxlength="1000" required>{{ editing ? editing.description : '' }}</textarea>
+            </div>
+
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="image">{{ editing ? (de ? 'Bild ersetzen (optional, PNG/JPEG/WebP, max. 2 MB)' : 'Replace image (optional, PNG/JPEG/WebP, max 2 MB)') : (de ? 'Bilddatei (PNG, JPEG oder WebP, max. 2 MB)' : 'Image file (PNG, JPEG, or WebP, max 2 MB)') }}</label>
+                    <input id="image" name="image" type="file" accept="image/png,image/jpeg,image/webp" {% if not editing %}required{% endif %}>
+                </div>
+                <div class="admin-field">
+                    <label for="sort_order">{{ de ? 'Sortierung' : 'Sort order' }}</label>
+                    <input id="sort_order" name="sort_order" type="number" min="-9999" max="9999" value="{{ editing ? editing.sort_order : 0 }}">
+                </div>
+            </div>
+
+            {% if applications|length > 0 %}
+                <div class="admin-field">
+                    <label for="application_id">{{ de ? 'Anwendung zuordnen (optional)' : 'Scope to application (optional)' }}</label>
+                    <select id="application_id" name="application_id">
+                        <option value="">{{ de ? 'Alle / Allgemein' : 'Global / All applications' }}</option>
+                        {% for app_id in applications %}
+                            <option value="{{ app_id }}" {% if editing and editing.application_id == app_id %}selected{% endif %}>{{ app_id }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+
+            <label class="admin-checkbox">
+                <input type="checkbox" name="is_published" value="1" {% if not editing or editing.published %}checked{% endif %}>
+                <span>{{ de ? 'In der öffentlichen Galerie veröffentlichen' : 'Publish in public gallery' }}</span>
+            </label>
+
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ editing ? (de ? 'Änderungen speichern' : 'Save changes') : (de ? 'Eintrag erstellen' : 'Create item') }}</button>
+                {% if editing %}
+                    <a class="admin-btn-link" href="/{{ lang }}/admin/gallery">{{ de ? 'Abbrechen' : 'Cancel' }}</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Vorhandene Galerieeinträge' : 'Gallery items' }} ({{ items|length }})</h2>
+        {% if items|length > 0 %}
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Bild' : 'Image' }}</th>
+                            <th>{{ de ? 'Name & Titel' : 'Name & title' }}</th>
+                            <th>{{ de ? 'Link' : 'Link' }}</th>
+                            <th>{{ de ? 'Status' : 'Status' }}</th>
+                            <th>{{ de ? 'Sort.' : 'Order' }}</th>
+                            <th>{{ de ? 'Aktionen' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                            <tr>
+                                <td><img class="admin-thumb" src="{{ item.image_url }}" alt="{{ item.title }}"></td>
+                                <td>
+                                    <strong>{{ item.title }}</strong><br>
+                                    <span class="gallery-name-inline">{{ item.name }}</span>
+                                    <p class="admin-table-desc">{{ item.description|length > 90 ? (item.description|slice(0, 90) ~ '…') : item.description }}</p>
+                                </td>
+                                <td>
+                                    {% if item.link_url %}
+                                        <a href="{{ item.link_url }}" {% if item.link_url starts with 'https://' %}target="_blank" rel="noopener noreferrer"{% endif %}>{{ item.link_url|length > 36 ? (item.link_url|slice(0, 36) ~ '…') : item.link_url }}</a>
+                                    {% else %}
+                                        <span class="admin-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="admin-badge admin-badge-{{ item.published ? 'ok' : 'pending' }}">
+                                        {{ item.published ? (de ? 'Live' : 'Published') : (de ? 'Entwurf' : 'Draft') }}
+                                    </span>
+                                </td>
+                                <td>{{ item.sort_order }}</td>
+                                <td>
+                                    <div class="admin-row-actions">
+                                        <a class="admin-btn-link" href="/{{ lang }}/admin/gallery/{{ item.id }}/edit">{{ de ? 'Bearbeiten' : 'Edit' }}</a>
+                                        <form method="post" action="/{{ lang }}/admin/gallery/{{ item.id }}/delete">
+                                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                                            <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>{{ de ? 'Noch keine Galerieeinträge vorhanden.' : 'No gallery items yet.' }}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

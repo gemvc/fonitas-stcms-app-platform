@@ -8,7 +8,7 @@ Application owners should have full freedom to design, brand, and customize thei
 
 ## Three orthogonal layers (30 × 10 × 10)
 
-Every installation combines three independent visual axes controlled via the owner-only panel at `/{lang}/account/owner/appearance` (stored in `site_appearance`, migration `008_site_appearance`):
+Every installation combines three independent visual axes controlled via the owner-only panel at `/{lang}/account/owner/appearance` (stored in `site_appearance`, migration `021_site_appearance`):
 
 1. **Layout Template (`template_slug`):** Discovered automatically from `templates/themes/<slug>/layout.twig` (with optional `theme.json` metadata: `name`, `category`, `description`). Designed to scale cleanly to 30+ ready-to-install templates plus custom developer themes.
 2. **Color Palette (`color_palette` — 10 built-in presets):** Applied via `<html data-palette="...">` using CSS custom properties in `assets/css/palettes.css` (zero inline `<style>` tags, 100% CSP `default-src 'self'` compliant):

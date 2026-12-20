@@ -34,6 +34,7 @@ final class CommerceController
         return new Response($app->getTemplateEngine()->render('commerce/view.twig', [
             'lang' => $lang, 'view' => $view, 'csrf' => $app->getCsrfToken(),
             'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'site' => \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang),
         ] + $data), $status, [
             'Content-Type' => 'text/html; charset=utf-8',
             'Cache-Control' => 'no-store, private',

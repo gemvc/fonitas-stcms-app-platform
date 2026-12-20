@@ -1,0 +1,134 @@
+{% extends 'themes/default/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    staff_added: 'Der Support-Mitarbeiter wurde hinzugefügt. Seine bisherigen Sitzungen wurden erneuert.',
+    staff_removed: 'Der Support-Mitarbeiter wurde entfernt und seine offenen Tickets freigegeben.',
+    staff_add_failed: 'Mitarbeiter konnte nicht hinzugefügt werden. Nur verifizierte lokale Kundenkonten können zu Support-Personal ernannt werden.',
+    staff_remove_failed: 'Support-Mitarbeiter konnte nicht entfernt werden.'
+} : {
+    staff_added: 'Support staff member added. Their previous sessions have been rotated.',
+    staff_removed: 'Support staff member removed and their active tickets unassigned.',
+    staff_add_failed: 'Could not add support staff. Only verified local customer accounts can be promoted to support staff.',
+    staff_remove_failed: 'Could not remove support staff member.'
+} %}
+{% block title %}{{ de ? 'Support-Personal & Statistiken' : 'Support staff & analytics' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="admin-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
+            <p class="admin-subtitle">{{ account.email }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/admin/tickets">{{ de ? 'Zum Support-Posteingang' : 'Open ticket queue' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-kpi-grid">
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'Offene Tickets' : 'Open tickets' }}</span>
+            <strong class="admin-kpi-value">{{ analytics.open }}</strong>
+            <small>{{ de ? 'Nicht zugewiesen' : 'Unassigned' }}: {{ analytics.unassigned_open }} · {{ de ? 'Hohe Priorität' : 'High priority' }}: {{ analytics.high_priority_open }}</small>
+        </article>
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'Beantwortet / Geschlossen' : 'Answered / Closed' }}</span>
+            <strong class="admin-kpi-value">{{ analytics.answered }} / {{ analytics.closed }}</strong>
+            <small>{{ de ? 'Gesamt' : 'Total' }}: {{ analytics.total }} · {{ de ? 'Lösungsquote' : 'Resolution' }}: {{ analytics.resolution_rate }}%</small>
+        </article>
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'Ø Erste Antwortzeit' : 'Avg first response' }}</span>
+            <strong class="admin-kpi-value">
+                {% if analytics.avg_first_response_minutes is not null %}
+                    {{ analytics.avg_first_response_minutes }}m
+                {% else %}
+                    —
+                {% endif %}
+            </strong>
+            <small>{{ de ? 'Minuten bis zur ersten Antwort' : 'Minutes to first staff reply' }}</small>
+        </article>
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'Support-Team' : 'Support team' }}</span>
+            <strong class="admin-kpi-value">{{ staff|length }}</strong>
+            <small>{{ de ? 'Aktive Bearbeiter (Support + Inhaber)' : 'Active agents (Support + Owner)' }}</small>
+        </article>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Support-Mitarbeiter hinzufügen' : 'Add support staff member' }}</h2>
+        <p class="admin-hint">{{ de ? 'Support-Mitarbeiter erhalten Zugriff auf den Ticket-Posteingang, können jedoch keine Website-Einstellungen, Galerie oder Kunden verwalten.' : 'Support staff get access to the ticket inbox and replies, without access to site settings, gallery, or customer administration.' }}</p>
+        <form class="admin-form" method="post" action="/{{ lang }}/admin/staff/add">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="staff_email">{{ de ? 'E-Mail eines verifizierten Kundenkontos' : 'Verified customer email address' }}</label>
+                    <input id="staff_email" name="email" type="email" maxlength="254" list="eligible-customers" required placeholder="agent@example.com">
+                    {% if eligible_customers|length > 0 %}
+                        <datalist id="eligible-customers">
+                            {% for cust in eligible_customers %}
+                                <option value="{{ cust.email }}">
+                            {% endfor %}
+                        </datalist>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ de ? 'Als Support-Mitarbeiter hinzufügen' : 'Add to support team' }}</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Team-Leistung & Ticket-Statistiken' : 'Team performance & ticket tracking' }}</h2>
+        {% if staff|length > 0 %}
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Mitarbeiter' : 'Agent' }}</th>
+                            <th>{{ de ? 'Rolle' : 'Role' }}</th>
+                            <th>{{ de ? 'Offen' : 'Open' }}</th>
+                            <th>{{ de ? 'Beantwortet' : 'Answered' }}</th>
+                            <th>{{ de ? 'Geschlossen' : 'Closed' }}</th>
+                            <th>{{ de ? 'Antworten' : 'Replies' }}</th>
+                            <th>{{ de ? 'Ø Antwortzeit' : 'Avg resp.' }}</th>
+                            <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for member in staff %}
+                            <tr>
+                                <td>
+                                    <a href="/{{ lang }}/admin/tickets?assignee={{ member.id }}"><strong>{{ member.email }}</strong></a>
+                                </td>
+                                <td><span class="admin-badge admin-badge-{{ member.role }}">{{ member.role }}</span></td>
+                                <td>{{ member.assigned_open }}</td>
+                                <td>{{ member.assigned_answered }}</td>
+                                <td>{{ member.assigned_closed }}</td>
+                                <td>{{ member.total_replies }}</td>
+                                <td>{{ member.avg_first_response_minutes is not null ? (member.avg_first_response_minutes ~ 'm') : '—' }}</td>
+                                <td>
+                                    {% if member.role == 'support' %}
+                                        <form method="post" action="/{{ lang }}/admin/staff/remove">
+                                            <input type="hidden" name="csrf" value="{{ csrf }}">
+                                            <input type="hidden" name="user_id" value="{{ member.id }}">
+                                            <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Entfernen' : 'Remove' }}</button>
+                                        </form>
+                                    {% else %}
+                                        <span class="admin-muted">{{ de ? 'Inhaber' : 'Owner' }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>{{ de ? 'Noch kein Support-Personal vorhanden.' : 'No support staff yet.' }}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

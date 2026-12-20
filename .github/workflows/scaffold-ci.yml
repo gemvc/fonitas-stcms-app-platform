@@ -33,5 +33,9 @@ jobs:
       - run: php tests/runtime-license.php
       - run: php tests/multi-app.php
       - run: php tests/frontend-theme.php
+      - run: php tests/admin-unit.php
+      - run: php tests/gallery-unit.php
+      - run: php tests/support-unit.php
+      - run: php tests/help-contact-cms-unit.php
       - run: composer audit --locked
       - run: bash tests/http-smoke.sh

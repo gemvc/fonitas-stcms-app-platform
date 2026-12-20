@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Website;
 
+use Fonitas\Platform\Administration\AdminController;
+use Fonitas\Platform\Administration\SiteSettingsRepository;
+use Fonitas\Platform\Cms\CmsController;
+use Fonitas\Platform\Contact\ContactController;
 use Fonitas\Platform\Frontend\{AppearanceController, ThemeContext};
+use Fonitas\Platform\Gallery\GalleryController;
+use Fonitas\Platform\Help\HelpController;
 use Fonitas\Platform\Identity\IdentityController;
+use Fonitas\Platform\Support\SupportController;
 use Fonitas\Platform\CustomerDashboard\CommerceController;
 use Fonitas\Platform\CustomerDashboard\LicenseController;
 use Gemvc\Stcms\Core\Application;
@@ -27,9 +34,33 @@ final class PublicRouter extends MultilingualRouter
         if ($appearanceLang !== null && in_array($appearanceLang, $this->publicLanguages, true)) {
             return (new AppearanceController($this->root))->handle($request, $app, $appearanceLang);
         }
+        $gallery = GalleryController::route($path);
+        if ($gallery !== null && ($gallery[1] === 'media' || in_array($gallery[0], $this->publicLanguages, true))) {
+            return (new GalleryController($this->root))->handle($request, $app, $gallery[0], $gallery[1], $gallery[2]);
+        }
+        $help = HelpController::route($path);
+        if ($help !== null && in_array($help[0], $this->publicLanguages, true)) {
+            return (new HelpController($this->root))->handle($request, $app, $help[0], $help[1], $help[2]);
+        }
+        $contact = ContactController::route($path);
+        if ($contact !== null && in_array($contact[0], $this->publicLanguages, true)) {
+            return (new ContactController($this->root))->handle($request, $app, $contact[0], $contact[1], $contact[2]);
+        }
+        $cms = CmsController::route($path);
+        if ($cms !== null && in_array($cms[0], $this->publicLanguages, true)) {
+            return (new CmsController($this->root))->handle($request, $app, $cms[0], $cms[1], $cms[2]);
+        }
+        $support = SupportController::route($path);
+        if ($support !== null && in_array($support[0], $this->publicLanguages, true)) {
+            return (new SupportController($this->root))->handle($request, $app, $support[0], $support[1], $support[2]);
+        }
         $identity = IdentityController::route($path);
         if ($identity !== null && in_array($identity[0], $this->publicLanguages, true)) {
             return (new IdentityController($this->root))->handle($request, $app, $identity[0], $identity[1]);
+        }
+        $admin = AdminController::route($path);
+        if ($admin !== null && ($admin[1] === 'brand_logo' || in_array($admin[0], $this->publicLanguages, true))) {
+            return (new AdminController($this->root))->handle($request, $app, $admin[0], $admin[1]);
         }
         $commerce = CommerceController::route($path);
         if ($commerce !== null && in_array($commerce[0], $this->publicLanguages, true)) {
@@ -49,18 +80,18 @@ final class PublicRouter extends MultilingualRouter
         }
         $trimmed = trim($path, '/');
         $page = $this->root . '/pages/' . $trimmed;
-        if (is_file($page . '.twig')) {
-            $template = $trimmed . '.twig';
-        } elseif (is_file($page . '/index.twig')) {
-            $template = $trimmed . '/index.twig';
-        } else {
+        $template = is_file($page . '.twig') ? $trimmed . '.twig' : (is_file($page . '/index.twig') ? $trimmed . '/index.twig' : null);
+        if ($template === null) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }
         $content = $app->getTemplateEngine()->render($template, [
             'lang' => $match[1],
             'path' => $path,
+            'request' => $request->forTemplate(),
+            'get_params' => $request->getQuery(),
             'theme' => ThemeContext::load($this->root),
+            'site' => SiteSettingsRepository::loadForView($match[1]),
         ]);
-        return new Response($content, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store']);
+        return new Response($content, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store, private']);
     }
 }

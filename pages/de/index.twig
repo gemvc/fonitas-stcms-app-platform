@@ -1,10 +1,10 @@
 {% extends theme.layout|default('themes/default/layout.twig') %}
 {% import 'details.twig' as details %}
-{% block title %}Willkommen · {{ theme.brand_name|default('Fonitas App Platform') }}{% endblock %}
+{% block title %}Willkommen · {{ (theme is defined and theme.brand_name is defined and theme.brand_name != 'Fonitas App Platform') ? theme.brand_name : site.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
     <section class="intro">
-        <h1>Willkommen auf Ihrer Anwendungswebsite.</h1>
-        <p>Diese Startseite läuft auf Ihrer eigenen Installation. Passen Sie das Design und die Inhalte an Ihre Anwendung an.</p>
+        <h1>{{ site.hero_title|default('Willkommen auf Ihrer Anwendungswebsite.') }}</h1>
+        <p>{{ site.hero_subtitle|default('Diese Startseite läuft auf Ihrer eigenen Installation. Passen Sie das Design und die Inhalte an Ihre Anwendung an.') }}</p>
         {{ details.panel('Über diese Installation', 'Die öffentliche Website ist verfügbar. Lokale Kundenkonten sind verfügbar. Abrechnung und Support sind noch nicht aktiviert.') }}
     </section>
 {% endblock %}

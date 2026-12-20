@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use Fonitas\Platform\Administration\AdminController;
+use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\Contact\ContactController;
 use Fonitas\Platform\Frontend\AppearanceController;
+use Fonitas\Platform\Gallery\GalleryController;
+use Fonitas\Platform\Help\HelpController;
 use Fonitas\Platform\RuntimeLicense\RuntimeGate;
+use Fonitas\Platform\Support\SupportController;
 use Fonitas\Platform\Identity\IdentityController;
 use Fonitas\Platform\CustomerDashboard\CommerceController;
 use Fonitas\Platform\CustomerDashboard\LicenseController;
@@ -22,7 +28,18 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 header('Cache-Control: no-store');
 if ($method !== 'GET' && $method !== 'HEAD'
-    && !($method === 'POST' && is_string($path) && (IdentityController::allowsPost($path) || CommerceController::allowsPost($path) || LicenseController::allowsPost($path) || AppearanceController::allowsPost($path)))) {
+    && !($method === 'POST' && is_string($path) && (
+        IdentityController::allowsPost($path)
+        || CommerceController::allowsPost($path)
+        || LicenseController::allowsPost($path)
+        || AppearanceController::allowsPost($path)
+        || AdminController::allowsPost($path)
+        || GalleryController::allowsPost($path)
+        || SupportController::allowsPost($path)
+        || HelpController::allowsPost($path)
+        || ContactController::allowsPost($path)
+        || CmsController::allowsPost($path)
+    ))) {
     header('Allow: GET, HEAD');
     http_response_code(405);
     exit;

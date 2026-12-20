@@ -96,7 +96,7 @@ When testing central development separately, use the [central backend README](ht
 | 005_identity_mail_jobs | local authentication mail queue |
 | 006_commerce_checkout_attempts | stable per-account/app/offer retry journal |
 | 007_oem_purchase_grants | local account/application/license scoped grant state |
-| 008_site_appearance | singleton active template, color palette, font palette, brand name and tagline |
+| 021_site_appearance | singleton active template, color palette, font palette, brand name and tagline |
 
 The browser first-install transaction also creates the dedicated platform_setup_reservation table after valid license authorization to bind interrupted setup recovery to its random reservation. It is outside the normal numbered migration journal, only needed by the migration/setup authority. The schema class is shared by browser activation and the protected CLI. It serializes installation with a MySQL advisory lock, validates exact checksummed history, and applies known-prefix migrations in order. MySQL DDL commits implicitly, so the SQL files use repeatable DDL and the journal transaction records completion separately. Do not edit the text of applied migration files, invent database history, adopt unrelated schemas or downgrade automatically. Add a new ordered immutable migration contract and tests for an upgrade.
 

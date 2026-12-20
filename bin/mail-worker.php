@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Fonitas\Platform\Administration\SiteSettingsRepository;
 use Fonitas\Platform\Configuration\Environment;
 use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use Fonitas\Platform\Identity\AccountRepository;
@@ -10,6 +11,12 @@ use Fonitas\Platform\Installation\Schema;
 use Fonitas\Platform\Mail\AccountMailer;
 use Fonitas\Platform\Mail\AccountMailQueue;
 use Fonitas\Platform\Mail\MailConfiguration;
+use Fonitas\Platform\Contact\ContactMailer;
+use Fonitas\Platform\Contact\ContactMailQueue;
+use Fonitas\Platform\Contact\ContactRepository;
+use Fonitas\Platform\Support\SupportMailer;
+use Fonitas\Platform\Support\SupportMailQueue;
+use Fonitas\Platform\Support\TicketRepository;
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -25,9 +32,17 @@ try {
     if (!(new Schema($pdo, $root))->isReady()) {
         throw new RuntimeException('Identity schema not ready.');
     }
+    $mailConfig = MailConfiguration::load();
     $accounts = new AccountRepository($pdo);
     $queue = new AccountMailQueue($pdo);
-    $mailer = new AccountMailer(MailConfiguration::load());
+    $mailer = new AccountMailer($mailConfig);
+    $supportQueue = new SupportMailQueue($pdo);
+    $supportMailer = new SupportMailer($mailConfig);
+    $tickets = new TicketRepository($pdo);
+    $contactQueue = new ContactMailQueue($pdo);
+    $contactMailer = new ContactMailer($mailConfig);
+    $contacts = new ContactRepository($pdo);
+    $brandName = (new SiteSettingsRepository($pdo))->load()->brandName;
     $count = 0;
     $failures = 0;
     // Bounded batch: suitable for cron or an internal Compose worker.
@@ -45,7 +60,38 @@ try {
             $queue->finish($job, false);
         }
     }
-    fwrite(STDOUT, "Processed {$count} local mail requests ({$failures} failures).\n");
+    $supportCount = 0;
+    while ($supportCount < 25 && ($sjob = $supportQueue->claim()) !== null) {
+        ++$supportCount;
+        try {
+            $ticket = $tickets->findById((int) $sjob['ticket_id']);
+            if ($ticket !== null) {
+                $supportMailer->send($ticket, (string) $sjob['recipient_email'], (string) $sjob['language'], (string) $sjob['event_type'], $brandName);
+            }
+            $supportQueue->finish($sjob, true);
+        } catch (Throwable $error) {
+            ++$failures;
+            error_log('Support mail job failed: ' . get_class($error));
+            $supportQueue->finish($sjob, false);
+        }
+    }
+    $contactCount = 0;
+    while ($contactCount < 25 && ($cjob = $contactQueue->claim()) !== null) {
+        ++$contactCount;
+        try {
+            $msg = $contacts->find((int) $cjob['message_id']);
+            if ($msg !== null) {
+                $contactMailer->send($msg, (string) $cjob['recipient_email'], (string) $cjob['language'], $brandName);
+            }
+            $contactQueue->finish($cjob, true);
+        } catch (Throwable $error) {
+            ++$failures;
+            error_log('Contact mail job failed: ' . get_class($error));
+            $contactQueue->finish($cjob, false);
+        }
+    }
+    $total = $count + $supportCount + $contactCount;
+    fwrite(STDOUT, "Processed {$total} local mail requests ({$failures} failures).\n");
     exit($failures === 0 ? 0 : 1);
 } catch (Throwable $error) {
     fwrite(STDERR, 'Mail worker unavailable (' . get_class($error) . ").\n");
