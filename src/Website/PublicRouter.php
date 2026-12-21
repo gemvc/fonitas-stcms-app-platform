@@ -13,6 +13,7 @@ use Fonitas\Platform\Frontend\{AppearanceController, ThemeContext};
 use Fonitas\Platform\Gallery\GalleryController;
 use Fonitas\Platform\Help\HelpController;
 use Fonitas\Platform\Identity\IdentityController;
+use Fonitas\Platform\Marketing\MarketingController;
 use Fonitas\Platform\Support\SupportController;
 use Fonitas\Platform\CustomerDashboard\CommerceController;
 use Fonitas\Platform\CustomerDashboard\LicenseController;
@@ -38,6 +39,10 @@ final class PublicRouter extends MultilingualRouter
         $apps = AppShowcaseController::route($path);
         if ($apps !== null && in_array($apps[0], $this->publicLanguages, true)) {
             return (new AppShowcaseController($this->root))->handle($request, $app, $apps[0], $apps[1], $apps[2]);
+        }
+        $marketing = MarketingController::route($path);
+        if ($marketing !== null && in_array($marketing[0], $this->publicLanguages, true)) {
+            return (new MarketingController($this->root))->handle($request, $app, $marketing[0], $marketing[1]);
         }
         $gallery = GalleryController::route($path);
         if ($gallery !== null && ($gallery[1] === 'media' || in_array($gallery[0], $this->publicLanguages, true))) {

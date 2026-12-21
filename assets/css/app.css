@@ -237,3 +237,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .apps-admin-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem; }
 .apps-admin-head h3 { margin: 0 0 .2rem; }
 .apps-admin-head p { margin: 0; }
+
+/* Host-Side Email Designer & Marketing (M3) */
+.marketing-preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; }
+.marketing-preview-card { display: flex; flex-direction: column; gap: .85rem; padding: 1rem; border: 1px solid var(--fn-border); border-radius: .85rem; background: var(--fn-bg); }
+.marketing-preview-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.marketing-email-mock { border: 1px solid var(--fn-border); border-radius: .65rem; overflow: hidden; background: var(--fn-surface); flex: 1; }
+.marketing-mock-bar { padding: .6rem .9rem; background: var(--fn-primary); color: var(--fn-primary-fg); font-weight: 700; font-size: .9rem; }
+.marketing-mock-body { padding: .9rem; font-size: .9rem; }
+.marketing-mock-body h3 { margin: .35rem 0 .45rem; font-size: 1.05rem; }
+.marketing-mock-subject { margin: 0 0 .35rem; font-size: .85rem; color: var(--fn-muted); }
