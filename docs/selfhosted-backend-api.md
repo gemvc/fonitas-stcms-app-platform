@@ -128,9 +128,12 @@ The generated installer/runtime already implement these calls. Operators normall
 
 | Request | Authentication and fields | Result |
 | --- | --- | --- |
-| POST /license/selfhosted/enroll | enrollment_key `fsh_e_` + 64 hex, exact origin, runtime_token `fsh_r_` + 64 hex generated and persisted by the installation first | 200 data.token (signed JWT) and data.claims |
-| POST /license/selfhosted/refresh | Authorization Bearer runtime credential, body origin | 200 new signed JWT and companion claims |
-| GET /.well-known/jwks.json (issuer root, no /api/v1) | Public over verified TLS | Ed25519 OKP JWK set |
+| POST /license/web/activate (`web_v1`, recommended) | `purpose: SELFHOSTED_PLATFORM`, `installation_id` (UUID), `origin`, `enrollment_key`, `runtime_token` (43-char unpadded base64url 32-byte secret persisted first) | 200 `data.token` (`alg: Ed25519`, `typ: fonitas-web-license+jwt`, `aud: fonitas-web-platform`) |
+| POST /license/web/refresh (`web_v1`) | Authorization Bearer `runtime_token`, body `{purpose, installation_id, origin}` | 200 new signed `fonitas-web-license+jwt` |
+| POST /license/web/deactivate (`web_v1`) | Authorization Bearer `runtime_token`, body `{purpose, installation_id, origin}` | 204 runtime bearer revoked |
+| POST /license/selfhosted/enroll (`legacy`) | enrollment_key `fsh_e_` + 64 hex, exact origin, runtime_token `fsh_r_` + 64 hex generated and persisted by the installation first | 200 data.token (signed JWT) and data.claims |
+| POST /license/selfhosted/refresh (`legacy`) | Authorization Bearer runtime credential, body origin | 200 new signed JWT and companion claims |
+| GET /.well-known/jwks.json (issuer root, no /api/v1) | Public over verified TLS | Ed25519 OKP JWK set (`alg: Ed25519` for `web_v1`, `alg: EdDSA` for `legacy`) |
 
 Illustrative enrollment body:
 
