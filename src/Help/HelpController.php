@@ -90,6 +90,7 @@ final class HelpController
             $content = $app->getTemplateEngine()->render('help/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
                 'articles' => $articles,
                 'article' => null,
                 'categories' => $repo->publishedCategories(),
@@ -106,6 +107,7 @@ final class HelpController
             $content = $app->getTemplateEngine()->render('help/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
                 'articles' => [],
                 'article' => $article?->forView($lang),
                 'categories' => $repo->publishedCategories(),
@@ -129,6 +131,7 @@ final class HelpController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             ]);
             return $this->html($content, 403);
         }
@@ -199,6 +202,7 @@ final class HelpController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'articles' => $articles,
             'editing' => $editing?->forView($lang),
             'applications' => $this->boundApplications(),

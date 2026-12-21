@@ -79,6 +79,7 @@ final class CmsController
             $content = $app->getTemplateEngine()->render('cms/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
                 'page' => $page->forView($lang),
             ]);
             return $this->html($content, 200);
@@ -96,6 +97,7 @@ final class CmsController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             ]);
             return $this->html($content, 403);
         }
@@ -166,6 +168,7 @@ final class CmsController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'pages' => $pages,
             'editing' => $editing?->forView($lang),
             'notice' => $notice,

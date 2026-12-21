@@ -77,4 +77,18 @@ $assert(AdminController::allowsPost('/en/admin') === false, 'POST denied on over
 $assert(AdminController::allowsPost('/en/admin/customers') === false, 'POST denied on customers list');
 $assert(AdminController::allowsPost('/en/admin/applications') === false, 'POST denied on applications');
 
+// 5. Post-install quick-start onboarding checklist evaluation.
+$fresh = \Fonitas\Platform\Administration\OnboardingChecklist::evaluate(false, 0, false, 0, 'en');
+$assert($fresh['completed'] === 0 && $fresh['total'] === 5 && $fresh['percent'] === 0 && !$fresh['all_done'], 'Fresh install has 0/5 onboarding');
+$assert($fresh['steps'][0]['href'] === '/en/admin/settings', 'EN branding link');
+$assert($fresh['steps'][0]['secondary_href'] === '/en/account/owner/appearance', 'EN appearance link');
+
+$partial = \Fonitas\Platform\Administration\OnboardingChecklist::evaluate(true, 1, false, 0, 'de');
+$assert($partial['completed'] === 2 && $partial['percent'] === 40 && !$partial['all_done'], 'Partial onboarding 2/5 = 40%');
+$assert($partial['steps'][1]['done'] === true && $partial['steps'][2]['done'] === false, 'App bound done, mail pending');
+$assert($partial['steps'][4]['href'] === '/de/shop', 'DE storefront link');
+
+$complete = \Fonitas\Platform\Administration\OnboardingChecklist::evaluate(true, 2, true, 3, 'en');
+$assert($complete['completed'] === 5 && $complete['percent'] === 100 && $complete['all_done'], 'Completed onboarding 5/5 = 100%');
+
 echo "Admin unit tests passed.\n";

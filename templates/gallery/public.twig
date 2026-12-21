@@ -1,4 +1,4 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% set de = lang == 'de' %}
 {% block title %}{{ de ? 'Galerie' : 'Gallery' }} · {{ site.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}

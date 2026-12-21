@@ -1,0 +1,48 @@
+# Fonitas Selfhosted App Platform — Product Roadmap (A to Z)
+
+> **Core Architecture Principle (Edge-First / Host Offloading):**
+> All per-application content, media, customer accounts, ticketing, help/docs, marketing emails, website CMS pages, and theme customization live on the **developer's own host** (`fonitas-stcms-app-platform`).
+> The central Fonitas backend (`symfony_fonitas`) handles only central bottleneck operations (licensing, payments, OEM app registration, QA testing, store publishing, settlements, and developer-to-Fonitas support) via its existing REST APIs.
+
+## Current Baseline (`main`)
+
+- Installer & Setup Wizard (`install.php` + Runtime License Gate with 24h outage grace)
+- Local Identity (Register, Email Verification, Login, Password Reset, Roles: `Customer`, `Support`, `Owner`)
+- Storefront, Multi-App OEM Binding, Stripe Guest Checkout, Checkout History & Reconciliation
+- Customer Licenses, Billing Summary, Invoice Links, Subscription Status
+- Local Image Gallery (name, title, link, description, image upload stored in MySQL with ETag/304)
+- Local Support & Ticketing + Support Staff Management + Analytics + Async SMTP Mail Worker
+- Local Help / Docs & FAQ + Contact Form & Owner Inbox + Bilingual CMS Static Pages
+- Brand Logo + Appearance & Theme Engine (10 Color Palettes + 10 Font Palettes + Custom Themes)
+
+---
+
+## Milestones (Focused, One PR per Milestone)
+
+### Part 1 — 100% Host-Side Developer Platform Capabilities
+1. **M1 — Quick-Start Onboarding & Unified Theme UI:**
+   - Guided 5-step Post-Install Onboarding Checklist in Owner Dashboard (`/{lang}/admin`).
+   - Full Theme Engine (`ThemeContext` + `--fn-*` tokens) unification across all 12 admin & public module templates and responsive polish.
+2. **M2 — App Showcase, Install Guides, Platforms & Local Releases:**
+   - Dedicated per-app product pages (`/{lang}/apps/{slug}`) with description, supported platforms, system requirements, installation steps, app-scoped gallery, local changelog/releases, and pricing/plans.
+3. **M3 — Email Template Designer & Local Marketing Campaigns:**
+   - Visual/structured Email Template Editor (`/{lang}/admin/email-templates`) for welcome/thank-you emails, release announcements, and hot offers (EN/DE, branded with developer's logo & colors).
+   - Local customer campaign & newsletter broadcaster via `bin/mail-worker.php` with unsubscribe compliance and delivery logs.
+4. **M4 — Theme Installer & Custom Template Builder:**
+   - Safe ZIP Theme Installer (`/{lang}/admin/themes`) allowing Twig + CSS + `theme.json` only (no arbitrary PHP execution).
+   - Built-in Theme Studio to clone `default`, customize colors/fonts/header/footer/CSS variables, live preview, and export ZIP.
+
+### Part 2 — Central Bottleneck Integrations (Consuming Existing `symfony_fonitas` APIs)
+5. **M5 — Developer Central Workspace Bridge:**
+   - Owner-only pairing/sign-in to existing `/organizations/developer-panel-sign-in` and `/developer-panels/session` endpoints.
+6. **M6 — App Creation, Binary Uploads & Pricing/Plans/Discounts:**
+   - Create/edit apps (`/applications`, `/icon`, `/cover`, `/submit`), upload version artifacts (`/versions`, `/artifacts/upload`), and configure sales offers/discounts (`/commercial/sales-matrix`, `/sales-offers/activate`, `/gallery/listings`).
+7. **M7 — App QA Testing Requests:**
+   - Submit uploaded versions for Fonitas QA testing (`/application-versions/{versionId}/submit-for-qa`) and track QA status & history (`/applications/{id}/history`, `/qa/testers`).
+8. **M8 — Store Publishing Requests (Apple App Store, Google Play, Microsoft Store):**
+   - Create publishing requests (`/applications/{id}/publishing-requests`), validate pre-submission checklist (`/checklist/validate`), submit (`/submit`), and monitor status.
+9. **M9 — Finance, Sales Analytics & Fonitas Balance / Payouts:**
+   - Owner Finance Dashboard (`/{lang}/admin/finance`) consuming `/finance/revenue`, `/finance/refunds`, `/finance/calculations`, `/settlements`, `/generate-statement`, and `/request-payment`.
+10. **M10 — Fonitas Marketing Campaigns & Developer-to-Fonitas Support:**
+    - Central marketing requests, promotions, discount codes, and influencer attributions (`/marketing/requests`, `/marketing/campaigns`, `/influencer/attributions`).
+    - Direct Developer → Fonitas support tickets inside Owner Panel (`/support/workspaces`, `/support/workspaces/{id}/tickets`, `/support/tickets/{id}/messages`).

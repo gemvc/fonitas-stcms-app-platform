@@ -90,6 +90,7 @@ final class AdminController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             ]);
             return $this->html($content, 403);
         }
@@ -105,11 +106,11 @@ final class AdminController
                 return $this->saveSettings($app, $lang, $account, $settingsRepo);
             }
             if ($action === 'customers_revoke') {
-                return $this->revokeCustomer($app, $lang, $account, $settingsRepo, $directory);
+                return $this->revokeCustomer($app, $lang, $account, $settingsRepo, $directory, $pdo);
             }
         }
 
-        return $this->renderSection($app, $lang, $action, $account, $settingsRepo, $directory);
+        return $this->renderSection($app, $lang, $action, $account, $settingsRepo, $directory, $pdo);
     }
 
     private function serveBrandLogo(SiteSettingsRepository $settingsRepo): Response
@@ -176,6 +177,7 @@ final class AdminController
         Account $account,
         SiteSettingsRepository $settingsRepo,
         CustomerDirectory $directory,
+        PDO $pdo,
     ): Response {
         $rawId = $_POST['customer_id'] ?? null;
         $customerId = is_string($rawId) && ctype_digit($rawId) ? (int) $rawId : 0;
@@ -187,6 +189,7 @@ final class AdminController
             $account,
             $settingsRepo,
             $directory,
+            $pdo,
             $revoked ? 'session_revoked' : 'revoke_failed',
             $revoked ? 'success' : 'error',
             $revoked ? 200 : 422,
@@ -200,6 +203,7 @@ final class AdminController
         Account $account,
         SiteSettingsRepository $settingsRepo,
         CustomerDirectory $directory,
+        PDO $pdo,
         ?string $notice = null,
         string $noticeKind = 'info',
         int $status = 200,
@@ -215,6 +219,7 @@ final class AdminController
         if ($safeSection === 'overview') {
             $extra['summary'] = $directory->summary();
             $extra['bound_count'] = count($boundApps);
+            $extra['onboarding'] = (new OnboardingChecklist($pdo))->forOwner($settings, count($boundApps), $lang);
         } elseif ($safeSection === 'customers') {
             $extra['customers'] = $directory->listAccounts(100);
         } elseif ($safeSection === 'applications') {
@@ -249,6 +254,7 @@ final class AdminController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $settings->forView($lang),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'themes' => SiteSettings::THEMES,
         ] + $extra);
         return $this->html($content, $status);
