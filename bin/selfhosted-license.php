@@ -23,8 +23,12 @@ try {
         $ok = $manager->check(time(), true);
     } elseif ($operation === 'status' && $argc === 2) {
         $ok = $manager->check(time());
+    } elseif ($operation === 'deactivate' && $argc === 2) {
+        $ok = $manager->deactivate(time());
+        fwrite($ok ? STDOUT : STDERR, $ok ? "Runtime license deactivated.\n" : "Runtime license deactivation failed or unsupported.\n");
+        exit($ok ? 0 : 1);
     } else {
-        fwrite(STDERR, "Usage: php bin/selfhosted-license.php enroll [--rotate] (key via stdin) | refresh | status\n");
+        fwrite(STDERR, "Usage: php bin/selfhosted-license.php enroll [--rotate] (key via stdin) | refresh | status | deactivate\n");
         exit(1);
     }
     fwrite($ok ? STDOUT : STDERR, $ok ? "Runtime license valid.\n" : "Runtime disabled. Check private configuration, DNS proof, current subscription or recover with refresh. Data retained.\n");

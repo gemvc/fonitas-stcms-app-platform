@@ -66,9 +66,8 @@ final class StateStore
         } catch (\JsonException) {
             throw new LicenseFailure();
         }
-        if (!is_array($s) || ($s['version'] ?? null) !== 1
+        if (!is_array($s) || !in_array($s['version'] ?? null, [1, 2], true)
             || !is_string($s['origin'] ?? null) || !is_string($s['issuer'] ?? null)
-            || !is_string($s['credential'] ?? null) || !preg_match('/\Afsh_r_[0-9a-f]{64}\z/', $s['credential'])
             || !is_bool($s['denied'] ?? null) || !is_bool($s['pending'] ?? null)
             || !is_int($s['last_seen'] ?? null) || $s['last_seen'] < 0
             || !is_int($s['next_attempt'] ?? null) || $s['next_attempt'] < 0
@@ -78,6 +77,22 @@ final class StateStore
             || !array_key_exists('certificate', $s) || ($s['certificate'] !== null && !is_string($s['certificate']))
             || !array_key_exists('jwk', $s) || ($s['jwk'] !== null && !is_array($s['jwk']))) {
             throw new LicenseFailure();
+        }
+        if ($s['version'] === 1) {
+            if (!is_string($s['credential'] ?? null) || !preg_match('/\Afsh_r_[0-9a-f]{64}\z/', $s['credential'])) {
+                throw new LicenseFailure();
+            }
+        } else {
+            // Version 2: fonitas-web-license v1 (43-char unpadded base64url 32-byte runtime secret, or null after deactivation).
+            $cred = $s['credential'] ?? null;
+            $validCred = $cred === null || (is_string($cred) && preg_match('/\A[A-Za-z0-9_-]{43}\z/', $cred) === 1);
+            if (($s['protocol'] ?? null) !== 'web_v1'
+                || !$validCred
+                || !is_string($s['installation_id'] ?? null)
+                || !preg_match('/\A[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/', $s['installation_id'])
+                || !is_bool($s['deactivating'] ?? false)) {
+                throw new LicenseFailure();
+            }
         }
         return $s;
     }

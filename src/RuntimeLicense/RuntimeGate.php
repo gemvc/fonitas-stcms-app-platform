@@ -23,8 +23,26 @@ final class RuntimeGate
             throw new LicenseFailure();
         }
         $config = RemoteConfig::load();
-        $authority = new CentralAuthority($config);
         $directory = Environment::value('FONITAS_RUNTIME_LICENSE_DIR', $root . '/var/runtime-license');
+        $installationId = Environment::value('FONITAS_INSTALLATION_ID', '');
+        $protocol = Environment::value('FONITAS_LICENSE_PROTOCOL', $installationId !== '' ? RuntimeLicense::PROTOCOL_WEB_V1 : RuntimeLicense::PROTOCOL_LEGACY);
+
+        if ($protocol === RuntimeLicense::PROTOCOL_WEB_V1) {
+            $authority = new WebLicenseAuthority($config, $installationId);
+            return new RuntimeLicense(
+                new StateStore($root, $directory),
+                $authority,
+                $authority->issuer(),
+                $config->origin,
+                static fn (): int => time(),
+                RuntimeLicense::PROTOCOL_WEB_V1,
+                $installationId,
+            );
+        }
+        if ($protocol !== RuntimeLicense::PROTOCOL_LEGACY) {
+            throw new LicenseFailure();
+        }
+        $authority = new CentralAuthority($config);
         return new RuntimeLicense(new StateStore($root, $directory), $authority, $authority->issuer(), $config->origin, static fn (): int => time());
     }
 
