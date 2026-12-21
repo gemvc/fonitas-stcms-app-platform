@@ -181,3 +181,30 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .contact-panel { max-width: 42rem; }
 .contact-msg-actions { margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--fn-border); }
 .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Post-Install Quick-Start Onboarding Checklist & Responsive Polish */
+.onboarding-card { display: grid; gap: 1rem; }
+.onboarding-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem; }
+.onboarding-head h2 { margin: 0 0 .25rem; }
+.onboarding-head .admin-hint { margin: 0; }
+.onboarding-progress-meta { display: inline-flex; align-items: baseline; gap: .35rem; font-size: .95rem; color: var(--fn-muted); white-space: nowrap; }
+.onboarding-progress-meta strong { font-size: 1.15rem; color: var(--fn-primary); }
+.onboarding-progress { width: 100%; height: .6rem; border-radius: 999px; overflow: hidden; border: 0; background: var(--fn-surface-alt); accent-color: var(--fn-primary); }
+.onboarding-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.onboarding-item { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: .9rem 1rem; border: 1px solid var(--fn-border); border-radius: .75rem; background: var(--fn-bg); }
+.onboarding-item-done { opacity: .82; background: var(--fn-surface-alt); }
+.onboarding-item-body { display: flex; align-items: flex-start; gap: .75rem; flex: 1; min-width: min(100%, 16rem); }
+.onboarding-item-body h3 { margin: 0 0 .2rem; font-size: 1rem; color: var(--fn-text); }
+.onboarding-item-body p { margin: 0; font-size: .88rem; color: var(--fn-muted); max-width: 56ch; }
+.onboarding-item-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+
+@media (max-width: 640px) {
+    .site-header { padding: 1rem; }
+    main { padding: 1.5rem 1rem; }
+    .admin-card { padding: 1.1rem; }
+    .admin-dl { grid-template-columns: 1fr; gap: .25rem; }
+    .admin-tabs { gap: .35rem; }
+    .admin-tabs a { padding: .4rem .7rem; font-size: .88rem; }
+    .onboarding-item { align-items: flex-start; }
+    .help-search input { min-width: 0; width: 100%; }
+}

@@ -346,6 +346,7 @@ final class SupportController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'tickets' => $tickets,
             'ticket' => $activeTicket?->forView(),
             'messages' => $messages,
@@ -386,6 +387,7 @@ final class SupportController
             'account' => $account->forView(),
             'is_owner' => $account->role === Role::Owner,
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'tickets' => $tickets,
             'ticket' => $activeTicket?->forView(),
             'messages' => $messages,
@@ -419,6 +421,7 @@ final class SupportController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'analytics' => $repo->analytics(),
             'staff' => $staffRepo->listStaffWithStats(),
             'eligible_customers' => $staffRepo->listEligibleCustomers(),
@@ -438,6 +441,7 @@ final class SupportController
             'notice' => 'forbidden',
             'account' => $account->forView(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
         ]);
         return $this->html($content, 403);
     }

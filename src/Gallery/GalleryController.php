@@ -90,6 +90,7 @@ final class GalleryController
             $content = $app->getTemplateEngine()->render('gallery/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
                 'items' => $items,
                 'filter_app' => $filterApp,
                 'applications' => $this->boundApplications(),
@@ -110,6 +111,7 @@ final class GalleryController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             ]);
             return $this->html($content, 403);
         }
@@ -250,6 +252,7 @@ final class GalleryController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'items' => $items,
             'editing' => $editing?->forView(),
             'applications' => $this->boundApplications(),

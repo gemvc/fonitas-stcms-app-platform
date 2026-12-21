@@ -2,6 +2,7 @@
 <nav class="admin-tabs" aria-label="{{ de ? 'Verwaltungsbereiche' : 'Administration sections' }}">
     <a href="/{{ lang }}/admin" {% if section == 'overview' %}aria-current="page"{% endif %}>{{ de ? 'Übersicht' : 'Overview' }}</a>
     <a href="/{{ lang }}/admin/settings" {% if section == 'settings' %}aria-current="page"{% endif %}>{{ de ? 'Branding & Website' : 'Branding & site' }}</a>
+    <a href="/{{ lang }}/account/owner/appearance" {% if section == 'appearance' %}aria-current="page"{% endif %}>{{ de ? 'Design & Theme' : 'Theme & design' }}</a>
     <a href="/{{ lang }}/admin/pages" {% if section == 'pages' %}aria-current="page"{% endif %}>{{ de ? 'Seiten (CMS)' : 'Pages (CMS)' }}</a>
     <a href="/{{ lang }}/admin/gallery" {% if section == 'gallery' %}aria-current="page"{% endif %}>{{ de ? 'Galerie' : 'Gallery' }}</a>
     <a href="/{{ lang }}/admin/help" {% if section == 'help' %}aria-current="page"{% endif %}>{{ de ? 'Hilfe & FAQ' : 'Help & Docs' }}</a>

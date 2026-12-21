@@ -1,4 +1,4 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% set de = lang == 'de' %}
 {% set notices = de ? {
     created: 'Hilfeartikel wurde erstellt.',

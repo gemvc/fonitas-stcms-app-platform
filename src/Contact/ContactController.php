@@ -114,6 +114,7 @@ final class ContactController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             ]);
             return $this->html($content, 403);
         }
@@ -155,6 +156,7 @@ final class ContactController
             'lang' => $lang,
             'csrf' => $app->getCsrfToken(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'notice' => $notice,
             'notice_kind' => $noticeKind,
         ]);
@@ -180,6 +182,7 @@ final class ContactController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
             'messages' => $messages,
             'counts' => $repo->statusCounts(),
             'filter_status' => $filterStatus,

@@ -1,4 +1,4 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% set de = lang == 'de' %}
 {% set notices = de ? {
     settings_saved: 'Branding- und Website-Einstellungen wurden gespeichert.',
@@ -18,6 +18,33 @@
 } : {
     ocean: 'Ocean (Default)', slate: 'Slate', forest: 'Forest', indigo: 'Indigo', amber: 'Amber', rose: 'Rose'
 } %}
+{% set onboarding_copy = de ? {
+    title: 'Schnellstart-Checkliste',
+    subtitle: 'Bringen Sie Ihre eigene App-Plattform in wenigen Schritten online.',
+    done_banner: 'Alle Startschritte sind abgeschlossen — Ihre Plattform ist einsatzbereit.',
+    done: 'Erledigt',
+    todo: 'Offen',
+    steps: {
+        branding: { title: 'Marke, Logo & Design festlegen', desc: 'Setzen Sie Ihren Markennamen, Ihr Logo, Support-E-Mail sowie Farb- und Schriftpalette.', cta: 'Branding öffnen', secondary: 'Theme & Design' },
+        applications: { title: 'Mindestens eine Anwendung verbinden', desc: 'Verbinden Sie Ihre OEM-Anwendung über den Verbindungsschlüssel aus dem Fonitas Developer Panel.', cta: 'Anwendungen prüfen', secondary: null },
+        mail: { title: 'Ausgehenden E-Mail-Versand (SMTP) konfigurieren', desc: 'Hinterlegen Sie MAIL_HOST und MAIL_FROM_ADDRESS, damit Verifizierung, Support und Kontakt-E-Mails ankommen.', cta: 'Einstellungen prüfen', secondary: null },
+        content: { title: 'Galerie, Hilfe oder CMS-Seiten veröffentlichen', desc: 'Laden Sie App-Screenshots hoch oder erstellen Sie Seiten wie Über uns, Impressum und FAQ.', cta: 'Galerie öffnen', secondary: 'CMS-Seiten' },
+        launch: { title: 'Live-Website & Shop prüfen', desc: 'Kontrollieren Sie Startseite, Shop, Galerie und Support aus Kundensicht.', cta: 'Shop öffnen', secondary: 'Startseite' }
+    }
+} : {
+    title: 'Quick-start checklist',
+    subtitle: 'Get your white-label app platform ready for customers in five simple steps.',
+    done_banner: 'All quick-start steps are complete — your platform is ready to go live.',
+    done: 'Done',
+    todo: 'Next',
+    steps: {
+        branding: { title: 'Set your brand, logo & theme', desc: 'Customize your brand name, upload your logo, add a support email, and choose your palette.', cta: 'Edit branding', secondary: 'Theme & design' },
+        applications: { title: 'Connect at least one application', desc: 'Bind your OEM application using the connection key from the Fonitas Developer Panel.', cta: 'View applications', secondary: null },
+        mail: { title: 'Configure outbound SMTP mail', desc: 'Set MAIL_HOST and MAIL_FROM_ADDRESS so verification, ticket, and contact emails are delivered.', cta: 'Review settings', secondary: null },
+        content: { title: 'Publish gallery, help docs, or CMS pages', desc: 'Upload app screenshots or publish About, Terms, Privacy, and FAQ content on your host.', cta: 'Open gallery', secondary: 'CMS pages' },
+        launch: { title: 'Preview your live storefront & site', desc: 'Verify your homepage, store, gallery, and customer experience before sharing your URL.', cta: 'Open store', secondary: 'Homepage' }
+    }
+} %}
 {% block title %}{{ de ? 'Admin-Dashboard' : 'Admin dashboard' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
@@ -36,6 +63,44 @@
     {% endif %}
 
     {% if section == 'overview' %}
+        {% if onboarding is defined %}
+            <section class="admin-card onboarding-card" aria-labelledby="onboarding-title">
+                <div class="onboarding-head">
+                    <div>
+                        <h2 id="onboarding-title">{{ onboarding_copy.title }}</h2>
+                        <p class="admin-hint">{{ onboarding.all_done ? onboarding_copy.done_banner : onboarding_copy.subtitle }}</p>
+                    </div>
+                    <div class="onboarding-progress-meta">
+                        <strong>{{ onboarding.completed }} / {{ onboarding.total }}</strong>
+                        <span>({{ onboarding.percent }}%)</span>
+                    </div>
+                </div>
+                <progress class="onboarding-progress" value="{{ onboarding.completed }}" max="{{ onboarding.total }}">{{ onboarding.percent }}%</progress>
+                <ol class="onboarding-list">
+                    {% for step in onboarding.steps %}
+                        {% set copy = onboarding_copy.steps[step.key] %}
+                        <li class="onboarding-item {{ step.done ? 'onboarding-item-done' : '' }}">
+                            <div class="onboarding-item-body">
+                                <span class="admin-badge {{ step.done ? 'admin-badge-ok' : 'admin-badge-pending' }}">
+                                    {{ step.done ? onboarding_copy.done : onboarding_copy.todo }}
+                                </span>
+                                <div>
+                                    <h3>{{ copy.title }}</h3>
+                                    <p>{{ copy.desc }}</p>
+                                </div>
+                            </div>
+                            <div class="onboarding-item-actions">
+                                <a class="admin-btn-link" href="{{ step.href }}">{{ copy.cta }}</a>
+                                {% if step.secondary_href and copy.secondary %}
+                                    <a class="admin-btn-link" href="{{ step.secondary_href }}">{{ copy.secondary }}</a>
+                                {% endif %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ol>
+            </section>
+        {% endif %}
+
         <div class="admin-kpi-grid">
             <article class="admin-kpi">
                 <span class="admin-kpi-label">{{ de ? 'Verifizierte Kunden' : 'Verified accounts' }}</span>
@@ -66,7 +131,10 @@
                 <dt>{{ de ? 'Farbschema' : 'Theme preset' }}</dt><dd>{{ theme_labels[site.theme]|default(site.theme) }}</dd>
                 <dt>{{ de ? 'Support-E-Mail' : 'Support email' }}</dt><dd>{{ site.support_email ?: (de ? 'Nicht festgelegt' : 'Not configured') }}</dd>
             </dl>
-            <a class="admin-btn-link" href="/{{ lang }}/admin/settings">{{ de ? 'Branding bearbeiten' : 'Edit branding & site settings' }}</a>
+            <div class="admin-actions">
+                <a class="admin-btn-link" href="/{{ lang }}/admin/settings">{{ de ? 'Branding bearbeiten' : 'Edit branding & site settings' }}</a>
+                <a class="admin-btn-link" href="/{{ lang }}/account/owner/appearance">{{ de ? 'Theme & Farben anpassen' : 'Customize theme & palettes' }}</a>
+            </div>
         </div>
 
     {% elseif section == 'settings' %}

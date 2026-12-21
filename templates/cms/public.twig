@@ -1,4 +1,4 @@
-{% extends 'themes/default/layout.twig' %}
+{% extends theme.layout|default('themes/default/layout.twig') %}
 {% block title %}{{ page.title }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <article class="admin-card article-reader" aria-labelledby="cms-page-title">
