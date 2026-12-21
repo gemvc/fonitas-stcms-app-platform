@@ -331,6 +331,8 @@ final class BrowserSetup
                 . '<p>Use a new empty MySQL 8.4 database, separate restricted runtime and migration users, and your Fonitas enrollment key.</p>';
             foreach ([
                 ['setup_token', 'Setup authorization', 'password', '', true],
+                ['installation_id', 'Fonitas installation UUID (for web_v1 license; leave empty for legacy)', 'text', '', false],
+                ['web_issuer', 'Fonitas web license issuer origin (optional, e.g. https://web-license.fonitas.com)', 'text', '', false],
                 ['enrollment_key', 'One-time enrollment key (leave empty for recovery)', 'password', '', false],
                 ['db_host', 'MySQL host', 'text', 'localhost', true],
                 ['db_port', 'MySQL port', 'text', '3306', true],

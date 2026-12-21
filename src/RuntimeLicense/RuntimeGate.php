@@ -28,7 +28,8 @@ final class RuntimeGate
         $protocol = Environment::value('FONITAS_LICENSE_PROTOCOL', $installationId !== '' ? RuntimeLicense::PROTOCOL_WEB_V1 : RuntimeLicense::PROTOCOL_LEGACY);
 
         if ($protocol === RuntimeLicense::PROTOCOL_WEB_V1) {
-            $authority = new WebLicenseAuthority($config, $installationId);
+            $webIssuer = Environment::value('FONITAS_WEB_ISSUER', '');
+            $authority = new WebLicenseAuthority($config, $installationId, $webIssuer !== '' ? $webIssuer : null);
             return new RuntimeLicense(
                 new StateStore($root, $directory),
                 $authority,

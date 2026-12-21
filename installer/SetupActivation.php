@@ -8,14 +8,13 @@ final class SetupActivation
 {
     public const FIELDS = ['action', 'setup_token', 'enrollment_key', 'db_host', 'db_port', 'db_name',
         'db_user', 'db_password', 'migration_user', 'migration_password', 'db_ssl_ca', 'mail_from', 'mailer_dsn'];
+    public const OPTIONAL_FIELDS = ['installation_id', 'web_issuer'];
 
     public static function validForm(#[\SensitiveParameter] array $form): bool
     {
         $keys = array_keys($form);
-        sort($keys);
-        $required = self::FIELDS;
-        sort($required);
-        if ($keys !== $required || ($form['action'] ?? '') !== 'activate') {
+        $allowed = array_merge(self::FIELDS, self::OPTIONAL_FIELDS);
+        if (array_diff(self::FIELDS, $keys) !== [] || array_diff($keys, $allowed) !== [] || ($form['action'] ?? '') !== 'activate') {
             return false;
         }
         foreach ($form as $value) {
@@ -23,7 +22,30 @@ final class SetupActivation
                 return false;
             }
         }
-        return ($form['enrollment_key'] === '' || preg_match('/\Afsh_e_[0-9a-f]{64}\z/', $form['enrollment_key']))
+        $installationId = $form['installation_id'] ?? '';
+        $webIssuer = $form['web_issuer'] ?? '';
+        $isWebV1 = $installationId !== '';
+        if ($isWebV1) {
+            if (preg_match('/\A[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z/', $installationId) !== 1) {
+                return false;
+            }
+            if ($webIssuer !== '') {
+                $parts = parse_url($webIssuer);
+                if (!is_array($parts) || ($parts['scheme'] ?? null) !== 'https'
+                    || !is_string($parts['host'] ?? null) || $parts['host'] === ''
+                    || isset($parts['port'], $parts['user'], $parts['pass'], $parts['path'], $parts['query'], $parts['fragment'])) {
+                    return false;
+                }
+            }
+            $validKey = $form['enrollment_key'] === '' || (trim($form['enrollment_key']) !== '' && strlen($form['enrollment_key']) <= 256);
+        } else {
+            if ($webIssuer !== '') {
+                return false;
+            }
+            $validKey = $form['enrollment_key'] === '' || preg_match('/\Afsh_e_[0-9a-f]{64}\z/', $form['enrollment_key']) === 1;
+        }
+
+        return $validKey
             && preg_match('/\A[a-zA-Z0-9.-]+\z/', $form['db_host'])
             && preg_match('/\A[0-9]{1,5}\z/', $form['db_port'])
             && (int) $form['db_port'] > 0 && (int) $form['db_port'] <= 65535
@@ -147,7 +169,7 @@ final class SetupActivation
         } elseif ($ca !== '') {
             throw new \RuntimeException('Clear CA path for Unix socket connection.');
         }
-        return [
+        $values = [
             'FONITAS_ENV' => 'production', 'APP_ENV' => 'production', 'DEFAULT_LANGUAGE' => 'en',
             'API_BASE_URL' => 'https://api.fonitas.com/api/v1', 'STCMS_AUTH_ENABLED' => 'false',
             'STCMS_SESSION_COOKIE_SECURE' => 'true', 'FONITAS_SELFHOSTED_FIXTURE' => 'false',
@@ -157,6 +179,14 @@ final class SetupActivation
             'FONITAS_RUNTIME_LICENSE_DIR' => $root . '/var/runtime-license',
             'FONITAS_BINDING_FILE' => $root . '/var/fonitas-binding.json',
         ];
+        if (($form['installation_id'] ?? '') !== '') {
+            $values['FONITAS_LICENSE_PROTOCOL'] = 'web_v1';
+            $values['FONITAS_INSTALLATION_ID'] = $form['installation_id'];
+            if (($form['web_issuer'] ?? '') !== '') {
+                $values['FONITAS_WEB_ISSUER'] = $form['web_issuer'];
+            }
+        }
+        return $values;
     }
 
     private static function identity(\PDO $pdo): array

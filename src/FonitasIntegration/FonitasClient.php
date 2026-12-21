@@ -136,9 +136,11 @@ final class FonitasClient
         throw new ContractError('Catalogue unavailable.');
     }
 
+    /** Stripe supplies an opaque hosted URL; only its exact trusted origin is a stable contract. */
     public static function validCheckoutUrl(mixed $url): bool
     {
         if (!is_string($url) || strlen($url) > 4096 || preg_match('/[\x00-\x20\x7f\\\\]/', $url)
+            || preg_match('#\Ahttps://checkout\.stripe\.com(?::443)?/#', $url) !== 1
             || !filter_var($url, FILTER_VALIDATE_URL)) {
             return false;
         }
@@ -146,7 +148,8 @@ final class FonitasClient
         return is_array($parts) && ($parts['scheme'] ?? null) === 'https'
             && ($parts['host'] ?? null) === 'checkout.stripe.com' && ($parts['port'] ?? 443) === 443
             && !isset($parts['user']) && !isset($parts['pass'])
-            && preg_match('#^/(?:c/)?pay/cs_[a-zA-Z0-9_]+$#D', $parts['path'] ?? '') === 1;
+            && ($parts['path'] ?? '') !== '' && $parts['path'] !== '/'
+            && !str_starts_with($parts['path'], '//');
     }
 
     public function checkout(Binding $binding, Offer $offer, string $email, #[\SensitiveParameter] string $key): CheckoutReceipt

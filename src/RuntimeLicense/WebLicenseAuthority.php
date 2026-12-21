@@ -15,18 +15,38 @@ use Fonitas\Platform\FonitasIntegration\{Identifiers, RemoteConfig};
  */
 final readonly class WebLicenseAuthority implements Authority
 {
+    private string $issuer;
+
     public function __construct(
         private RemoteConfig $config,
         private string $installationId,
+        ?string $issuer = null,
     ) {
         if (!Identifiers::uuid($installationId)) {
             throw new LicenseFailure();
         }
+        $resolved = $issuer !== null && trim($issuer) !== ''
+            ? rtrim(trim($issuer), '/')
+            : substr($this->config->base, 0, -strlen('/api/v1'));
+        if (!self::isValidIssuer($resolved)) {
+            throw new LicenseFailure();
+        }
+        $this->issuer = $resolved;
+    }
+
+    private static function isValidIssuer(string $issuer): bool
+    {
+        $parts = parse_url($issuer);
+        return is_array($parts)
+            && ($parts['scheme'] ?? null) === 'https'
+            && is_string($parts['host'] ?? null)
+            && $parts['host'] !== ''
+            && !isset($parts['port'], $parts['user'], $parts['pass'], $parts['path'], $parts['query'], $parts['fragment']);
     }
 
     public function issuer(): string
     {
-        return substr($this->config->base, 0, -strlen('/api/v1'));
+        return $this->issuer;
     }
 
     public function enroll(#[\SensitiveParameter] string $key, #[\SensitiveParameter] string $credential): string
