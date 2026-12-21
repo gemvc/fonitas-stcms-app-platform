@@ -33,6 +33,7 @@ final class Schema
         '019_admin_site_logo',
         '020_cms_pages',
         '021_site_appearance',
+        '022_app_showcase_and_releases',
     ];
 
     public function __construct(private readonly PDO $pdo, private readonly string $root)
@@ -87,6 +88,8 @@ final class Schema
         $this->pdo->query('SELECT id,message_id,recipient_email,language,attempts,available_at FROM contact_mail_jobs LIMIT 0');
         $this->pdo->query('SELECT id,slug,title_en,body_en,title_de,body_de,show_in_footer,sort_order,is_published,updated_by,created_at,updated_at FROM cms_pages LIMIT 0');
         $this->pdo->query('SELECT id,template_slug,color_palette,font_palette,brand_name,tagline FROM site_appearance LIMIT 0');
+        $this->pdo->query('SELECT id,slug,application_id,name,tagline_en,tagline_de,description_en,description_de,platforms,requirements_en,requirements_de,install_guide_en,install_guide_de,sort_order,is_published,created_by,created_at,updated_at FROM app_showcases LIMIT 0');
+        $this->pdo->query('SELECT id,showcase_id,version,release_date,platform,download_url,sha256,notes_en,notes_de,is_published,created_at FROM app_releases LIMIT 0');
         return true;
     }
 

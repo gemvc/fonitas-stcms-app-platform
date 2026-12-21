@@ -121,6 +121,7 @@ final class OnboardingChecklist
     {
         $total = 0;
         foreach ([
+            'SELECT COUNT(*) FROM app_showcases WHERE is_published = 1',
             'SELECT COUNT(*) FROM gallery_items WHERE is_published = 1',
             'SELECT COUNT(*) FROM help_articles WHERE is_published = 1',
             'SELECT COUNT(*) FROM cms_pages WHERE is_published = 1',

@@ -23,6 +23,7 @@
         {% if theme is defined and theme.tagline is defined and theme.tagline != '' %}<span class="brand-tagline">{{ theme.tagline }}</span>{% endif %}
     </div>
     <nav aria-label="{{ lang == 'de' ? 'Navigation und Sprache' : 'Navigation and language' }}">
+        <a href="/{{ lang }}/apps">{{ lang == 'de' ? 'Apps' : 'Apps' }}</a>
         <a href="/{{ lang }}/shop">{{ lang == 'de' ? 'Shop' : 'Store' }}</a>
         <a href="/{{ lang }}/gallery">{{ lang == 'de' ? 'Galerie' : 'Gallery' }}</a>
         <a href="/{{ lang }}/help">{{ lang == 'de' ? 'Hilfe' : 'Help' }}</a>
