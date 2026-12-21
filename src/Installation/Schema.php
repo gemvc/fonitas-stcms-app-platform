@@ -34,6 +34,7 @@ final class Schema
         '020_cms_pages',
         '021_site_appearance',
         '022_app_showcase_and_releases',
+        '023_email_templates_and_campaigns',
     ];
 
     public function __construct(private readonly PDO $pdo, private readonly string $root)
@@ -90,6 +91,10 @@ final class Schema
         $this->pdo->query('SELECT id,template_slug,color_palette,font_palette,brand_name,tagline FROM site_appearance LIMIT 0');
         $this->pdo->query('SELECT id,slug,application_id,name,tagline_en,tagline_de,description_en,description_de,platforms,requirements_en,requirements_de,install_guide_en,install_guide_de,sort_order,is_published,created_by,created_at,updated_at FROM app_showcases LIMIT 0');
         $this->pdo->query('SELECT id,showcase_id,version,release_date,platform,download_url,sha256,notes_en,notes_de,is_published,created_at FROM app_releases LIMIT 0');
+        $this->pdo->query('SELECT id,slug,name,category,subject_en,subject_de,headline_en,headline_de,body_en,body_de,cta_label_en,cta_label_de,cta_url,accent_color,updated_by,created_at,updated_at FROM marketing_email_templates LIMIT 0');
+        $this->pdo->query('SELECT id,template_id,title,language,subject,headline,body,cta_label,cta_url,accent_color,status,total_recipients,sent_count,failed_count,created_by,created_at FROM marketing_campaigns LIMIT 0');
+        $this->pdo->query('SELECT id,campaign_id,recipient_email,unsubscribe_token,attempts,available_at,sent_at,last_error FROM marketing_mail_jobs LIMIT 0');
+        $this->pdo->query('SELECT id,email,unsubscribed_at FROM marketing_unsubscribes LIMIT 0');
         return true;
     }
 

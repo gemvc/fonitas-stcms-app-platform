@@ -10,6 +10,7 @@ use Fonitas\Platform\Contact\ContactController;
 use Fonitas\Platform\Frontend\AppearanceController;
 use Fonitas\Platform\Gallery\GalleryController;
 use Fonitas\Platform\Help\HelpController;
+use Fonitas\Platform\Marketing\MarketingController;
 use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use Fonitas\Platform\Support\SupportController;
 use Fonitas\Platform\Identity\IdentityController;
@@ -41,6 +42,7 @@ if ($method !== 'GET' && $method !== 'HEAD'
         || HelpController::allowsPost($path)
         || ContactController::allowsPost($path)
         || CmsController::allowsPost($path)
+        || MarketingController::allowsPost($path)
     ))) {
     header('Allow: GET, HEAD');
     http_response_code(405);

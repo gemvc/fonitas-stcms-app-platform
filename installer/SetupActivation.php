@@ -182,7 +182,8 @@ final class SetupActivation
             'commerce_checkout_attempts', 'oem_purchase_grants', 'admin_site_settings', 'gallery_items',
             'support_tickets', 'support_messages', 'support_mail_jobs', 'help_articles',
             'contact_messages', 'contact_mail_jobs', 'cms_pages', 'site_appearance',
-            'app_showcases', 'app_releases'];
+            'app_showcases', 'app_releases', 'marketing_email_templates',
+            'marketing_campaigns', 'marketing_mail_jobs', 'marketing_unsubscribes'];
         if (array_diff($names, $allowed) !== [] || array_filter($tables, static fn ($row) => $row[1] !== 'BASE TABLE') !== []) {
             throw new \RuntimeException('Database contains unrelated objects.');
         }

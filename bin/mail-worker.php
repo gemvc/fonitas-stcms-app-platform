@@ -14,6 +14,9 @@ use Fonitas\Platform\Mail\MailConfiguration;
 use Fonitas\Platform\Contact\ContactMailer;
 use Fonitas\Platform\Contact\ContactMailQueue;
 use Fonitas\Platform\Contact\ContactRepository;
+use Fonitas\Platform\Marketing\MarketingMailer;
+use Fonitas\Platform\Marketing\MarketingMailQueue;
+use Fonitas\Platform\Marketing\MarketingRepository;
 use Fonitas\Platform\Support\SupportMailer;
 use Fonitas\Platform\Support\SupportMailQueue;
 use Fonitas\Platform\Support\TicketRepository;
@@ -42,6 +45,9 @@ try {
     $contactQueue = new ContactMailQueue($pdo);
     $contactMailer = new ContactMailer($mailConfig);
     $contacts = new ContactRepository($pdo);
+    $marketingQueue = new MarketingMailQueue($pdo);
+    $marketingMailer = new MarketingMailer($mailConfig);
+    $marketingRepo = new MarketingRepository($pdo);
     $brandName = (new SiteSettingsRepository($pdo))->load()->brandName;
     $count = 0;
     $failures = 0;
@@ -90,7 +96,22 @@ try {
             $contactQueue->finish($cjob, false);
         }
     }
-    $total = $count + $supportCount + $contactCount;
+    $marketingCount = 0;
+    while ($marketingCount < 50 && ($mjob = $marketingQueue->claim()) !== null) {
+        ++$marketingCount;
+        try {
+            $campaign = $marketingRepo->findCampaign((int) $mjob['campaign_id']);
+            if ($campaign !== null) {
+                $marketingMailer->send($campaign, (string) $mjob['recipient_email'], (string) $mjob['unsubscribe_token'], $brandName);
+            }
+            $marketingQueue->finish($mjob, true);
+        } catch (Throwable $error) {
+            ++$failures;
+            error_log('Marketing mail job failed: ' . get_class($error));
+            $marketingQueue->finish($mjob, false, get_class($error));
+        }
+    }
+    $total = $count + $supportCount + $contactCount + $marketingCount;
     fwrite(STDOUT, "Processed {$total} local mail requests ({$failures} failures).\n");
     exit($failures === 0 ? 0 : 1);
 } catch (Throwable $error) {

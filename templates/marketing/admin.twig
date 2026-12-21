@@ -1,0 +1,262 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    presets_seeded: 'Starter-Vorlagen (Danke, Sonderangebot, Release-Update) wurden hinzugefügt.',
+    presets_exist: 'Alle Starter-Vorlagen sind bereits vorhanden.',
+    template_saved: 'E-Mail-Vorlage wurde gespeichert.',
+    template_deleted: 'E-Mail-Vorlage wurde gelöscht.',
+    campaign_queued: 'Kampagne wurde in die lokale Versand-Warteschlange (mail-worker.php) eingestellt.',
+    invalid_template: 'Bitte prüfen Sie die Eingaben (Slug, Name, Betreff, Überschrift, Text, CTA-URL und Hex-Farbe).',
+    duplicate_slug: 'Dieser Vorlagen-Slug wird bereits verwendet.',
+    invalid_campaign: 'Bitte wählen Sie eine Vorlage und geben Sie einen gültigen Kampagnentitel ein.',
+    not_found: 'Eintrag nicht gefunden.'
+} : {
+    presets_seeded: 'Starter email templates (Thank You, Hot Offer, Release Update) have been added.',
+    presets_exist: 'All starter presets already exist.',
+    template_saved: 'Email template has been saved.',
+    template_deleted: 'Email template has been deleted.',
+    campaign_queued: 'Campaign has been queued for local SMTP delivery (bin/mail-worker.php).',
+    invalid_template: 'Please check your input (slug, name, subject, headline, body, optional CTA URL, and #RRGGBB color).',
+    duplicate_slug: 'This template slug is already in use.',
+    invalid_campaign: 'Please select a template and enter a valid campaign title.',
+    not_found: 'Entry not found.'
+} %}
+{% set cat_labels = de ? {
+    welcome: 'Willkommen', thank_you: 'Danke-E-Mail', offer: 'Sonderangebot / Hot Offer', announcement: 'Release / Neuigkeit', custom: 'Benutzerdefiniert'
+} : {
+    welcome: 'Welcome', thank_you: 'Thank-you email', offer: 'Hot offer / promotion', announcement: 'Release / announcement', custom: 'Custom'
+} %}
+{% block title %}{{ de ? 'E-Mail-Designer & Marketing' : 'Email designer & marketing' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="marketing-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="marketing-title">{{ de ? 'E-Mail-Designer & Marketing' : 'Email designer & marketing' }}</h1>
+            <p class="admin-subtitle">{{ de ? 'Gestalten Sie Danke-E-Mails, Sonderangebote und Produkt-Updates und versenden Sie sie direkt über Ihren eigenen Server.' : 'Design branded thank-you emails, hot offers, and release announcements and send them directly from your own host.' }}</p>
+        </div>
+        <form method="post" action="/{{ lang }}/admin/marketing/seed">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="admin-btn-link">{{ de ? 'Starter-Vorlagen laden' : 'Load starter templates' }}</button>
+        </form>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-kpi-grid">
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'Abonnierte Empfänger' : 'Subscribed recipients' }}</span>
+            <strong class="admin-kpi-value">{{ eligible_count }}</strong>
+            <small>{{ de ? 'Verifizierte lokale Konten' : 'Verified local accounts' }}</small>
+        </article>
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'Abgemeldet' : 'Unsubscribed' }}</span>
+            <strong class="admin-kpi-value">{{ unsubscribed_count }}</strong>
+            <small>{{ de ? 'Ein-Klick-Abmeldung aktiv' : 'One-click unsubscribe enforced' }}</small>
+        </article>
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'E-Mail-Vorlagen' : 'Email templates' }}</span>
+            <strong class="admin-kpi-value">{{ templates|length }}</strong>
+            <small>{{ de ? 'Zweisprachig EN / DE' : 'Bilingual EN / DE' }}</small>
+        </article>
+        <article class="admin-kpi">
+            <span class="admin-kpi-label">{{ de ? 'Kampagnen' : 'Campaigns' }}</span>
+            <strong class="admin-kpi-value">{{ campaigns|length }}</strong>
+            <small>{{ de ? 'Versand über lokalen Mail-Worker' : 'Delivered by local mail worker' }}</small>
+        </article>
+    </div>
+
+    <form class="admin-form" method="post" action="/{{ lang }}/admin/marketing">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if editing %}<input type="hidden" name="template_id" value="{{ editing.id }}">{% endif %}
+
+        <div class="admin-card">
+            <h2>{{ editing ? (de ? 'E-Mail-Vorlage bearbeiten' : 'Edit email template') : (de ? 'Neue E-Mail-Vorlage gestalten' : 'Design a new email template') }}</h2>
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="tpl_name">{{ de ? 'Vorlagenname' : 'Template name' }}</label>
+                    <input id="tpl_name" name="name" type="text" maxlength="120" required value="{{ editing.name|default('') }}">
+                </div>
+                <div class="admin-field">
+                    <label for="tpl_slug">{{ de ? 'Slug (z. B. hot-offer)' : 'Slug (e.g. hot-offer)' }}</label>
+                    <input id="tpl_slug" name="slug" type="text" maxlength="64" required value="{{ editing.slug|default('') }}">
+                </div>
+                <div class="admin-field">
+                    <label for="tpl_cat">{{ de ? 'Kategorie' : 'Category' }}</label>
+                    <select id="tpl_cat" name="category">
+                        {% for cat in categories %}
+                            <option value="{{ cat }}" {% if editing and editing.category == cat %}selected{% endif %}>{{ cat_labels[cat]|default(cat) }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="admin-field">
+                    <label for="tpl_accent">{{ de ? 'Akzentfarbe (#RRGGBB)' : 'Accent color (#RRGGBB)' }}</label>
+                    <input id="tpl_accent" name="accent_color" type="text" maxlength="7" required value="{{ editing.accent_color|default('#14526b') }}">
+                </div>
+            </div>
+
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="subject_en">{{ de ? 'Betreff (EN)' : 'Email subject (EN)' }}</label>
+                    <input id="subject_en" name="subject_en" type="text" maxlength="180" required value="{{ editing.subject_en|default('') }}">
+                </div>
+                <div class="admin-field">
+                    <label for="subject_de">{{ de ? 'Betreff (DE, optional)' : 'Email subject (DE, optional)' }}</label>
+                    <input id="subject_de" name="subject_de" type="text" maxlength="180" value="{{ editing.subject_de|default('') }}">
+                </div>
+            </div>
+
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="headline_en">{{ de ? 'Überschrift (EN)' : 'Headline (EN)' }}</label>
+                    <input id="headline_en" name="headline_en" type="text" maxlength="180" required value="{{ editing.headline_en|default('') }}">
+                </div>
+                <div class="admin-field">
+                    <label for="headline_de">{{ de ? 'Überschrift (DE, optional)' : 'Headline (DE, optional)' }}</label>
+                    <input id="headline_de" name="headline_de" type="text" maxlength="180" value="{{ editing.headline_de|default('') }}">
+                </div>
+            </div>
+
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="body_en">{{ de ? 'Nachrichtentext (EN)' : 'Message body (EN)' }}</label>
+                    <textarea id="body_en" name="body_en" rows="5" maxlength="10000" required>{{ editing.body_en|default('') }}</textarea>
+                </div>
+                <div class="admin-field">
+                    <label for="body_de">{{ de ? 'Nachrichtentext (DE, optional)' : 'Message body (DE, optional)' }}</label>
+                    <textarea id="body_de" name="body_de" rows="5" maxlength="10000">{{ editing.body_de|default('') }}</textarea>
+                </div>
+            </div>
+
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="cta_label_en">{{ de ? 'Button-Text (EN, optional)' : 'CTA button text (EN, optional)' }}</label>
+                    <input id="cta_label_en" name="cta_label_en" type="text" maxlength="80" value="{{ editing.cta_label_en|default('') }}">
+                </div>
+                <div class="admin-field">
+                    <label for="cta_label_de">{{ de ? 'Button-Text (DE, optional)' : 'CTA button text (DE, optional)' }}</label>
+                    <input id="cta_label_de" name="cta_label_de" type="text" maxlength="80" value="{{ editing.cta_label_de|default('') }}">
+                </div>
+                <div class="admin-field">
+                    <label for="cta_url">{{ de ? 'Button-Link (https://..., optional)' : 'CTA link (https://..., optional)' }}</label>
+                    <input id="cta_url" name="cta_url" type="url" maxlength="500" value="{{ editing.cta_url|default('') }}">
+                </div>
+            </div>
+
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ editing ? (de ? 'Vorlage aktualisieren' : 'Update template') : (de ? 'Vorlage speichern' : 'Save template') }}</button>
+                {% if editing %}<a class="admin-btn-link" href="/{{ lang }}/admin/marketing">{{ de ? 'Abbrechen' : 'Cancel' }}</a>{% endif %}
+            </div>
+        </div>
+    </form>
+
+    {% if templates|length > 0 %}
+        <div class="admin-card">
+            <h2>{{ de ? 'Kampagne an lokale Kunden senden' : 'Send campaign to local customers' }}</h2>
+            <p class="admin-hint">{{ de ? 'Jede E-Mail wird im Hintergrund über Ihren lokalen SMTP-Server zugestellt und enthält automatisch einen Abmeldelink.' : 'Every email is queued for background delivery through your local SMTP server and automatically includes a one-click unsubscribe link.' }}</p>
+            <form class="admin-form" method="post" action="/{{ lang }}/admin/marketing/campaign/send">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <div class="admin-field-row">
+                    <div class="admin-field">
+                        <label for="camp_tpl">{{ de ? 'E-Mail-Vorlage' : 'Email template' }}</label>
+                        <select id="camp_tpl" name="template_id" required>
+                            {% for tpl in templates %}
+                                <option value="{{ tpl.id }}">{{ tpl.name }} ({{ cat_labels[tpl.category]|default(tpl.category) }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="admin-field">
+                        <label for="camp_title">{{ de ? 'Kampagnentitel (intern)' : 'Campaign title (internal)' }}</label>
+                        <input id="camp_title" name="title" type="text" maxlength="160" required placeholder="{{ de ? 'z. B. Sommer-Rabatt 2026' : 'e.g. Summer Promo 2026' }}">
+                    </div>
+                    <div class="admin-field">
+                        <label for="camp_lang">{{ de ? 'Versandsprache' : 'Delivery language' }}</label>
+                        <select id="camp_lang" name="campaign_lang">
+                            <option value="en" {% if not de %}selected{% endif %}>English (EN)</option>
+                            <option value="de" {% if de %}selected{% endif %}>Deutsch (DE)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="admin-actions">
+                    <button type="submit" class="admin-btn-primary">
+                        {{ de ? 'Kampagne in Warteschlange stellen' : 'Queue campaign' }} ({{ eligible_count }})
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="admin-card">
+            <h2>{{ de ? 'Gespeicherte Vorlagen & Vorschau' : 'Saved templates & preview' }}</h2>
+            <div class="marketing-preview-grid">
+                {% for tpl in templates %}
+                    <article class="marketing-preview-card">
+                        <div class="marketing-preview-head">
+                            <span class="admin-badge admin-badge-customer">{{ cat_labels[tpl.category]|default(tpl.category) }}</span>
+                            <strong>{{ tpl.name }}</strong>
+                            <small class="admin-muted">{{ tpl.slug }}</small>
+                        </div>
+                        <div class="marketing-email-mock">
+                            <div class="marketing-mock-bar">{{ site.brand_name }}</div>
+                            <div class="marketing-mock-body">
+                                <p class="marketing-mock-subject"><strong>{{ de ? 'Betreff' : 'Subject' }}:</strong> {{ tpl.subject }}</p>
+                                <h3>{{ tpl.headline }}</h3>
+                                <p>{{ tpl.body|nl2br }}</p>
+                                {% if tpl.cta_label and tpl.cta_url %}
+                                    <p><span class="admin-btn-link">{{ tpl.cta_label }}</span></p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="admin-row-actions">
+                            <a class="admin-btn-link" href="/{{ lang }}/admin/marketing?edit={{ tpl.id }}">{{ de ? 'Bearbeiten' : 'Edit' }}</a>
+                            <form method="post" action="/{{ lang }}/admin/marketing/template/delete">
+                                <input type="hidden" name="csrf" value="{{ csrf }}">
+                                <input type="hidden" name="template_id" value="{{ tpl.id }}">
+                                <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
+                            </form>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+
+    {% if campaigns|length > 0 %}
+        <div class="admin-card">
+            <h2>{{ de ? 'Kampagnenverlauf' : 'Campaign history' }}</h2>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Titel' : 'Title' }}</th>
+                            <th>{{ de ? 'Sprache' : 'Lang' }}</th>
+                            <th>{{ de ? 'Status' : 'Status' }}</th>
+                            <th>{{ de ? 'Zugestellt / Gesamt' : 'Sent / Total' }}</th>
+                            <th>{{ de ? 'Fehler' : 'Failed' }}</th>
+                            <th>{{ de ? 'Erstellt' : 'Created' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in campaigns %}
+                            <tr>
+                                <td><strong>{{ c.title }}</strong><div class="admin-table-desc">{{ c.subject }}</div></td>
+                                <td>{{ c.language|upper }}</td>
+                                <td>
+                                    <span class="admin-badge {{ c.status == 'completed' ? 'admin-badge-ok' : 'admin-badge-pending' }}">
+                                        {{ c.status }}
+                                    </span>
+                                </td>
+                                <td>{{ c.sent_count }} / {{ c.total_recipients }}</td>
+                                <td>{{ c.failed_count }}</td>
+                                <td>{{ c.created_at }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

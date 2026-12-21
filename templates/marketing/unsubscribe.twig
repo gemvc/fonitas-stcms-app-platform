@@ -1,0 +1,27 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% block title %}{{ de ? 'Abmelden' : 'Unsubscribe' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="identity-panel">
+    <h1>{{ de ? 'Marketing-E-Mails abbestellen' : 'Unsubscribe from marketing emails' }}</h1>
+    {% if done %}
+        <p class="identity-notice" role="status">
+            {{ de ? 'Sie wurden erfolgreich von weiteren Marketing- und Angebots-E-Mails abgemeldet. Wichtige Konto- und Support-E-Mails bleiben davon unberührt.' : 'You have been unsubscribed from future marketing and promotional emails. Essential account and support emails are not affected.' }}
+        </p>
+    {% elseif invalid %}
+        <p class="identity-notice" role="status">
+            {{ de ? 'Dieser Abmeldelink ist ungültig oder abgelaufen.' : 'This unsubscribe link is invalid or no longer active.' }}
+        </p>
+    {% else %}
+        <p>{{ de ? 'Bestätigen Sie unten, um keine weiteren Angebots- oder News-E-Mails von dieser Website zu erhalten.' : 'Confirm below to stop receiving promotional or announcement emails from this site.' }}</p>
+        <form method="post" action="/{{ lang }}/unsubscribe">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            <button type="submit">{{ de ? 'Abmeldung bestätigen' : 'Confirm unsubscribe' }}</button>
+        </form>
+    {% endif %}
+    <nav class="identity-links">
+        <a href="/{{ lang }}/">{{ de ? 'Zur Startseite' : 'Back to homepage' }}</a>
+    </nav>
+</section>
+{% endblock %}
