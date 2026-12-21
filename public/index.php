@@ -8,6 +8,7 @@ use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Configuration\Environment;
 use Fonitas\Platform\Contact\ContactController;
 use Fonitas\Platform\Frontend\AppearanceController;
+use Fonitas\Platform\Frontend\ThemeStudioController;
 use Fonitas\Platform\Gallery\GalleryController;
 use Fonitas\Platform\Help\HelpController;
 use Fonitas\Platform\Marketing\MarketingController;
@@ -35,6 +36,7 @@ if ($method !== 'GET' && $method !== 'HEAD'
         || CommerceController::allowsPost($path)
         || LicenseController::allowsPost($path)
         || AppearanceController::allowsPost($path)
+        || ThemeStudioController::allowsPost($path)
         || AdminController::allowsPost($path)
         || AppShowcaseController::allowsPost($path)
         || GalleryController::allowsPost($path)

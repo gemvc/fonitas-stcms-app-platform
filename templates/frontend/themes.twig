@@ -1,0 +1,147 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    installed: 'Theme-Paket wurde sicher installiert.',
+    saved: 'Eigenes Theme wurde gespeichert.',
+    activated: 'Theme wurde als aktives Design festgelegt.',
+    deleted: 'Benutzerdefiniertes Theme wurde gelöscht.',
+    invalid_slug: 'Ungültiger Theme-Slug (nur Kleinbuchstaben, Ziffern und Bindestriche; "default" ist geschützt).',
+    invalid_zip: 'Bitte laden Sie eine gültige ZIP-Datei (max. 512 KB) hoch.',
+    unsafe_zip_entry: 'Unsicherer Pfad im ZIP-Archiv abgelehnt.',
+    disallowed_file: 'Nicht erlaubte Datei im ZIP (erlaubt sind nur theme.json, layout.twig und theme.css).',
+    invalid_layout: 'layout.twig fehlt, enthält ungültigen Code oder kein {% block content %}.',
+    invalid_css: 'Ungültiges CSS (kein @import, javascript: oder </style> erlaubt).',
+    invalid_manifest: 'Ungültige theme.json oder ungültiger Theme-Name.',
+    delete_failed: 'Das Standard-Theme kann nicht gelöscht werden.',
+    not_found: 'Theme nicht gefunden.',
+    write_failed: 'Theme konnte nicht gespeichert werden.'
+} : {
+    installed: 'Theme package has been installed safely.',
+    saved: 'Custom theme has been saved.',
+    activated: 'Theme is now active on your site.',
+    deleted: 'Custom theme has been deleted.',
+    invalid_slug: 'Invalid theme slug (lowercase letters, digits, and hyphens only; "default" is reserved).',
+    invalid_zip: 'Please upload a valid ZIP archive (max 512 KB).',
+    unsafe_zip_entry: 'Unsafe path inside ZIP archive rejected.',
+    disallowed_file: 'Disallowed file inside ZIP (only theme.json, layout.twig, and theme.css are permitted).',
+    invalid_layout: 'layout.twig is missing, contains forbidden tags, or lacks {% block content %}.',
+    invalid_css: 'Invalid custom CSS (@import, javascript:, and </style> are blocked).',
+    invalid_manifest: 'Invalid theme.json or theme name.',
+    delete_failed: 'The built-in default theme cannot be deleted.',
+    not_found: 'Theme not found.',
+    write_failed: 'Could not write theme files.'
+} %}
+{% block title %}{{ de ? 'Themes & Template-Builder' : 'Themes & template builder' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="themes-title">
+    <div class="admin-header">
+        <div>
+            <h1 id="themes-title">{{ de ? 'Themes & Template-Builder' : 'Themes & template builder' }}</h1>
+            <p class="admin-subtitle">{{ de ? 'Installieren Sie fertige Theme-Pakete (ZIP) oder gestalten und exportieren Sie Ihr eigenes Template direkt auf Ihrem Host.' : 'Install ready-made theme ZIP packages or build, customize, and export your own templates directly on your host.' }}</p>
+        </div>
+        <a class="admin-back" href="/{{ lang }}/account/owner/appearance">{{ de ? 'Farben & Schriften anpassen' : 'Color & font palettes' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Installierte Themes' : 'Installed themes' }}</h2>
+        <div class="apps-grid">
+            {% for tpl in installed %}
+                <article class="offer-card">
+                    <div class="apps-card-top">
+                        <h3>{{ tpl.name }}</h3>
+                        {% if tpl.slug == active_slug %}
+                            <span class="admin-badge admin-badge-ok">{{ de ? 'Aktiv' : 'Active' }}</span>
+                        {% endif %}
+                    </div>
+                    <p class="admin-muted"><code>{{ tpl.slug }}</code> · {{ tpl.category }}</p>
+                    {% if tpl.description %}<p>{{ tpl.description }}</p>{% endif %}
+                    <div class="admin-row-actions">
+                        {% if tpl.slug != active_slug %}
+                            <form method="post" action="/{{ lang }}/admin/themes/activate">
+                                <input type="hidden" name="csrf" value="{{ csrf }}">
+                                <input type="hidden" name="slug" value="{{ tpl.slug }}">
+                                <button type="submit" class="admin-btn-small">{{ de ? 'Aktivieren' : 'Activate' }}</button>
+                            </form>
+                        {% endif %}
+                        {% if tpl.slug != 'default' %}
+                            <a class="admin-btn-link" href="/{{ lang }}/admin/themes?edit={{ tpl.slug }}">{{ de ? 'Bearbeiten' : 'Edit' }}</a>
+                        {% endif %}
+                        <a class="admin-btn-link" href="/{{ lang }}/admin/themes/export/{{ tpl.slug }}">{{ de ? 'ZIP exportieren' : 'Export ZIP' }}</a>
+                        {% if tpl.slug != 'default' %}
+                            <form method="post" action="/{{ lang }}/admin/themes/delete">
+                                <input type="hidden" name="csrf" value="{{ csrf }}">
+                                <input type="hidden" name="slug" value="{{ tpl.slug }}">
+                                <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Theme-Paket installieren (ZIP)' : 'Install theme package (ZIP)' }}</h2>
+        <p class="admin-hint">{{ de ? 'Aus Sicherheitsgründen sind nur theme.json, layout.twig (mit {% block content %}) und theme.css erlaubt — niemals PHP-Dateien.' : 'For security, only theme.json, layout.twig (containing {% block content %}), and theme.css are allowed — never PHP files.' }}</p>
+        <form class="admin-form" method="post" enctype="multipart/form-data" action="/{{ lang }}/admin/themes/install">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="zip_slug">{{ de ? 'Ziel-Slug (z. B. my-brand)' : 'Target slug (e.g. my-brand)' }}</label>
+                    <input id="zip_slug" name="slug" type="text" maxlength="64" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*">
+                </div>
+                <div class="admin-field">
+                    <label for="theme_zip">{{ de ? 'Theme-ZIP-Datei (max. 512 KB)' : 'Theme ZIP file (max 512 KB)' }}</label>
+                    <input id="theme_zip" name="theme_zip" type="file" accept=".zip,application/zip" required>
+                </div>
+            </div>
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ de ? 'Theme installieren' : 'Install theme' }}</button>
+            </div>
+        </form>
+    </div>
+
+    <form class="admin-form" method="post" action="/{{ lang }}/admin/themes/save">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="admin-card">
+            <h2>{{ editing ? (de ? 'Eigenes Theme bearbeiten' : 'Edit custom theme') : (de ? 'Eigenes Theme erstellen (aus Standard klonen)' : 'Create custom theme (clone from Default)') }}</h2>
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="custom_slug">{{ de ? 'Theme-Slug' : 'Theme slug' }}</label>
+                    <input id="custom_slug" name="slug" type="text" maxlength="64" required value="{{ editing.slug|default('') }}" placeholder="my-studio-theme">
+                </div>
+                <div class="admin-field">
+                    <label for="custom_name">{{ de ? 'Anzeigename' : 'Display name' }}</label>
+                    <input id="custom_name" name="name" type="text" maxlength="80" required value="{{ editing.name|default('') }}" placeholder="My Studio Theme">
+                </div>
+                <div class="admin-field">
+                    <label for="custom_cat">{{ de ? 'Kategorie' : 'Category' }}</label>
+                    <input id="custom_cat" name="category" type="text" maxlength="40" value="{{ editing.category|default('Custom') }}">
+                </div>
+            </div>
+            <div class="admin-field">
+                <label for="custom_desc">{{ de ? 'Beschreibung (optional)' : 'Description (optional)' }}</label>
+                <input id="custom_desc" name="description" type="text" maxlength="200" value="{{ editing.description|default('') }}">
+            </div>
+            <div class="admin-field">
+                <label for="custom_css">{{ de ? 'Benutzerdefiniertes CSS (theme.css — überschreibt --fn-* Variablen & Stile)' : 'Custom CSS (theme.css — override --fn-* variables & styles)' }}</label>
+                <textarea id="custom_css" name="custom_css" rows="7" maxlength="65536" placeholder=":root { --fn-primary: #0f766e; }">{{ editing.css|default('') }}</textarea>
+            </div>
+            <div class="admin-field">
+                <label for="layout_twig">{{ de ? 'layout.twig (leer lassen, um das Standard-Layout zu klonen)' : 'layout.twig (leave empty to clone the default layout)' }}</label>
+                <textarea id="layout_twig" name="layout_twig" rows="10" maxlength="131072">{{ editing.layout|default('') }}</textarea>
+            </div>
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ editing ? (de ? 'Theme aktualisieren' : 'Update theme') : (de ? 'Theme erstellen' : 'Create theme') }}</button>
+                {% if editing %}<a class="admin-btn-link" href="/{{ lang }}/admin/themes">{{ de ? 'Abbrechen' : 'Cancel' }}</a>{% endif %}
+            </div>
+        </div>
+    </form>
+</section>
+{% endblock %}

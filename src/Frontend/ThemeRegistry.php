@@ -63,12 +63,14 @@ final class ThemeRegistry
                         continue;
                     }
                     $meta = self::readMetadata($dir . '/theme.json', $entry);
+                    $cssFile = $dir . '/theme.css';
                     $found[$entry] = [
                         'slug' => $entry,
                         'name' => $meta['name'],
                         'category' => $meta['category'],
                         'description' => $meta['description'],
                         'layout' => 'themes/' . $entry . '/layout.twig',
+                        'has_custom_css' => is_file($cssFile) && !is_link($cssFile),
                     ];
                 }
             }
@@ -80,6 +82,7 @@ final class ThemeRegistry
                 'category' => 'General',
                 'description' => 'Clean modular starter theme.',
                 'layout' => 'themes/default/layout.twig',
+                'has_custom_css' => false,
             ];
         }
         ksort($found, SORT_STRING);
