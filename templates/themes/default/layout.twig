@@ -10,6 +10,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{{ active_brand }}{% endblock %}</title>
     {{ vite_assets() }}
+    {% if theme is defined and theme.custom_css_url %}
+        <link rel="stylesheet" href="{{ theme.custom_css_url }}">
+    {% endif %}
 </head>
 <body class="theme-{{ site.theme|default('ocean')|e('html_attr') }}">
 <header class="site-header">

@@ -52,9 +52,13 @@ final readonly class AppearanceSettings
         $color = $registry->hasColorPalette($this->colorPalette) ? $this->colorPalette : self::DEFAULT_COLOR_PALETTE;
         $font = $registry->hasFontPalette($this->fontPalette) ? $this->fontPalette : self::DEFAULT_FONT_PALETTE;
 
+        $meta = $registry->templates()[$template] ?? null;
+        $hasCustomCss = is_array($meta) && ($meta['has_custom_css'] ?? false) === true;
+
         return [
             'template' => $template,
             'layout' => $registry->layoutFor($template),
+            'custom_css_url' => $hasCustomCss ? '/media/theme/' . $template . '.css' : null,
             'color_palette' => $color,
             'font_palette' => $font,
             'brand_name' => $this->brandName !== '' ? $this->brandName : self::DEFAULT_BRAND_NAME,

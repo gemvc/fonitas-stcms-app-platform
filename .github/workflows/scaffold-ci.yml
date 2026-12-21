@@ -22,9 +22,9 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: curl, pdo_mysql, session, sodium
+          extensions: curl, pdo_mysql, session, sodium, zip
           tools: composer:v2
-      - run: find src public bin config -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: find src public bin config tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: composer validate --no-check-publish
       - run: composer install --no-interaction --no-plugins --no-scripts
       - run: composer check-platform-reqs
@@ -39,5 +39,6 @@ jobs:
       - run: php tests/help-contact-cms-unit.php
       - run: php tests/apps-unit.php
       - run: php tests/marketing-unit.php
+      - run: php tests/theme-studio-unit.php
       - run: composer audit --locked
       - run: bash tests/http-smoke.sh
