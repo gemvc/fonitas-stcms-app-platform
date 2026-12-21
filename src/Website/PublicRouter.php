@@ -6,6 +6,7 @@ namespace Fonitas\Platform\Website;
 
 use Fonitas\Platform\Administration\AdminController;
 use Fonitas\Platform\Administration\SiteSettingsRepository;
+use Fonitas\Platform\Apps\AppShowcaseController;
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Contact\ContactController;
 use Fonitas\Platform\Frontend\{AppearanceController, ThemeContext};
@@ -33,6 +34,10 @@ final class PublicRouter extends MultilingualRouter
         $appearanceLang = AppearanceController::route($path);
         if ($appearanceLang !== null && in_array($appearanceLang, $this->publicLanguages, true)) {
             return (new AppearanceController($this->root))->handle($request, $app, $appearanceLang);
+        }
+        $apps = AppShowcaseController::route($path);
+        if ($apps !== null && in_array($apps[0], $this->publicLanguages, true)) {
+            return (new AppShowcaseController($this->root))->handle($request, $app, $apps[0], $apps[1], $apps[2]);
         }
         $gallery = GalleryController::route($path);
         if ($gallery !== null && ($gallery[1] === 'media' || in_array($gallery[0], $this->publicLanguages, true))) {

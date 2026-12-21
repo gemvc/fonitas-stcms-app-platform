@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fonitas\Platform\Administration\AdminController;
+use Fonitas\Platform\Apps\AppShowcaseController;
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Configuration\Environment;
 use Fonitas\Platform\Contact\ContactController;
@@ -34,6 +35,7 @@ if ($method !== 'GET' && $method !== 'HEAD'
         || LicenseController::allowsPost($path)
         || AppearanceController::allowsPost($path)
         || AdminController::allowsPost($path)
+        || AppShowcaseController::allowsPost($path)
         || GalleryController::allowsPost($path)
         || SupportController::allowsPost($path)
         || HelpController::allowsPost($path)

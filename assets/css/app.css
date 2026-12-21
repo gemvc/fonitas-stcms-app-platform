@@ -208,3 +208,32 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
     .onboarding-item { align-items: flex-start; }
     .help-search input { min-width: 0; width: 100%; }
 }
+
+/* Host-Side App Showcase & Releases (M2) */
+.apps-shell { display: grid; gap: 1.5rem; }
+.apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; }
+.apps-card { display: flex; flex-direction: column; gap: .85rem; }
+.apps-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.apps-card-top h2 { margin: 0; font-size: 1.3rem; }
+.apps-card-top h2 a { text-decoration: none; }
+.apps-card-top h2 a:hover { text-decoration: underline; }
+.apps-hero-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+.apps-hero-head h1 { font-size: clamp(1.9rem, 4.5vw, 2.8rem); margin: .4rem 0 .35rem; max-width: none; }
+.apps-tagline { margin: 0; font-size: 1.05rem; color: var(--fn-muted); }
+.apps-cta-btn { display: inline-block; text-decoration: none; font-weight: 700; }
+.apps-platform-list { list-style: none; margin: .75rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .45rem; }
+.apps-platform-badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: var(--fn-surface-alt); color: var(--fn-primary); border: 1px solid var(--fn-border); }
+.apps-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; }
+.apps-release-list { display: grid; gap: 1rem; }
+.apps-release-card { padding: 1rem 1.15rem; border: 1px solid var(--fn-border); border-radius: .75rem; background: var(--fn-bg); display: grid; gap: .6rem; }
+.apps-release-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.apps-release-title { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.apps-release-title time { font-size: .85rem; color: var(--fn-muted); }
+.apps-sha { margin: 0; font-size: .82rem; color: var(--fn-muted); overflow-wrap: anywhere; }
+.apps-docs-list { margin: 0; padding-left: 1.25rem; display: grid; gap: .4rem; }
+.apps-checkbox-grid { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; padding: .5rem 0; }
+.apps-admin-item { padding: 1rem 0; border-bottom: 1px solid var(--fn-border); display: grid; gap: .75rem; }
+.apps-admin-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.apps-admin-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem; }
+.apps-admin-head h3 { margin: 0 0 .2rem; }
+.apps-admin-head p { margin: 0; }
