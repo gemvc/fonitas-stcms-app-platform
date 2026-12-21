@@ -212,7 +212,7 @@ final class CentralApiClient
      */
     public function listApplications(CentralSession $session, ?CentralSessionStore $store = null): array
     {
-        $res = $this->authenticatedRequest($session, 'GET', '/applications', null, $store);
+        $res = $this->authenticatedRequest($session, 'GET', '/applications?page=1&per_page=100', null, $store);
         $rows = is_array($res['data']) ? $res['data'] : [];
         $items = [];
         foreach ($rows as $row) {
