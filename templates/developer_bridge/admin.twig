@@ -1,0 +1,177 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% block title %}{{ de ? 'Fonitas Entwickler-Workspace' : 'Fonitas Developer Workspace' }} — {{ site.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <div class="admin-head">
+        <div>
+            <h1>{{ de ? 'Fonitas Entwickler-Workspace' : 'Fonitas Developer Workspace' }}</h1>
+            <p class="muted">{{ de
+                ? 'Verbinden Sie Ihr zentrales Fonitas-Entwicklerkonto, um Organisationen, App-Registrierungen, QA, Store-Publishing, Finanzen und Support direkt aus diesem Panel zu steuern.'
+                : 'Connect your central Fonitas developer account to manage organizations, app registrations, QA, store publishing, finance, and Fonitas support directly from this panel.' }}</p>
+        </div>
+    </div>
+
+    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
+
+    {% if notice %}
+        {% set is_ok = notice in ['connected', 'org_updated', 'disconnected', 'mfa_cancelled'] %}
+        <div class="alert {{ is_ok ? 'alert-success' : (notice == 'mfa_required' ? 'alert-info' : 'alert-error') }}" role="status">
+            {% if notice == 'connected' %}
+                {{ de ? 'Zentrales Fonitas-Konto erfolgreich verbunden.' : 'Central Fonitas developer account connected.' }}
+            {% elseif notice == 'org_updated' %}
+                {{ de ? 'Aktive Organisation aktualisiert.' : 'Active organization updated.' }}
+            {% elseif notice == 'disconnected' %}
+                {{ de ? 'Verbindung zum zentralen Fonitas-Konto getrennt.' : 'Disconnected from central Fonitas account.' }}
+            {% elseif notice == 'mfa_required' %}
+                {{ de ? 'Zwei-Faktor-Authentifizierung erforderlich. Bitte geben Sie den 6-stelligen Code ein.' : 'Two-factor authentication required. Please enter your 6-digit authenticator code.' }}
+            {% elseif notice == 'mfa_cancelled' %}
+                {{ de ? '2FA-Anmeldung abgebrochen.' : '2FA sign-in cancelled.' }}
+            {% elseif notice == 'mfa_expired' %}
+                {{ de ? '2FA-Sitzung abgelaufen. Bitte melden Sie sich erneut an.' : '2FA challenge expired. Please sign in again.' }}
+            {% elseif notice == 'invalid_credentials' %}
+                {{ de ? 'Ungültige Fonitas E-Mail-Adresse oder falsches Passwort.' : 'Invalid Fonitas email or password.' }}
+            {% elseif notice == 'invalid_mfa' %}
+                {{ de ? 'Ungültiger oder abgelaufener 6-stelliger Authenticator-Code.' : 'Invalid or expired 6-digit authenticator code.' }}
+            {% elseif notice == 'session_expired' %}
+                {{ de ? 'Die zentrale Fonitas-Sitzung ist abgelaufen. Bitte erneut anmelden.' : 'Central Fonitas session expired. Please sign in again.' }}
+            {% elseif notice == 'rate_limited' %}
+                {{ de ? 'Zu viele Anfragen an Fonitas. Bitte warten Sie einen Moment.' : 'Too many requests to Fonitas. Please wait a moment and try again.' }}
+            {% elseif notice == 'csrf_invalid' %}
+                {{ de ? 'Sicherheits-Token ungültig. Bitte versuchen Sie es erneut.' : 'Invalid security token. Please try again.' }}
+            {% elseif notice == 'validation_failed' %}
+                {{ de ? 'Bitte prüfen Sie Ihre Eingaben.' : 'Please check your input values.' }}
+            {% elseif notice == 'config_error' %}
+                {{ de ? 'Zentrale API-Konfiguration ungültig.' : 'Central API configuration is invalid.' }}
+            {% else %}
+                {{ de ? 'Die zentrale Fonitas-API ist derzeit nicht erreichbar.' : 'The central Fonitas API is currently unavailable.' }}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if central %}
+        <section class="panel-card">
+            <div class="admin-head">
+                <div>
+                    <h2>{{ de ? 'Verbundenes Fonitas-Konto' : 'Connected Fonitas Account' }}</h2>
+                    <p class="muted">
+                        <strong>{{ central.display_name }}</strong> ({{ central.email }})
+                        · {{ de ? 'Verbunden seit' : 'Connected at' }}: <code>{{ central.connected_at }}</code>
+                    </p>
+                </div>
+                <form method="post" action="/{{ lang }}/admin/fonitas/disconnect">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'Trennen' : 'Disconnect' }}</button>
+                </form>
+            </div>
+
+            {% if organizations|length > 0 %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/organization" class="form-grid">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <label>
+                        <span>{{ de ? 'Aktive Organisation' : 'Active Organization' }}</span>
+                        <select name="organization_id" required>
+                            {% for org in organizations %}
+                                <option value="{{ org.id }}" {% if central.organization_id == org.id %}selected{% endif %}>
+                                    {{ org.display_name }}{% if org.country_code %} ({{ org.country_code }}){% endif %} — {{ org.status }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">{{ de ? 'Organisation wechseln' : 'Switch organization' }}</button>
+                    </div>
+                </form>
+            {% else %}
+                <p class="muted">{{ de ? 'Noch keine Organisation in diesem Fonitas-Konto gefunden.' : 'No organization found on this Fonitas account yet.' }}</p>
+            {% endif %}
+        </section>
+
+        <section class="panel-card">
+            <h2>{{ de ? 'Zentrale Anwendungen auf Fonitas' : 'Central Applications on Fonitas' }} ({{ applications|length }})</h2>
+            {% if applications|length > 0 %}
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>{{ de ? 'Name' : 'Name' }}</th>
+                                <th>Slug</th>
+                                <th>Status</th>
+                                <th>Application ID</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in applications %}
+                                <tr>
+                                    <td><strong>{{ item.name }}</strong></td>
+                                    <td><code>{{ item.slug ?: '—' }}</code></td>
+                                    <td><span class="badge">{{ item.status }}</span></td>
+                                    <td><code>{{ item.id }}</code></td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="muted">{{ de
+                    ? 'Noch keine zentralen Anwendungen für diese Organisation vorhanden.'
+                    : 'No central applications found for this organization yet.' }}</p>
+            {% endif %}
+        </section>
+
+        <section class="panel-card">
+            <h2>{{ de ? 'Zentrale Workspace-Module (Roadmap)' : 'Central Workspace Modules (Roadmap)' }}</h2>
+            <p class="muted">{{ de
+                ? 'Diese Verbindung dient als sichere Basis für die nächsten Meilensteine: App-Erstellung & Binaries (M6), QA-Tests (M7), Store-Publishing für Apple/Google/Microsoft (M8), Finanzen & Abrechnungen (M9) sowie Fonitas-Marketing & Support (M10).'
+                : 'This secure bridge powers the upcoming central workflows: App Creation & Binaries (M6), QA Testing Requests (M7), Store Publishing for Apple/Google/Microsoft (M8), Finance & Payouts (M9), and Fonitas Marketing & Support (M10).' }}</p>
+        </section>
+    {% elseif pending_mfa %}
+        <section class="panel-card">
+            <h2>{{ de ? 'Zwei-Faktor-Verifizierung (TOTP)' : 'Two-Factor Verification (TOTP)' }}</h2>
+            <p class="muted">{{ de
+                ? 'Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App für'
+                : 'Enter the 6-digit code from your authenticator app for' }} <strong>{{ pending_mfa.email }}</strong>.</p>
+            <form method="post" action="/{{ lang }}/admin/fonitas/mfa" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? '6-stelliger Code' : '6-digit code' }}</span>
+                    <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="123456">
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Verifizieren & verbinden' : 'Verify & connect' }}</button>
+                </div>
+            </form>
+            <form method="post" action="/{{ lang }}/admin/fonitas/mfa-cancel" class="form-actions">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <button type="submit" class="btn btn-secondary">{{ de ? 'Abbrechen' : 'Cancel' }}</button>
+            </form>
+        </section>
+    {% else %}
+        <section class="panel-card">
+            <h2>{{ de ? 'Mit Fonitas Entwicklerkonto verbinden' : 'Connect Fonitas Developer Account' }}</h2>
+            <p class="muted">{{ de
+                ? 'Ihre Zugangsdaten werden nur zur einmaligen Anmeldung an die zentrale Fonitas-API gesendet und niemals lokal gespeichert. Sitzungs-Tokens bleiben streng serverseitig (0600).'
+                : 'Your credentials are sent only to the central Fonitas API for sign-in and are never stored locally. Session tokens stay strictly server-side (0600).' }}</p>
+            <form method="post" action="/{{ lang }}/admin/fonitas/login" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? 'Fonitas E-Mail' : 'Fonitas Email' }}</span>
+                    <input type="email" name="email" required autocomplete="username" placeholder="developer@example.com">
+                </label>
+                <label>
+                    <span>{{ de ? 'Passwort' : 'Password' }}</span>
+                    <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="current-password">
+                </label>
+                <label>
+                    <span>{{ de ? 'Tenant-Slug (Standard: fonitas)' : 'Tenant Slug (default: fonitas)' }}</span>
+                    <input type="text" name="tenant_slug" value="fonitas" pattern="[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?" required>
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Mit Fonitas verbinden' : 'Connect to Fonitas' }}</button>
+                </div>
+            </form>
+        </section>
+    {% endif %}
+</div>
+{% endblock %}

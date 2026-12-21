@@ -9,6 +9,7 @@ use Fonitas\Platform\Administration\SiteSettingsRepository;
 use Fonitas\Platform\Apps\AppShowcaseController;
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Contact\ContactController;
+use Fonitas\Platform\DeveloperBridge\DeveloperBridgeController;
 use Fonitas\Platform\Frontend\{AppearanceController, ThemeContext, ThemeStudioController};
 use Fonitas\Platform\Gallery\GalleryController;
 use Fonitas\Platform\Help\HelpController;
@@ -47,6 +48,10 @@ final class PublicRouter extends MultilingualRouter
         $marketing = MarketingController::route($path);
         if ($marketing !== null && in_array($marketing[0], $this->publicLanguages, true)) {
             return (new MarketingController($this->root))->handle($request, $app, $marketing[0], $marketing[1]);
+        }
+        $developerBridge = DeveloperBridgeController::route($path);
+        if ($developerBridge !== null && in_array($developerBridge[0], $this->publicLanguages, true)) {
+            return (new DeveloperBridgeController($this->root))->handle($request, $app, $developerBridge[0], $developerBridge[1]);
         }
         $gallery = GalleryController::route($path);
         if ($gallery !== null && ($gallery[1] === 'media' || in_array($gallery[0], $this->publicLanguages, true))) {

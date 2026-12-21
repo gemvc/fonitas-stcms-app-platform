@@ -1,0 +1,355 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fonitas\Platform\DeveloperBridge;
+
+use Fonitas\Platform\FonitasIntegration\Identifiers;
+use Fonitas\Platform\FonitasIntegration\RemoteConfig;
+use Gemvc\Http\Client\HttpClient;
+use Gemvc\Http\Client\HttpResponse;
+use Gemvc\Stcms\Core\ApiClient;
+use Gemvc\Stcms\Core\ApiException;
+
+/**
+ * Reusable typed client for the central Fonitas Developer API (/api/v1/*).
+ * Authenticates via /auth/login (+ optional /auth/mfa/verify), sends
+ * Authorization: Bearer <jwt> on API calls, and rotates tokens transparently
+ * via POST /auth/refresh when an access JWT expires.
+ */
+final class CentralApiClient
+{
+    public const ACCESS_COOKIE = 'fonitas_access_token';
+    public const REFRESH_COOKIE = 'fonitas_refresh_token';
+
+    private readonly ApiClient $api;
+
+    public function __construct(
+        private readonly RemoteConfig $config,
+        ?ApiClient $api = null,
+    ) {
+        $this->api = $api ?? new ApiClient($config->base, (new HttpClient())->setTimeouts(5, 15), 2097152, 65536);
+    }
+
+    public function login(
+        int $ownerAccountId,
+        string $email,
+        #[\SensitiveParameter] string $password,
+        string $tenantSlug = 'fonitas',
+    ): CentralLoginResult {
+        $email = trim($email);
+        $tenantSlug = strtolower(trim($tenantSlug));
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false
+            || strlen($password) < 8 || strlen($password) > 128
+            || !preg_match('/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/D', $tenantSlug)) {
+            throw new CentralBridgeError('validation_failed', 'Please enter a valid Fonitas email and password.', 422);
+        }
+
+        $response = $this->send('POST', '/auth/login', [
+            'Accept' => 'application/json',
+            'Content-Type' => 'application/json',
+            'Origin' => $this->config->origin,
+        ], [
+            'tenant_slug' => $tenantSlug,
+            'email' => $email,
+            'password' => $password,
+        ]);
+
+        if ($response->statusCode !== 200) {
+            throw $this->mapError($response->statusCode, 'login');
+        }
+
+        $payload = $this->decodeJson($response);
+        $data = $payload['data'] ?? null;
+        if (!is_array($data)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid central login response.', 502);
+        }
+
+        if (($data['mfa_required'] ?? false) === true) {
+            $challenge = $data['challenge_token'] ?? null;
+            if (!is_string($challenge) || strlen($challenge) !== 64) {
+                throw new CentralBridgeError('invalid_response', 'Invalid central MFA challenge.', 502);
+            }
+            return CentralLoginResult::mfaChallenge($email, $challenge);
+        }
+
+        $tokens = $this->extractAuthCookies($response);
+        $session = $this->buildSessionFromUser($ownerAccountId, $data, $tokens['access'], $tokens['refresh'], $email);
+        return CentralLoginResult::authenticated($session);
+    }
+
+    public function verifyMfa(
+        int $ownerAccountId,
+        string $email,
+        #[\SensitiveParameter] string $challengeToken,
+        string $code,
+    ): CentralSession {
+        $code = trim($code);
+        if (strlen($challengeToken) !== 64 || !preg_match('/^[0-9]{6}$/D', $code)) {
+            throw new CentralBridgeError('validation_failed', 'Please enter a valid 6-digit authenticator code.', 422);
+        }
+
+        $response = $this->send('POST', '/auth/mfa/verify', [
+            'Accept' => 'application/json',
+            'Content-Type' => 'application/json',
+            'Origin' => $this->config->origin,
+        ], [
+            'token' => $challengeToken,
+            'code' => $code,
+        ]);
+
+        if ($response->statusCode !== 200) {
+            throw $this->mapError($response->statusCode, 'mfa');
+        }
+
+        $payload = $this->decodeJson($response);
+        $data = $payload['data'] ?? null;
+        if (!is_array($data)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid central MFA verification response.', 502);
+        }
+
+        $tokens = $this->extractAuthCookies($response);
+        return $this->buildSessionFromUser($ownerAccountId, $data, $tokens['access'], $tokens['refresh'], $email);
+    }
+
+    public function refresh(CentralSession $session): CentralSession
+    {
+        $response = $this->send('POST', '/auth/refresh', [
+            'Accept' => 'application/json',
+            'Origin' => $this->config->origin,
+            'Cookie' => self::REFRESH_COOKIE . '=' . $session->refreshToken,
+        ]);
+
+        if ($response->statusCode !== 200) {
+            throw new CentralBridgeError('session_expired', 'Central Fonitas session expired. Please sign in again.', $response->statusCode);
+        }
+
+        $tokens = $this->extractAuthCookies($response);
+        return $session->withTokens($tokens['access'], $tokens['refresh']);
+    }
+
+    public function logout(CentralSession $session): void
+    {
+        try {
+            $this->send('POST', '/auth/logout', [
+                'Accept' => 'application/json',
+                'Origin' => $this->config->origin,
+                'Authorization' => 'Bearer ' . $session->accessToken,
+                'Cookie' => self::REFRESH_COOKIE . '=' . $session->refreshToken,
+            ]);
+        } catch (CentralBridgeError) {
+            // Best-effort upstream revocation; local session is always cleared.
+        }
+    }
+
+    /**
+     * Execute an authenticated JSON request against the central Fonitas API.
+     * Automatically refreshes the access token once on HTTP 401.
+     *
+     * @param array<string, mixed>|null $body
+     * @return array{data: mixed, meta: array<string, mixed>, session: CentralSession, status: int}
+     */
+    public function authenticatedRequest(
+        CentralSession $session,
+        string $method,
+        string $endpoint,
+        ?array $body = null,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $active = $session;
+        $response = $this->sendAuthenticated($active, $method, $endpoint, $body);
+
+        if ($response->statusCode === 401) {
+            $active = $this->refresh($active);
+            $store?->save($active);
+            $response = $this->sendAuthenticated($active, $method, $endpoint, $body);
+        }
+
+        if ($response->statusCode === 204) {
+            return ['data' => null, 'meta' => [], 'session' => $active, 'status' => 204];
+        }
+        if ($response->statusCode < 200 || $response->statusCode >= 300) {
+            throw $this->mapError($response->statusCode, 'api');
+        }
+
+        $payload = $this->decodeJson($response);
+        return [
+            'data' => $payload['data'] ?? null,
+            'meta' => is_array($payload['meta'] ?? null) ? $payload['meta'] : [],
+            'session' => $active,
+            'status' => $response->statusCode,
+        ];
+    }
+
+    /**
+     * @return array{items: list<array{id: string, display_name: string, legal_name: string, type: string, country_code: string, status: string}>, session: CentralSession}
+     */
+    public function listOrganizations(CentralSession $session, ?CentralSessionStore $store = null): array
+    {
+        $res = $this->authenticatedRequest($session, 'GET', '/organizations?page=1&per_page=100', null, $store);
+        $rows = is_array($res['data']) ? $res['data'] : [];
+        $items = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || !Identifiers::uuid($row['public_id'] ?? null)) {
+                continue;
+            }
+            $items[] = [
+                'id' => (string) $row['public_id'],
+                'display_name' => is_string($row['display_name'] ?? null) && $row['display_name'] !== ''
+                    ? $row['display_name']
+                    : (is_string($row['legal_name'] ?? null) ? $row['legal_name'] : 'Organization'),
+                'legal_name' => is_string($row['legal_name'] ?? null) ? $row['legal_name'] : '',
+                'type' => is_string($row['type'] ?? null) ? $row['type'] : '',
+                'country_code' => is_string($row['country_code'] ?? null) ? $row['country_code'] : '',
+                'status' => is_string($row['status'] ?? null) ? $row['status'] : 'ACTIVE',
+            ];
+        }
+        return ['items' => $items, 'session' => $res['session']];
+    }
+
+    /**
+     * @return array{items: list<array{id: string, organization_id: string, name: string, slug: string, status: string, risk_level: string}>, session: CentralSession}
+     */
+    public function listApplications(CentralSession $session, ?CentralSessionStore $store = null): array
+    {
+        $res = $this->authenticatedRequest($session, 'GET', '/applications', null, $store);
+        $rows = is_array($res['data']) ? $res['data'] : [];
+        $items = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $id = $row['id'] ?? $row['public_id'] ?? null;
+            if (!Identifiers::uuid($id)) {
+                continue;
+            }
+            $items[] = [
+                'id' => (string) $id,
+                'organization_id' => is_string($row['organization_id'] ?? null) ? $row['organization_id'] : '',
+                'name' => is_string($row['name'] ?? null) ? $row['name'] : 'Untitled',
+                'slug' => is_string($row['slug'] ?? null) ? $row['slug'] : '',
+                'status' => is_string($row['status'] ?? null) ? $row['status'] : 'DRAFT',
+                'risk_level' => is_string($row['risk_level'] ?? null) ? $row['risk_level'] : '',
+            ];
+        }
+        return ['items' => $items, 'session' => $res['session']];
+    }
+
+    /** @param array<string, mixed>|null $body */
+    private function sendAuthenticated(CentralSession $session, string $method, string $endpoint, ?array $body): HttpResponse
+    {
+        $headers = [
+            'Accept' => 'application/json',
+            'Origin' => $this->config->origin,
+            'Authorization' => 'Bearer ' . $session->accessToken,
+        ];
+        if ($body !== null) {
+            $headers['Content-Type'] = 'application/json';
+        }
+        return $this->send($method, $endpoint, $headers, $body);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, mixed>|null $body
+     */
+    private function send(string $method, string $endpoint, array $headers, ?array $body = null): HttpResponse
+    {
+        try {
+            $encoded = $body === null ? null : json_encode($body, JSON_THROW_ON_ERROR);
+            return $this->api->request($method, $endpoint, $headers, $encoded);
+        } catch (ApiException|\JsonException) {
+            throw new CentralBridgeError('unavailable', 'Central Fonitas API is currently unreachable.', 503);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function decodeJson(HttpResponse $response): array
+    {
+        if (!preg_match('#^application/json(?:\s*;\s*charset=[a-zA-Z0-9_-]+)?$#iD', $response->header('Content-Type') ?? '')) {
+            throw new CentralBridgeError('invalid_response', 'Unexpected central API response format.', 502);
+        }
+        try {
+            $decoded = json_decode($response->body, true, 32, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new CentralBridgeError('invalid_response', 'Malformed JSON from central API.', 502);
+        }
+        if (!is_array($decoded)) {
+            throw new CentralBridgeError('invalid_response', 'Unexpected central API payload.', 502);
+        }
+        return $decoded;
+    }
+
+    /** @return array{access: string, refresh: string} */
+    private function extractAuthCookies(HttpResponse $response): array
+    {
+        $access = null;
+        $refresh = null;
+        foreach ($response->headerValues('set-cookie') as $cookieHeader) {
+            $firstSegment = trim(explode(';', $cookieHeader, 2)[0]);
+            $eq = strpos($firstSegment, '=');
+            if ($eq === false) {
+                continue;
+            }
+            $name = trim(substr($firstSegment, 0, $eq));
+            $value = trim(substr($firstSegment, $eq + 1));
+            if ($name === self::ACCESS_COOKIE && $value !== '') {
+                $access = $value;
+            } elseif ($name === self::REFRESH_COOKIE && $value !== '') {
+                $refresh = $value;
+            }
+        }
+        if ($access === null || $refresh === null) {
+            throw new CentralBridgeError('invalid_response', 'Central authentication did not return session tokens.', 502);
+        }
+        return ['access' => $access, 'refresh' => $refresh];
+    }
+
+    /** @param array<string, mixed> $user */
+    private function buildSessionFromUser(
+        int $ownerAccountId,
+        array $user,
+        #[\SensitiveParameter] string $accessToken,
+        #[\SensitiveParameter] string $refreshToken,
+        string $fallbackEmail,
+    ): CentralSession {
+        $userId = is_string($user['public_id'] ?? null) ? $user['public_id'] : '';
+        $displayName = is_string($user['display_name'] ?? null) && trim($user['display_name']) !== ''
+            ? trim($user['display_name'])
+            : $fallbackEmail;
+        $primaryEmail = is_array($user['primary_email'] ?? null) && is_string($user['primary_email']['email'] ?? null)
+            ? $user['primary_email']['email']
+            : $fallbackEmail;
+
+        return new CentralSession(
+            $ownerAccountId,
+            $this->config->base,
+            $accessToken,
+            $refreshToken,
+            $userId,
+            $primaryEmail,
+            $displayName,
+            null,
+            null,
+            gmdate('Y-m-d\TH:i:s\Z'),
+        );
+    }
+
+    private function mapError(int $status, string $context): CentralBridgeError
+    {
+        return match ($status) {
+            401 => new CentralBridgeError(
+                $context === 'login' ? 'invalid_credentials' : ($context === 'mfa' ? 'invalid_mfa' : 'session_expired'),
+                $context === 'login'
+                    ? 'Invalid Fonitas email or password.'
+                    : ($context === 'mfa' ? 'Invalid or expired authenticator code.' : 'Central Fonitas session expired. Please sign in again.'),
+                401
+            ),
+            403 => new CentralBridgeError('forbidden', 'Your Fonitas account does not have permission for this action.', 403),
+            404 => new CentralBridgeError('not_found', 'Requested central resource was not found.', 404),
+            422 => new CentralBridgeError('validation_failed', 'Central API rejected the submitted values.', 422),
+            429 => new CentralBridgeError('rate_limited', 'Too many requests to Fonitas. Please wait a moment and try again.', 429),
+            default => new CentralBridgeError('unavailable', 'Central Fonitas API returned an unexpected error.', $status),
+        };
+    }
+}
