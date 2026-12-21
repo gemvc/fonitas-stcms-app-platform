@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b8fddbc909e4c868a0222da2d551d940",
+    "content-hash": "49b745f88d871a1eb0804c8bbd8cf221",
     "packages": [
         {
             "name": "doctrine/lexer",
@@ -149,6 +149,29 @@
             ],
             "time": "2026-11-22T16:52:20+00:00",
             "published-time": "2026-11-22T22:05:57+00:00"
+        },
+        {
+            "name": "fonitas/web-license",
+            "version": "1.0.0",
+            "dist": {
+                "type": "zip",
+                "url": "https://github.com/gemvc/fonitas-web-license-php/archive/refs/tags/v1.0.0.zip"
+            },
+            "require": {
+                "ext-curl": "*",
+                "ext-json": "*",
+                "ext-sodium": "*",
+                "php": "^8.3"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Fonitas\\WebLicense\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ]
         },
         {
             "name": "gemvc/http-client",
