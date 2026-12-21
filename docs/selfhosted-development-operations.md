@@ -119,6 +119,8 @@ The source [example configuration](../.env.example) lists defaults. The browser 
 | MAIL_FROM | locally authorized sender |
 | MAILER_DSN | smtps:// with credentials percent-encoded as needed |
 | FONITAS_RUNTIME_LICENSE_DIR | absolute private mode-0700 directory writable by PHP, default project/var/runtime-license |
+| FONITAS_LICENSE_PROTOCOL | `web_v1` (official `fonitas-web-license` v1; auto-selected when `FONITAS_INSTALLATION_ID` is set) or `legacy` |
+| FONITAS_INSTALLATION_ID | installation UUID required for `fonitas-web-license` v1 (`/license/web/{activate,refresh,deactivate}`) |
 | FONITAS_BINDING_FILE | separate absolute private OEM binding file, default project/var/fonitas-binding.json |
 | FONITAS_SELFHOSTED_FIXTURE | false in production; development loopback test bypass only |
 

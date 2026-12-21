@@ -19,22 +19,24 @@
 
 ## Milestones (Focused, One PR per Milestone)
 
-### Part 1 — 100% Host-Side Developer Platform Capabilities
-1. **M1 — Quick-Start Onboarding & Unified Theme UI:**
+### Part 1 — 100% Host-Side Developer Platform Capabilities (Completed & Merged)
+1. **M1 — Quick-Start Onboarding & Unified Theme UI (`MERGED`, PR #26):**
    - Guided 5-step Post-Install Onboarding Checklist in Owner Dashboard (`/{lang}/admin`).
    - Full Theme Engine (`ThemeContext` + `--fn-*` tokens) unification across all 12 admin & public module templates and responsive polish.
-2. **M2 — App Showcase, Install Guides, Platforms & Local Releases:**
+2. **M2 — App Showcase, Install Guides, Platforms & Local Releases (`MERGED`, PR #27):**
    - Dedicated per-app product pages (`/{lang}/apps/{slug}`) with description, supported platforms, system requirements, installation steps, app-scoped gallery, local changelog/releases, and pricing/plans.
-3. **M3 — Email Template Designer & Local Marketing Campaigns:**
-   - Visual/structured Email Template Editor (`/{lang}/admin/email-templates`) for welcome/thank-you emails, release announcements, and hot offers (EN/DE, branded with developer's logo & colors).
-   - Local customer campaign & newsletter broadcaster via `bin/mail-worker.php` with unsubscribe compliance and delivery logs.
-4. **M4 — Theme Installer & Custom Template Builder:**
+3. **M3 — Email Template Designer & Local Marketing Campaigns (`MERGED`, PR #28):**
+   - Visual/structured Email Template Editor (`/{lang}/admin/marketing`) for welcome/thank-you emails, release announcements, and hot offers (EN/DE, branded with developer's logo & colors).
+   - Local customer campaign & newsletter broadcaster via `bin/mail-worker.php` with unsubscribe compliance (`/{lang}/unsubscribe`) and delivery logs.
+4. **M4 — Theme Installer & Custom Template Builder (`MERGED`, PR #29):**
    - Safe ZIP Theme Installer (`/{lang}/admin/themes`) allowing Twig + CSS + `theme.json` only (no arbitrary PHP execution).
    - Built-in Theme Studio to clone `default`, customize colors/fonts/header/footer/CSS variables, live preview, and export ZIP.
+- **Official `fonitas-web-license` v1 Runtime Protocol (`MERGED`, PR #31):**
+  - Adopted `fonitas-web-license` v1 (`SELFHOSTED_PLATFORM`, `/api/v1/license/web/{activate,refresh,deactivate}`, `alg: Ed25519`, `typ: fonitas-web-license+jwt`, `aud: fonitas-web-platform`) verified in CI against official conformance vectors (`tests/fixtures/web-license/`).
 
 ### Part 2 — Central Bottleneck Integrations (Consuming Existing `symfony_fonitas` APIs)
-5. **M5 — Developer Central Workspace Bridge:**
-   - Owner-only pairing/sign-in to existing `/organizations/developer-panel-sign-in` and `/developer-panels/session` endpoints.
+5. **M5 — Developer Central Workspace Bridge (`IN REVIEW`, PR #30):**
+   - Owner-only central Fonitas sign-in (`/{lang}/admin/fonitas`) via `/api/v1/auth/login` + 2FA (`/auth/mfa/verify`), automatic `/auth/refresh` token rotation in private `0600` server storage, organization selector (`/organizations`), and central applications view (`/applications`).
 6. **M6 — App Creation, Binary Uploads & Pricing/Plans/Discounts:**
    - Create/edit apps (`/applications`, `/icon`, `/cover`, `/submit`), upload version artifacts (`/versions`, `/artifacts/upload`), and configure sales offers/discounts (`/commercial/sales-matrix`, `/sales-offers/activate`, `/gallery/listings`).
 7. **M7 — App QA Testing Requests:**
