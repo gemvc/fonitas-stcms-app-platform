@@ -172,10 +172,82 @@ try {
     $check(!str_contains($rawBindFile, $rawTok) && str_contains($rawBindFile, 'enc:v1:'), 'BindingStore encrypts installation token on disk');
     $loadedBind = $bindStore->load($remoteCfg, $appUuid);
     $check($loadedBind !== null && $loadedBind->token === $rawTok, 'BindingStore decrypts installation token transparently');
+
+    // 7. Zero-downtime KeyRotator: rotate from K1/plaintext -> K2 across DB + private files
+    $k2 = DataCipher::generateKey();
+    $cipherRotate = DataCipher::fromBase64($k2, $key1);
+    $cipherK2Only = DataCipher::fromBase64($k2);
+
+    $check($cipherRotate->needsRotation('legacy-plain') === true, 'needsRotation true for legacy plaintext');
+    $k1Enc = $cipher1->encrypt('secret', 'ctx');
+    $check($cipherRotate->needsRotation($k1Enc) === true, 'needsRotation true for previous key');
+    $k2Enc = $cipherRotate->reencrypt($k1Enc, 'ctx');
+    $check(is_string($k2Enc) && $cipherRotate->needsRotation($k2Enc) === false, 'reencrypt produces active-key ciphertext');
+    $check($cipherRotate->reencrypt($k2Enc, 'ctx') === null, 'reencrypt is idempotent on active-key ciphertext');
+    $check($cipherK2Only->decrypt($k2Enc, 'ctx') === 'secret', 're-encrypted value decrypts with K2 alone');
+
+    $rotPdo = new PDO('sqlite::memory:');
+    $rotPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $rotPdo->exec('CREATE TABLE oem_purchase_grants (id INTEGER PRIMARY KEY, customer_id INTEGER, application_id TEXT, license_id TEXT, grant_token TEXT)');
+    $rotPdo->exec('CREATE TABLE contact_messages (id INTEGER PRIMARY KEY, sender_name TEXT, sender_email TEXT, subject TEXT, message TEXT)');
+    $rotPdo->exec('CREATE TABLE support_tickets (id INTEGER PRIMARY KEY, customer_id INTEGER, subject TEXT)');
+    $rotPdo->exec('CREATE TABLE support_messages (id INTEGER PRIMARY KEY, ticket_id INTEGER, body TEXT)');
+
+    $licUuid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    $rotPdo->prepare('INSERT INTO oem_purchase_grants VALUES (1, 7, ?, ?, ?)')->execute([$appUuid, $licUuid, 'legacy-grant-plain']);
+    $rotPdo->prepare('INSERT INTO contact_messages VALUES (1, ?, ?, ?, ?)')->execute([
+        $cipher1->encrypt('Alice', 'contact_messages:sender_name'),
+        $cipher1->encrypt('alice@example.com', 'contact_messages:sender_email'),
+        'Plain Subject',
+        $cipher1->encrypt('Hello K1', 'contact_messages:message'),
+    ]);
+    $rotPdo->prepare('INSERT INTO support_tickets VALUES (1, 9, ?)')->execute([$cipher1->encrypt('Billing issue', 'support_tickets:subject:9')]);
+    $rotPdo->prepare('INSERT INTO support_messages VALUES (1, 1, ?)')->execute([$cipher1->encrypt('Body under K1', 'support_messages:body:1')]);
+
+    $rotator = new \Fonitas\Platform\Security\KeyRotator($cipherRotate);
+    $dry = $rotator->rotateDatabase($rotPdo, true);
+    $check($dry['oem_purchase_grants']['rotated'] === 1 && $dry['contact_messages']['rotated'] === 1
+        && $dry['support_tickets']['rotated'] === 1 && $dry['support_messages']['rotated'] === 1, 'KeyRotator dry-run reports all 4 tables');
+    $stillPlain = (string) $rotPdo->query('SELECT grant_token FROM oem_purchase_grants WHERE id = 1')->fetchColumn();
+    $check($stillPlain === 'legacy-grant-plain', 'KeyRotator dry-run does not modify database');
+
+    $real = $rotator->rotateDatabase($rotPdo, false);
+    $check($real['oem_purchase_grants']['rotated'] === 1 && $real['support_messages']['rotated'] === 1, 'KeyRotator rotates database rows');
+    $second = $rotator->rotateDatabase($rotPdo, false);
+    $check($second['oem_purchase_grants']['rotated'] === 0 && $second['oem_purchase_grants']['skipped'] === 1
+        && $second['contact_messages']['rotated'] === 0 && $second['support_tickets']['rotated'] === 0
+        && $second['support_messages']['rotated'] === 0, 'KeyRotator DB pass is 100% idempotent');
+
+    $rotatedGrant = (string) $rotPdo->query('SELECT grant_token FROM oem_purchase_grants WHERE id = 1')->fetchColumn();
+    $check($cipherK2Only->decrypt($rotatedGrant, 'oem_purchase_grants:grant_token:7:' . $appUuid . ':' . $licUuid) === 'legacy-grant-plain', 'Rotated DB grant decrypts with K2 alone');
+    $rotatedBody = (string) $rotPdo->query('SELECT body FROM support_messages WHERE id = 1')->fetchColumn();
+    $check($cipherK2Only->decrypt($rotatedBody, 'support_messages:body:1') === 'Body under K1', 'Rotated DB support message decrypts with K2 alone');
+
+    // Rotate private files (central session + panel staff + binding)
+    rename($tmpDir . '/var/dev-session.json', $tmpDir . '/var/developer-central-session.json');
+    rename($tmpDir . '/var/binding.json', $tmpDir . '/var/fonitas-binding.json');
+    $_ENV['FONITAS_BINDING_FILE'] = $tmpDir . '/var/fonitas-binding.json';
+    $panelStoreK1 = new \Fonitas\Platform\PanelAuth\PanelSessionStore($tmpDir, $tmpDir . '/var/panel-staff-sessions.json', $cipher1);
+    $slotId = str_repeat('b', 64);
+    $panelStoreK1->save($slotId, 'eyJhbGciOiJFZDI1NTE5In0.payload.sig', ['kty' => 'OKP'], time() + 3600);
+
+    $fileReport = $rotator->rotateFiles($tmpDir, false);
+    $check($fileReport['central_sessions']['rotated'] === 2 && $fileReport['panel_staff_sessions']['rotated'] === 1 && $fileReport['bindings']['rotated'] === 1, 'KeyRotator rotates all private token files');
+    $fileSecond = $rotator->rotateFiles($tmpDir, false);
+    $check($fileSecond['central_sessions']['rotated'] === 0 && $fileSecond['panel_staff_sessions']['rotated'] === 0 && $fileSecond['bindings']['rotated'] === 0, 'KeyRotator file pass is 100% idempotent');
+
+    $panelStoreK2 = new \Fonitas\Platform\PanelAuth\PanelSessionStore($tmpDir, $tmpDir . '/var/panel-staff-sessions.json', $cipherK2Only);
+    $loadedPanel = $panelStoreK2->load($slotId);
+    $check($loadedPanel !== null && $loadedPanel['assertion'] === 'eyJhbGciOiJFZDI1NTE5In0.payload.sig', 'Rotated panel-staff-sessions.json decrypts with K2 alone');
 } finally {
     @unlink($tmpDir . '/var/dev-session.json');
     @unlink($tmpDir . '/var/dev-session.json.lock');
+    @unlink($tmpDir . '/var/developer-central-session.json');
+    @unlink($tmpDir . '/var/developer-central-session.json.lock');
+    @unlink($tmpDir . '/var/panel-staff-sessions.json');
+    @unlink($tmpDir . '/var/panel-staff-sessions.json.lock');
     @unlink($tmpDir . '/var/binding.json');
+    @unlink($tmpDir . '/var/fonitas-binding.json');
     @rmdir($tmpDir . '/var');
     @rmdir($tmpDir . '/public');
     @rmdir($tmpDir);
