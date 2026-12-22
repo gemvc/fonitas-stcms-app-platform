@@ -204,9 +204,10 @@ final class ThemeStudioController
         if (!is_string($css)) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }
-        $etag = '"' . hash('sha256', $css) . '"';
-        $ifNoneMatch = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
-        if ($ifNoneMatch !== '' && $ifNoneMatch === $etag) {
+        $etagToken = hash('sha256', $css);
+        $etag = '"' . $etagToken . '"';
+        $ifNoneMatch = (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '');
+        if (\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($etagToken, $ifNoneMatch)) {
             return new Response('', 304, ['ETag' => $etag, 'Cache-Control' => 'public, max-age=3600']);
         }
         return new Response($css, 200, [

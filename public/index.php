@@ -25,6 +25,7 @@ use Fonitas\Platform\Mail\MailConfiguration;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
 use Fonitas\Platform\Website\AssetManifest;
+use Fonitas\Platform\Website\HttpCache;
 use Fonitas\Platform\Website\PublicRouter;
 use Gemvc\Stcms\Core\Bootstrap;
 
@@ -34,6 +35,9 @@ require $root . '/vendor/autoload.php';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 header('Cache-Control: no-store');
+foreach (HttpCache::securityHeaders() as $headerName => $headerValue) {
+    header($headerName . ': ' . $headerValue);
+}
 if ($method !== 'GET' && $method !== 'HEAD'
     && !($method === 'POST' && is_string($path) && (
         IdentityController::allowsPost($path)

@@ -155,24 +155,29 @@ final class GalleryController
     {
         $account = $session->current();
         $isOwner = $account !== null && $account->role === Role::Owner;
-        $media = $repo->findImage($itemId, $isOwner);
-        if ($media === null) {
+        $meta = $repo->findImageMeta($itemId, $isOwner);
+        if ($meta === null) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }
-        $etag = '"' . $media['etag'] . '"';
-        $ifNoneMatch = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
-        $cacheControl = $media['published'] ? 'public, max-age=86400' : 'private, no-store';
-        if ($ifNoneMatch !== '' && $ifNoneMatch === $etag) {
+        $etag = '"' . $meta['etag'] . '"';
+        $ifNoneMatch = (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '');
+        $cacheControl = $meta['published'] ? 'public, max-age=86400' : 'private, no-store';
+        if (\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($meta['etag'], $ifNoneMatch)) {
             return new Response('', 304, [
                 'ETag' => $etag,
                 'Cache-Control' => $cacheControl,
             ]);
         }
+        $media = $repo->findImage($itemId, $isOwner);
+        if ($media === null) {
+            return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
+        }
+        $etag = '"' . $media['etag'] . '"';
         return new Response($media['data'], 200, [
             'Content-Type' => $media['mime'],
             'Content-Length' => (string) strlen($media['data']),
             'ETag' => $etag,
-            'Cache-Control' => $cacheControl,
+            'Cache-Control' => $media['published'] ? 'public, max-age=86400' : 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
