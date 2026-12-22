@@ -159,6 +159,35 @@ try {
     ok(!$clockRuntime->check(NOW + 4, true), 'wall-clock cutoff during request cannot be bypassed');
     foreach (glob($root . '/clock-test/*') ?: [] as $file) { unlink($file); }
     rmdir($root . '/clock-test');
+
+    // PERF-02: lock-free fast path, 300s throttled heartbeat, and non-blocking contention.
+    mkdir($root . '/perf-test', 0700);
+    $perfStore = new StateStore($root, $root . '/perf-test');
+    $perfFixture = new Fixture();
+    $perfRuntime = new RuntimeLicense($perfStore, $perfFixture, ISSUER, ORIGIN);
+    ok($perfRuntime->enroll(KEY, NOW), 'perf-test enrollment');
+    // Hold an exclusive lock in a separate file descriptor to simulate another concurrent worker.
+    $externalLock = fopen($root . '/perf-test/runtime.json.lock', 'c+b');
+    ok(is_resource($externalLock) && flock($externalLock, LOCK_EX | LOCK_NB), 'external exclusive lock acquired');
+    try {
+        // Fast path must succeed lock-free even while LOCK_EX is held by another worker, with 0 disk writes inside 300s.
+        ok($perfRuntime->check(NOW + 10) === true, 'lock-free fast path succeeds under concurrent LOCK_EX');
+        ok($perfStore->read()['last_seen'] === NOW, 'no disk write inside HEARTBEAT_INTERVAL_SECONDS');
+        // Heartbeat due (>= 300s) must skip non-blocking write cleanly without hanging when lock is busy.
+        ok($perfRuntime->check(NOW + RuntimeLicense::HEARTBEAT_INTERVAL_SECONDS) === true, 'heartbeat skips non-blocking write when lock is busy');
+        ok($perfStore->read()['last_seen'] === NOW, 'busy lock prevented heartbeat write without blocking request');
+    } finally {
+        flock($externalLock, LOCK_UN);
+        fclose($externalLock);
+    }
+    // Once lock is free, heartbeat persists last_seen cleanly.
+    ok($perfRuntime->check(NOW + RuntimeLicense::HEARTBEAT_INTERVAL_SECONDS) === true, 'heartbeat persists when lock is free');
+    ok($perfStore->read()['last_seen'] === NOW + RuntimeLicense::HEARTBEAT_INTERVAL_SECONDS, 'last_seen updated after heartbeat interval');
+    // Clock rollback below persisted heartbeat immediately fails closed.
+    ok($perfRuntime->check(NOW + RuntimeLicense::HEARTBEAT_INTERVAL_SECONDS - 1) === false, 'clock rollback below persisted heartbeat fails closed');
+    foreach (glob($root . '/perf-test/*') ?: [] as $file) { unlink($file); }
+    rmdir($root . '/perf-test');
+
     rejected(fn () => new StateStore($root,$root.'/public'), 'public state directory rejected');
     chmod($root . '/private/runtime.json', 0644);
     rejected(fn () => $store->locked(fn () => $store->read()), 'world-readable state rejected');

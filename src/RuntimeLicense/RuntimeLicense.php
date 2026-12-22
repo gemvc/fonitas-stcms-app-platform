@@ -11,6 +11,9 @@ final readonly class RuntimeLicense
     public const PROTOCOL_LEGACY = 'legacy';
     public const PROTOCOL_WEB_V1 = 'web_v1';
 
+    /** Minimum interval (seconds) between non-blocking last_seen heartbeat writes during valid operation. */
+    public const HEARTBEAT_INTERVAL_SECONDS = 300;
+
     public function __construct(
         private StateStore $store,
         private Authority $authority,
@@ -36,6 +39,32 @@ final readonly class RuntimeLicense
     /** Production use supplies wall-clock time; tests supply deterministic times. */
     public function check(int $now, bool $force = false): bool
     {
+        // Fast path: lock-free atomic read + Ed25519 verification when no refresh or state transition is due.
+        // StateStore::write() uses atomic rename(), so concurrent readers always observe a complete state snapshot.
+        if (!$force) {
+            $observed = $this->clock === null ? $now : ($this->clock)();
+            if ($observed < $now) {
+                return false;
+            }
+            $state = $this->store->read();
+            if ($state !== null
+                && $this->matches($state, $observed)
+                && $state['credential'] !== null
+                && ($state['deactivating'] ?? false) !== true
+                && !$state['denied']
+                && !$state['pending']
+                && $observed < $state['next_attempt']) {
+                $claims = $this->cached($state, $observed);
+                if ($claims !== null && $this->isValid($claims, $observed)) {
+                    if ($observed - $state['last_seen'] >= self::HEARTBEAT_INTERVAL_SECONDS) {
+                        $this->persistHeartbeat($observed);
+                    }
+                    return true;
+                }
+            }
+        }
+
+        // Slow path: blocking LOCK_EX for forced checks, refreshes, expiry/denial persistence, or clock-rollback guards.
         return $this->store->locked(function () use ($now, $force): bool {
             $observed = $this->clock === null ? $now : ($this->clock)();
             if ($observed < $now) {
@@ -211,6 +240,22 @@ final readonly class RuntimeLicense
             $state['deactivating'] = false;
             $this->store->write($state);
             return true;
+        });
+    }
+
+    /**
+     * Advance last_seen under a non-blocking lock; skips silently if another worker holds the lock.
+     */
+    private function persistHeartbeat(int $observed): void
+    {
+        $this->store->tryLocked(function () use ($observed): void {
+            $latest = $this->store->read();
+            if ($latest !== null
+                && $this->matches($latest, $observed)
+                && $observed - $latest['last_seen'] >= self::HEARTBEAT_INTERVAL_SECONDS) {
+                $latest['last_seen'] = $observed;
+                $this->store->write($latest);
+            }
         });
     }
 

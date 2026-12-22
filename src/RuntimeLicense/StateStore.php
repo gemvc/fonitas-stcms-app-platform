@@ -23,6 +23,20 @@ final class StateStore
 
     public function locked(callable $operation): mixed
     {
+        return $this->withLock($operation, false);
+    }
+
+    /**
+     * Execute $operation under an exclusive non-blocking lock (LOCK_EX | LOCK_NB).
+     * Returns null immediately without blocking if another worker holds the lock.
+     */
+    public function tryLocked(callable $operation): mixed
+    {
+        return $this->withLock($operation, true);
+    }
+
+    private function withLock(callable $operation, bool $nonBlocking): mixed
+    {
         $path = $this->path . '.lock';
         if (is_link($path)) {
             throw new LicenseFailure();
@@ -38,7 +52,14 @@ final class StateStore
         }
         try {
             $stat = fstat($file);
-            if (!is_array($stat) || ($stat['mode'] & 0170077) !== 0100000 || !flock($file, LOCK_EX)) {
+            if (!is_array($stat) || ($stat['mode'] & 0170077) !== 0100000) {
+                throw new LicenseFailure();
+            }
+            $flags = $nonBlocking ? (LOCK_EX | LOCK_NB) : LOCK_EX;
+            if (!flock($file, $flags)) {
+                if ($nonBlocking) {
+                    return null;
+                }
                 throw new LicenseFailure();
             }
             return $operation();
