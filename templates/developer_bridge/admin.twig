@@ -42,6 +42,8 @@
                 {{ de ? 'Sicherheits-Token ungültig. Bitte versuchen Sie es erneut.' : 'Invalid security token. Please try again.' }}
             {% elseif notice == 'validation_failed' %}
                 {{ de ? 'Bitte prüfen Sie Ihre Eingaben.' : 'Please check your input values.' }}
+            {% elseif notice == 'no_organization' %}
+                {{ de ? 'Bitte wählen Sie zuerst eine aktive Organisation aus.' : 'Please select an active organization first.' }}
             {% elseif notice == 'config_error' %}
                 {{ de ? 'Zentrale API-Konfiguration ungültig.' : 'Central API configuration is invalid.' }}
             {% else %}
@@ -89,7 +91,12 @@
         </section>
 
         <section class="panel-card">
-            <h2>{{ de ? 'Zentrale Anwendungen auf Fonitas' : 'Central Applications on Fonitas' }} ({{ applications|length }})</h2>
+            <div class="admin-head">
+                <h2>{{ de ? 'Zentrale Anwendungen auf Fonitas' : 'Central Applications on Fonitas' }} ({{ applications|length }})</h2>
+                {% if central.organization_id %}
+                    <a href="/{{ lang }}/admin/fonitas/apps/new" class="btn btn-primary">{{ de ? '+ Neue zentrale App' : '+ Create Central App' }}</a>
+                {% endif %}
+            </div>
             {% if applications|length > 0 %}
                 <div class="table-wrap">
                     <table class="data-table">
@@ -99,6 +106,7 @@
                                 <th>Slug</th>
                                 <th>Status</th>
                                 <th>Application ID</th>
+                                <th>{{ de ? 'Aktion' : 'Action' }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -108,6 +116,7 @@
                                     <td><code>{{ item.slug ?: '—' }}</code></td>
                                     <td><span class="badge">{{ item.status }}</span></td>
                                     <td><code>{{ item.id }}</code></td>
+                                    <td><a href="/{{ lang }}/admin/fonitas/apps/{{ item.id }}" class="btn btn-secondary">{{ de ? 'Verwalten' : 'Manage' }}</a></td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -123,8 +132,8 @@
         <section class="panel-card">
             <h2>{{ de ? 'Zentrale Workspace-Module (Roadmap)' : 'Central Workspace Modules (Roadmap)' }}</h2>
             <p class="muted">{{ de
-                ? 'Diese Verbindung dient als sichere Basis für die nächsten Meilensteine: App-Erstellung & Binaries (M6), QA-Tests (M7), Store-Publishing für Apple/Google/Microsoft (M8), Finanzen & Abrechnungen (M9) sowie Fonitas-Marketing & Support (M10).'
-                : 'This secure bridge powers the upcoming central workflows: App Creation & Binaries (M6), QA Testing Requests (M7), Store Publishing for Apple/Google/Microsoft (M8), Finance & Payouts (M9), and Fonitas Marketing & Support (M10).' }}</p>
+                ? 'Aktiv: App-Erstellung, Binaries & Verkaufsmatrix (M6). Nächste Meilensteine: QA-Tests (M7), Store-Publishing für Apple/Google/Microsoft (M8), Finanzen & Abrechnungen (M9) sowie Fonitas-Marketing & Support (M10).'
+                : 'Active: App Creation, Binaries & Sales Matrix (M6). Upcoming milestones: QA Testing Requests (M7), Store Publishing for Apple/Google/Microsoft (M8), Finance & Payouts (M9), and Fonitas Marketing & Support (M10).' }}</p>
         </section>
     {% elseif pending_mfa %}
         <section class="panel-card">

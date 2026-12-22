@@ -1,0 +1,133 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% block title %}{{ de ? 'Neue zentrale App erstellen' : 'Create Central App' }} — {{ site.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <div class="admin-head">
+        <div>
+            <h1>{{ de ? 'Neue zentrale Fonitas-Anwendung erstellen' : 'Create Central Fonitas Application' }}</h1>
+            <p class="muted">{{ de
+                ? 'Registrieren Sie einen neuen App-Entwurf für Ihre aktive Organisation'
+                : 'Register a new application draft under your active organization' }}: <strong>{{ central.organization_name ?: central.organization_id }}</strong></p>
+        </div>
+        <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Zurück zum Workspace' : '← Back to Workspace' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
+
+    {% if notice %}
+        <div class="alert alert-error" role="status">
+            {% if notice == 'csrf_invalid' %}
+                {{ de ? 'Sicherheits-Token ungültig. Bitte versuchen Sie es erneut.' : 'Invalid security token. Please try again.' }}
+            {% elseif notice == 'conflict' %}
+                {{ de ? 'Eine Anwendung mit diesem Slug existiert bereits in dieser Organisation.' : 'An application with this slug already exists in this organization.' }}
+            {% elseif notice == 'validation_failed' %}
+                {{ de ? 'Bitte füllen Sie alle Pflichtfelder korrekt aus.' : 'Please fill in all required fields with valid values.' }}
+            {% else %}
+                {{ de ? 'Die zentrale Fonitas-API konnte die Anfrage nicht verarbeiten.' : 'The central Fonitas API could not process the request.' }}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <section class="panel-card">
+        <form method="post" action="/{{ lang }}/admin/fonitas/apps/create" class="form-grid">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+
+            <label>
+                <span>{{ de ? 'App-Name' : 'Application Name' }} *</span>
+                <input type="text" name="name" required maxlength="255" placeholder="Fonitas Notes">
+            </label>
+
+            <label>
+                <span>Slug *</span>
+                <input type="text" name="slug" required maxlength="64" pattern="[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?" placeholder="fonitas-notes">
+            </label>
+
+            <label>
+                <span>{{ de ? 'Beschreibung' : 'Description' }} *</span>
+                <textarea name="description" rows="4" required maxlength="5000"></textarea>
+            </label>
+
+            <label>
+                <span>{{ de ? 'Plattform-Zusammenfassung' : 'Platform Summary' }} *</span>
+                <input type="text" name="platform_summary" required maxlength="500" placeholder="macOS, Windows, Linux & Web">
+            </label>
+
+            <label>
+                <span>{{ de ? 'Technologie-Stack' : 'Technology Stack' }} *</span>
+                <input type="text" name="technology" required maxlength="500" placeholder="PHP 8.4, TypeScript, Electron">
+            </label>
+
+            <label>
+                <span>{{ de ? 'Erlösmodell' : 'Revenue Model' }} *</span>
+                <input type="text" name="revenue_model" required maxlength="500" placeholder="Subscription & One-time license">
+            </label>
+
+            <fieldset>
+                <legend>{{ de ? 'Unterstützte Plattformen' : 'Supported Platforms' }}</legend>
+                <div class="checkbox-row">
+                    {% for platform in platforms %}
+                        <label>
+                            <input type="checkbox" name="platforms[]" value="{{ platform }}">
+                            <span>{{ platform }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <label>
+                <span>{{ de ? 'Zielmärkte (ISO-2, kommagetrennt)' : 'Target Markets (ISO-2, comma-separated)' }}</span>
+                <input type="text" name="markets" placeholder="DE, AT, CH, US">
+            </label>
+
+            <label>
+                <span>{{ de ? 'Risikostufe' : 'Risk Level' }} *</span>
+                <select name="risk_level" required>
+                    {% for level in risk_levels %}
+                        <option value="{{ level }}">{{ level }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <label>
+                <span>{{ de ? 'Risikobewertung (Zusammenfassung)' : 'Risk Summary' }} *</span>
+                <textarea name="risk_summary" rows="3" required maxlength="2000"></textarea>
+            </label>
+
+            <label>
+                <span>{{ de ? 'IP-Eigentumsstatus' : 'IP Ownership Status' }} *</span>
+                <select name="ip_ownership_status" required>
+                    {% for status in declaration_statuses %}
+                        <option value="{{ status }}">{{ status }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <label>
+                <span>{{ de ? 'Datenschutz-Status' : 'Privacy Status' }} *</span>
+                <select name="privacy_status" required>
+                    {% for status in declaration_statuses %}
+                        <option value="{{ status }}">{{ status }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <fieldset>
+                <legend>{{ de ? 'Datenverarbeitung & Compliance' : 'Data Practices & Compliance' }}</legend>
+                <div class="checkbox-row">
+                    <label><input type="checkbox" name="collects_personal_data" value="1"> <span>{{ de ? 'Erhebt personenbezogene Daten' : 'Collects personal data' }}</span></label>
+                    <label><input type="checkbox" name="targets_children" value="1"> <span>{{ de ? 'Richtet sich an Kinder' : 'Targets children' }}</span></label>
+                    <label><input type="checkbox" name="medical" value="1"> <span>{{ de ? 'Medizinischer Bereich' : 'Medical' }}</span></label>
+                    <label><input type="checkbox" name="financial" value="1"> <span>{{ de ? 'Finanzbereich' : 'Financial' }}</span></label>
+                </div>
+            </fieldset>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">{{ de ? 'App-Entwurf erstellen' : 'Create Application Draft' }}</button>
+                <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? 'Abbrechen' : 'Cancel' }}</a>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

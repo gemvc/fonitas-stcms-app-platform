@@ -1,0 +1,418 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% set editable = app.status in ['DRAFT', 'CHANGES_REQUESTED'] %}
+{% block title %}{{ app.name }} — {{ de ? 'Fonitas App-Verwaltung' : 'Fonitas App Management' }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <div class="admin-head">
+        <div>
+            <h1>{{ app.name }} <span class="badge">{{ app.status }}</span></h1>
+            <p class="muted">
+                <code>{{ app.slug }}</code> · ID: <code>{{ app.id }}</code>
+                {% if app.submitted_at %} · {{ de ? 'Eingereicht' : 'Submitted' }}: <code>{{ app.submitted_at }}</code>{% endif %}
+                {% if app.approved_at %} · {{ de ? 'Freigegeben' : 'Approved' }}: <code>{{ app.approved_at }}</code>{% endif %}
+            </p>
+        </div>
+        <div class="form-actions">
+            <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Zurück zum Workspace' : '← Back to Workspace' }}</a>
+            {% if app.status == 'DRAFT' %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/submit" style="display:inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Zur Prüfung einreichen' : 'Submit for Review' }}</button>
+                </form>
+            {% elseif app.status == 'CHANGES_REQUESTED' %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/resubmit" style="display:inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Erneut einreichen' : 'Resubmit for Review' }}</button>
+                </form>
+            {% endif %}
+            {% if app.status in ['DRAFT', 'CHANGES_REQUESTED', 'REJECTED'] %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/archive" style="display:inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'Archivieren' : 'Archive' }}</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
+
+    {% if notice %}
+        {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated'] %}
+        <div class="alert {{ notice in ok_notices ? 'alert-success' : 'alert-error' }}" role="status">
+            {% if notice == 'app_created' %}{{ de ? 'Anwendungsentwurf erstellt.' : 'Application draft created.' }}
+            {% elseif notice == 'app_updated' %}{{ de ? 'Anwendungsprofil aktualisiert.' : 'Application profile updated.' }}
+            {% elseif notice == 'icon_uploaded' %}{{ de ? 'App-Icon hochgeladen.' : 'Application icon uploaded.' }}
+            {% elseif notice == 'cover_uploaded' %}{{ de ? 'Cover-Bild hochgeladen.' : 'Cover image uploaded.' }}
+            {% elseif notice == 'app_submitted' %}{{ de ? 'Anwendung zur Fonitas-Prüfung eingereicht.' : 'Application submitted for Fonitas review.' }}
+            {% elseif notice == 'app_resubmitted' %}{{ de ? 'Anwendung erneut eingereicht.' : 'Application resubmitted for review.' }}
+            {% elseif notice == 'app_archived' %}{{ de ? 'Anwendung archiviert.' : 'Application archived.' }}
+            {% elseif notice == 'version_created' %}{{ de ? 'Neue Version erstellt.' : 'New version created.' }}
+            {% elseif notice == 'artifact_uploaded' %}{{ de ? 'Datei-Artefakt hochgeladen.' : 'Artifact uploaded successfully.' }}
+            {% elseif notice == 'artifact_deleted' %}{{ de ? 'Artefakt gelöscht.' : 'Artifact deleted.' }}
+            {% elseif notice == 'gallery_opened' %}{{ de ? 'Galerie-Eintrag geöffnet.' : 'Application opted into the Fonitas Gallery.' }}
+            {% elseif notice == 'gallery_closed' %}{{ de ? 'Galerie-Eintrag geschlossen.' : 'Gallery listing closed.' }}
+            {% elseif notice == 'offer_activated' %}{{ de ? 'Verkaufsangebot aktiviert.' : 'Sales offer activated.' }}
+            {% elseif notice == 'offer_deactivated' %}{{ de ? 'Verkaufsangebot deaktiviert.' : 'Sales offer deactivated.' }}
+            {% elseif notice == 'upload_invalid' %}{{ de ? 'Bitte wählen Sie eine gültige Datei zum Hochladen.' : 'Please choose a valid file to upload.' }}
+            {% elseif notice == 'upload_too_large' %}{{ de ? 'Die gewählte Datei überschreitet das Größenlimit.' : 'The selected file exceeds the maximum allowed size.' }}
+            {% elseif notice == 'csrf_invalid' %}{{ de ? 'Sicherheits-Token ungültig.' : 'Invalid security token.' }}
+            {% elseif notice == 'conflict' %}{{ de ? 'Konflikt mit bestehendem Eintrag.' : 'Conflict with an existing central record.' }}
+            {% elseif notice == 'validation_failed' %}{{ de ? 'Die zentrale API hat die Eingaben abgelehnt. Bitte prüfen Sie Status und Felder.' : 'Central API rejected the values. Please verify status and input fields.' }}
+            {% elseif notice == 'forbidden' %}{{ de ? 'Keine Berechtigung für diese Aktion.' : 'You do not have permission for this action.' }}
+            {% else %}{{ de ? 'Zentrale Fonitas-API derzeit nicht erreichbar.' : 'Central Fonitas API is currently unavailable.' }}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# 1. Profile Edit #}
+    <section class="panel-card" id="profile">
+        <h2>{{ de ? 'Anwendungsprofil' : 'Application Profile' }}</h2>
+        {% if not editable %}
+            <p class="muted">{{ de
+                ? 'Das Profil kann nur im Status DRAFT oder CHANGES_REQUESTED bearbeitet werden.'
+                : 'Profile fields can only be edited while the application is in DRAFT or CHANGES_REQUESTED status.' }}</p>
+        {% endif %}
+        <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/update" class="form-grid">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <label>
+                <span>{{ de ? 'App-Name' : 'Application Name' }} *</span>
+                <input type="text" name="name" value="{{ app.name }}" required maxlength="255" {% if not editable %}disabled{% endif %}>
+            </label>
+            <label>
+                <span>{{ de ? 'Beschreibung' : 'Description' }} *</span>
+                <textarea name="description" rows="4" required maxlength="5000" {% if not editable %}disabled{% endif %}>{{ app.description }}</textarea>
+            </label>
+            <label>
+                <span>{{ de ? 'Plattform-Zusammenfassung' : 'Platform Summary' }} *</span>
+                <input type="text" name="platform_summary" value="{{ app.platform_summary }}" required maxlength="500" {% if not editable %}disabled{% endif %}>
+            </label>
+            <label>
+                <span>{{ de ? 'Technologie-Stack' : 'Technology Stack' }} *</span>
+                <input type="text" name="technology" value="{{ app.technology }}" required maxlength="500" {% if not editable %}disabled{% endif %}>
+            </label>
+            <label>
+                <span>{{ de ? 'Erlösmodell' : 'Revenue Model' }} *</span>
+                <input type="text" name="revenue_model" value="{{ app.revenue_model }}" required maxlength="500" {% if not editable %}disabled{% endif %}>
+            </label>
+            <fieldset>
+                <legend>{{ de ? 'Plattformen' : 'Platforms' }}</legend>
+                <div class="checkbox-row">
+                    {% for platform in platforms %}
+                        <label>
+                            <input type="checkbox" name="platforms[]" value="{{ platform }}" {% if platform in app.platforms %}checked{% endif %} {% if not editable %}disabled{% endif %}>
+                            <span>{{ platform }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <label>
+                <span>{{ de ? 'Zielmärkte (ISO-2)' : 'Target Markets (ISO-2)' }}</span>
+                <input type="text" name="markets" value="{{ app.markets|join(', ') }}" {% if not editable %}disabled{% endif %}>
+            </label>
+            <label>
+                <span>{{ de ? 'Risikostufe' : 'Risk Level' }} *</span>
+                <select name="risk_level" {% if not editable %}disabled{% endif %}>
+                    {% for level in risk_levels %}
+                        <option value="{{ level }}" {% if app.risk_level == level %}selected{% endif %}>{{ level }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                <span>{{ de ? 'Risikobewertung' : 'Risk Summary' }} *</span>
+                <textarea name="risk_summary" rows="3" required maxlength="2000" {% if not editable %}disabled{% endif %}>{{ app.risk_summary }}</textarea>
+            </label>
+            <label>
+                <span>{{ de ? 'IP-Eigentumsstatus' : 'IP Ownership Status' }}</span>
+                <select name="ip_ownership_status" {% if not editable %}disabled{% endif %}>
+                    {% for st in declaration_statuses %}
+                        <option value="{{ st }}" {% if app.ip_ownership_status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                <span>{{ de ? 'Datenschutz-Status' : 'Privacy Status' }}</span>
+                <select name="privacy_status" {% if not editable %}disabled{% endif %}>
+                    {% for st in declaration_statuses %}
+                        <option value="{{ st }}" {% if app.privacy_status == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <fieldset>
+                <legend>{{ de ? 'Datenverarbeitung' : 'Data Practices' }}</legend>
+                <div class="checkbox-row">
+                    <label><input type="checkbox" name="collects_personal_data" value="1" {% if app.collects_personal_data %}checked{% endif %} {% if not editable %}disabled{% endif %}> <span>{{ de ? 'Personenbezogene Daten' : 'Personal data' }}</span></label>
+                    <label><input type="checkbox" name="targets_children" value="1" {% if app.targets_children %}checked{% endif %} {% if not editable %}disabled{% endif %}> <span>{{ de ? 'Kinder' : 'Children' }}</span></label>
+                    <label><input type="checkbox" name="medical" value="1" {% if app.medical %}checked{% endif %} {% if not editable %}disabled{% endif %}> <span>{{ de ? 'Medizin' : 'Medical' }}</span></label>
+                    <label><input type="checkbox" name="financial" value="1" {% if app.financial %}checked{% endif %} {% if not editable %}disabled{% endif %}> <span>{{ de ? 'Finanzen' : 'Financial' }}</span></label>
+                </div>
+            </fieldset>
+            {% if editable %}
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Änderungen speichern' : 'Save Profile Changes' }}</button>
+                </div>
+            {% endif %}
+        </form>
+    </section>
+
+    {# 2. Icon & Cover Uploads #}
+    <section class="panel-card" id="media">
+        <h2>{{ de ? 'App-Icon & Cover-Bild' : 'App Icon & Cover Image' }}</h2>
+        <div class="form-grid">
+            <div>
+                <h3>{{ de ? 'Icon (PNG / ICO, max. 5 MB)' : 'Icon (PNG / ICO, max 5 MB)' }}</h3>
+                {% if app.icon_url %}
+                    <p><img src="{{ app.icon_url }}" alt="{{ app.name }} icon" style="width:64px;height:64px;object-fit:contain;border-radius:8px;"></p>
+                {% endif %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/icon" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <input type="file" name="file" accept=".png,.ico,image/png,image/x-icon" required>
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'Icon hochladen' : 'Upload Icon' }}</button>
+                </form>
+            </div>
+            <div>
+                <h3>{{ de ? 'Cover-Bild (max. 15 MB)' : 'Cover Image (max 15 MB)' }}</h3>
+                {% if app.cover_url %}
+                    <p><img src="{{ app.cover_url }}" alt="{{ app.name }} cover" style="max-width:240px;max-height:140px;object-fit:cover;border-radius:8px;"></p>
+                {% endif %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/cover" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <input type="file" name="file" accept="image/png,image/jpeg,image/webp" required>
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'Cover hochladen' : 'Upload Cover' }}</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    {# 3. Versions & Binary/Screenshot Artifacts #}
+    <section class="panel-card" id="versions">
+        <h2>{{ de ? 'Versionen & Binaries / Screenshots' : 'Versions & Binaries / Screenshots' }} ({{ versions|length }})</h2>
+
+        <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/versions/create" class="form-grid">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <label>
+                <span>{{ de ? 'Versionsnummer' : 'Version Number' }} *</span>
+                <input type="text" name="version_number" required maxlength="64" placeholder="1.0.0">
+            </label>
+            <label>
+                <span>{{ de ? 'Changelog' : 'Changelog' }} *</span>
+                <textarea name="changelog" rows="2" required maxlength="10000" placeholder="Initial release"></textarea>
+            </label>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">{{ de ? 'Neue Version anlegen' : 'Create Version' }}</button>
+            </div>
+        </form>
+
+        {% if versions|length > 0 %}
+            {% for ver in versions %}
+                <div class="panel-card" style="margin-top:1rem;">
+                    <div class="admin-head">
+                        <div>
+                            <h3>v{{ ver.version_number }} <span class="badge">{{ ver.status }}</span></h3>
+                            <p class="muted">{{ ver.changelog }}</p>
+                        </div>
+                        <code>{{ ver.id }}</code>
+                    </div>
+
+                    {% if ver.artifacts|length > 0 %}
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>{{ de ? 'Datei' : 'File' }}</th>
+                                        <th>{{ de ? 'Typ' : 'Kind' }}</th>
+                                        <th>{{ de ? 'Größe' : 'Size' }}</th>
+                                        <th>SHA-256</th>
+                                        <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for art in ver.artifacts %}
+                                        <tr>
+                                            <td>{{ art.file_name }}</td>
+                                            <td><span class="badge">{{ art.kind }}</span></td>
+                                            <td>{{ art.size_formatted }}</td>
+                                            <td><code>{{ art.sha256|slice(0, 16) }}…</code></td>
+                                            <td>
+                                                {% if ver.status == 'DRAFT' %}
+                                                    <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/versions/{{ ver.id }}/artifacts/{{ art.id }}/delete">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                                        <button type="submit" class="btn btn-secondary">{{ de ? 'Löschen' : 'Delete' }}</button>
+                                                    </form>
+                                                {% else %}
+                                                    <span class="muted">—</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="muted">{{ de ? 'Noch keine Artefakte für diese Version hochgeladen.' : 'No artifacts uploaded for this version yet.' }}</p>
+                    {% endif %}
+
+                    {% if ver.status == 'DRAFT' %}
+                        <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/versions/{{ ver.id }}/artifacts/upload" enctype="multipart/form-data" class="form-grid" style="margin-top:0.75rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <label>
+                                <span>{{ de ? 'Artefakt-Typ' : 'Artifact Kind' }}</span>
+                                <select name="kind" required>
+                                    <option value="BINARY">BINARY (max 200 MB)</option>
+                                    <option value="SCREENSHOT">SCREENSHOT (max 15 MB)</option>
+                                </select>
+                            </label>
+                            <label>
+                                <span>{{ de ? 'Datei auswählen' : 'Select File' }} *</span>
+                                <input type="file" name="file" required>
+                            </label>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-secondary">{{ de ? 'Artefakt hochladen' : 'Upload Artifact' }}</button>
+                            </div>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="muted">{{ de ? 'Noch keine Versionen vorhanden.' : 'No versions created yet.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 4. Gallery Listing & Sales Matrix Pricing / Offers #}
+    <section class="panel-card" id="pricing">
+        <div class="admin-head">
+            <div>
+                <h2>{{ de ? 'Preise, Pläne & Rabatte (Fonitas Verkaufsmatrix)' : 'Pricing, Plans & Discounts (Fonitas Sales Matrix)' }}</h2>
+                <p class="muted">
+                    {{ de ? 'Matrix-Version' : 'Matrix Version' }}: <code>{{ sales_matrix.version ?: '—' }}</code>
+                    · {{ de ? 'Währung' : 'Currency' }}: <code>{{ sales_matrix.currency }}</code>
+                </p>
+            </div>
+            <div>
+                {% if gallery_listing and gallery_listing.status == 'OPEN' %}
+                    <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/gallery/{{ gallery_listing.id }}/close">
+                        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                        <button type="submit" class="btn btn-secondary">{{ de ? 'Galerie-Eintrag schließen' : 'Close Gallery Listing' }}</button>
+                    </form>
+                {% else %}
+                    <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/gallery/opt-in">
+                        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                        <button type="submit" class="btn btn-primary">{{ de ? 'In Fonitas-Galerie aufnehmen' : 'Opt Into Fonitas Gallery' }}</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if gallery_listing %}
+            <p class="muted">
+                {{ de ? 'Galerie-Status' : 'Gallery Listing Status' }}: <span class="badge">{{ gallery_listing.status }}</span>
+                · ID: <code>{{ gallery_listing.id }}</code>
+            </p>
+
+            {% if gallery_listing.offers|length > 0 %}
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>{{ de ? 'Titel' : 'Title' }}</th>
+                                <th>SKU</th>
+                                <th>{{ de ? 'Listenpreis' : 'List Price' }}</th>
+                                <th>{{ de ? 'Rabatt' : 'Rebate' }}</th>
+                                <th>{{ de ? 'Status' : 'Status' }}</th>
+                                <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for offer in gallery_listing.offers %}
+                                <tr>
+                                    <td><strong>{{ offer.title ?: '—' }}</strong></td>
+                                    <td><code>{{ offer.sku_id ?: '—' }}</code></td>
+                                    <td>{{ offer.price_formatted }}{% if offer.billing_period %} ({{ offer.billing_period }}){% endif %}</td>
+                                    <td>{{ offer.rebate_percent }}%</td>
+                                    <td><span class="badge">{{ offer.status }}</span></td>
+                                    <td>
+                                        {% if offer.status == 'OPEN' %}
+                                            <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/offers/{{ offer.id }}/deactivate">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                                <button type="submit" class="btn btn-secondary">{{ de ? 'Deaktivieren' : 'Deactivate' }}</button>
+                                            </form>
+                                        {% else %}
+                                            <span class="muted">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="muted">{{ de ? 'Noch keine Verkaufsangebote aktiviert.' : 'No sales offers activated yet.' }}</p>
+            {% endif %}
+
+            {% if gallery_listing.status == 'OPEN' and sales_matrix.skus|length > 0 %}
+                <h3 style="margin-top:1.25rem;">{{ de ? 'Neues Matrix-Angebot aktivieren' : 'Activate Matrix Sales Offer' }}</h3>
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/offers/activate" class="form-grid">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <label>
+                        <span>SKU ({{ de ? 'Laufzeit & Tier' : 'Cadence & Tier' }}) *</span>
+                        <select name="sku_id" required>
+                            {% for sku in sales_matrix.skus %}
+                                <option value="{{ sku.id }}">{{ sku.id }} — {{ sku.tier }} / {{ sku.cadence }} ({{ sku.price_formatted }})</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Rabatt (%)' : 'Rebate (%)' }} *</span>
+                        <select name="rebate_percent" required>
+                            {% for pct in sales_matrix.rebate_presets_percent %}
+                                <option value="{{ pct }}">{{ pct }}%</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Angebots-Titel (optional)' : 'Offer Title (optional)' }}</span>
+                        <input type="text" name="title" maxlength="255" placeholder="Launch Offer">
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Lizenztyp' : 'License Type' }}</span>
+                        <select name="license_type">
+                            <option value="">{{ de ? 'Standard' : 'Default' }}</option>
+                            {% for lt in license_types %}
+                                <option value="{{ lt }}">{{ lt }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Seats (optional)' : 'Seats (optional)' }}</span>
+                        <input type="number" name="seats" min="1" max="10000">
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Geräte pro Seat (optional)' : 'Devices per Seat (optional)' }}</span>
+                        <input type="number" name="devices_per_seat" min="1" max="100">
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Web-Domain-Limit (optional)' : 'Web Domain Limit (optional)' }}</span>
+                        <input type="number" name="web_domain_limit" min="1" max="10000">
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Gültig ab (UTC ISO-8601, optional)' : 'Valid From (UTC ISO-8601, optional)' }}</span>
+                        <input type="text" name="valid_from" placeholder="2026-12-22T00:00:00Z">
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Gültig bis (UTC ISO-8601, optional)' : 'Valid To (UTC ISO-8601, optional)' }}</span>
+                        <input type="text" name="valid_to" placeholder="2027-01-31T23:59:59Z">
+                    </label>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">{{ de ? 'Angebot aktivieren' : 'Activate Sales Offer' }}</button>
+                    </div>
+                </form>
+            {% endif %}
+        {% else %}
+            <p class="muted">{{ de
+                ? 'Aktivieren Sie zuerst den Galerie-Eintrag, um Verkaufsangebote aus der Fonitas-Matrix freizuschalten.'
+                : 'Opt your application into the Fonitas Gallery first to activate sales offers from the Fonitas Sales Matrix.' }}</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
