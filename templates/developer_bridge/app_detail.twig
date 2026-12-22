@@ -39,7 +39,7 @@
     {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
 
     {% if notice %}
-        {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated'] %}
+        {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'version_submitted_qa', 'qa_tester_created', 'qa_assigned', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated'] %}
         <div class="alert {{ notice in ok_notices ? 'alert-success' : 'alert-error' }}" role="status">
             {% if notice == 'app_created' %}{{ de ? 'Anwendungsentwurf erstellt.' : 'Application draft created.' }}
             {% elseif notice == 'app_updated' %}{{ de ? 'Anwendungsprofil aktualisiert.' : 'Application profile updated.' }}
@@ -51,6 +51,9 @@
             {% elseif notice == 'version_created' %}{{ de ? 'Neue Version erstellt.' : 'New version created.' }}
             {% elseif notice == 'artifact_uploaded' %}{{ de ? 'Datei-Artefakt hochgeladen.' : 'Artifact uploaded successfully.' }}
             {% elseif notice == 'artifact_deleted' %}{{ de ? 'Artefakt gelöscht.' : 'Artifact deleted.' }}
+            {% elseif notice == 'version_submitted_qa' %}{{ de ? 'Version erfolgreich zur Fonitas-QA eingereicht.' : 'Version submitted for Fonitas QA testing.' }}
+            {% elseif notice == 'qa_tester_created' %}{{ de ? 'QA-Tester-Profil für Ihre Organisation geöffnet.' : 'QA tester profile opened for your organization.' }}{% if qa_tester_id %} (ID: <code>{{ qa_tester_id }}</code>){% endif %}
+            {% elseif notice == 'qa_assigned' %}{{ de ? 'QA-Zuweisung erstellt und Test-Key versendet.' : 'QA assignment created and test key emailed.' }}{% if qa_assignment_id %} (ID: <code>{{ qa_assignment_id }}</code>){% endif %}
             {% elseif notice == 'gallery_opened' %}{{ de ? 'Galerie-Eintrag geöffnet.' : 'Application opted into the Fonitas Gallery.' }}
             {% elseif notice == 'gallery_closed' %}{{ de ? 'Galerie-Eintrag geschlossen.' : 'Gallery listing closed.' }}
             {% elseif notice == 'offer_activated' %}{{ de ? 'Verkaufsangebot aktiviert.' : 'Sales offer activated.' }}
@@ -212,7 +215,15 @@
                             <h3>v{{ ver.version_number }} <span class="badge">{{ ver.status }}</span></h3>
                             <p class="muted">{{ ver.changelog }}</p>
                         </div>
-                        <code>{{ ver.id }}</code>
+                        <div class="form-actions">
+                            <code>{{ ver.id }}</code>
+                            {% if ver.status == 'DRAFT' %}
+                                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/versions/{{ ver.id }}/submit-for-qa" style="display:inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                    <button type="submit" class="btn btn-primary">{{ de ? 'Für QA einreichen' : 'Submit for QA' }}</button>
+                                </form>
+                            {% endif %}
+                        </div>
                     </div>
 
                     {% if ver.artifacts|length > 0 %}
@@ -412,6 +423,91 @@
             <p class="muted">{{ de
                 ? 'Aktivieren Sie zuerst den Galerie-Eintrag, um Verkaufsangebote aus der Fonitas-Matrix freizuschalten.'
                 : 'Opt your application into the Fonitas Gallery first to activate sales offers from the Fonitas Sales Matrix.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 5. QA Testing Requests & Application History (M7) #}
+    <section class="panel-card" id="qa">
+        <div class="admin-head">
+            <div>
+                <h2>{{ de ? 'QA-Tests & Prüfungsverlauf' : 'QA Testing Requests & Audit History' }}</h2>
+                <p class="muted">{{ de
+                    ? 'Reichen Sie Versionen zur Fonitas-QA ein, öffnen Sie ein Organisations-Tester-Profil, weisen Sie Tester zu und verfolgen Sie den vollständigen Statusverlauf.'
+                    : 'Submit versions for Fonitas QA, open an organization tester profile, assign testers, and track the full audit and review history.' }}</p>
+            </div>
+            {% if central.organization_id %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/qa/tester">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'QA-Tester-Profil öffnen' : 'Open QA Tester Profile' }}</button>
+                </form>
+            {% endif %}
+        </div>
+
+        {% set qa_versions = [] %}
+        {% for ver in versions %}
+            {% if ver.status == 'SUBMITTED_FOR_QA' %}
+                {% set qa_versions = qa_versions|merge([ver]) %}
+            {% endif %}
+        {% endfor %}
+
+        {% if qa_versions|length > 0 %}
+            <h3>{{ de ? 'Version einem QA-Tester zuweisen' : 'Assign Submitted Version to QA Tester' }}</h3>
+            <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/qa/assign" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? 'Eingereichte Version' : 'Submitted Version' }} *</span>
+                    <select name="application_version_id" required>
+                        {% for ver in qa_versions %}
+                            <option value="{{ ver.id }}">v{{ ver.version_number }} ({{ ver.id }})</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Tester-Profil-ID (UUID)' : 'Tester Profile ID (UUID)' }} *</span>
+                    <input type="text" name="tester_profile_id" value="{{ qa_tester_id ?? '' }}" required placeholder="00000000-0000-4000-8000-000000000000">
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'QA-Tester zuweisen' : 'Assign QA Tester' }}</button>
+                </div>
+            </form>
+        {% else %}
+            <p class="muted">{{ de
+                ? 'Reichen Sie oben zuerst eine Entwurfsversion für QA ein, um QA-Zuweisungen zu erstellen.'
+                : 'Submit a draft version for QA above before creating a QA tester assignment.' }}</p>
+        {% endif %}
+
+        <h3 style="margin-top:1.25rem;">{{ de ? 'Anwendungsverlauf & Audit-Log' : 'Application History & Audit Log' }} ({{ history|length }})</h3>
+        {% if history|length > 0 %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Zeitpunkt (UTC)' : 'Timestamp (UTC)' }}</th>
+                            <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                            <th>{{ de ? 'Übergang' : 'Transition' }}</th>
+                            <th>{{ de ? 'Begründung / Hinweis' : 'Reason / Notes' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in history %}
+                            <tr>
+                                <td><code>{{ entry.created_at }}</code></td>
+                                <td><span class="badge">{{ entry.action }}</span></td>
+                                <td>
+                                    {% if entry.from_status or entry.to_status %}
+                                        <code>{{ entry.from_status ?: '—' }} → {{ entry.to_status ?: '—' }}</code>
+                                    {% else %}
+                                        <span class="muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ entry.reason ?: '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">{{ de ? 'Noch keine Verlaufseinträge vorhanden.' : 'No audit history entries yet.' }}</p>
         {% endif %}
     </section>
 </div>

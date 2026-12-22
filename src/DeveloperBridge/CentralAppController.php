@@ -51,6 +51,15 @@ final class CentralAppController
         if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/versions/(' . $uuid . ')/artifacts/(' . $uuid . ')/delete$#D', $path, $m)) {
             return [$m[1], 'artifact_delete', ['app_id' => $m[2], 'version_id' => $m[3], 'artifact_id' => $m[4]]];
         }
+        if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/versions/(' . $uuid . ')/submit-for-qa$#D', $path, $m)) {
+            return [$m[1], 'version_submit_qa', ['app_id' => $m[2], 'version_id' => $m[3]]];
+        }
+        if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/qa/tester$#D', $path, $m)) {
+            return [$m[1], 'qa_tester_create', ['app_id' => $m[2]]];
+        }
+        if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/qa/assign$#D', $path, $m)) {
+            return [$m[1], 'qa_assign', ['app_id' => $m[2]]];
+        }
         if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/gallery/opt-in$#D', $path, $m)) {
             return [$m[1], 'gallery_opt_in', ['app_id' => $m[2]]];
         }
@@ -136,11 +145,12 @@ final class CentralAppController
             return $this->handlePost($action, $params, $post, $session, $store, $appsClient, $lang);
         }
 
-        $notice = $this->sanitizeNotice($request->getQuery()['notice'] ?? null);
+        $query = $request->getQuery();
+        $notice = $this->sanitizeNotice($query['notice'] ?? null);
         if ($action === 'new') {
             return $this->renderNew($app, $lang, $account, $site, $pdo, $session, $notice);
         }
-        return $this->renderDetail($app, $lang, $account, $site, $pdo, $session, $store, $appsClient, $params['app_id'], $notice);
+        return $this->renderDetail($app, $lang, $account, $site, $pdo, $session, $store, $appsClient, $params['app_id'], $notice, $query);
     }
 
     /**
@@ -190,6 +200,23 @@ final class CentralAppController
                 'artifact_delete' => (function () use ($session, $store, $client, $params, $detailUrl): Response {
                     $client->deleteArtifact($session, $params['version_id'], $params['artifact_id'], $store);
                     return $this->redirect($detailUrl . '?notice=artifact_deleted#versions');
+                })(),
+                'version_submit_qa' => (function () use ($session, $store, $client, $params, $detailUrl): Response {
+                    $client->submitVersionForQa($session, $params['version_id'], $store);
+                    return $this->redirect($detailUrl . '?notice=version_submitted_qa#qa');
+                })(),
+                'qa_tester_create' => (function () use ($session, $store, $client, $detailUrl, $lang): Response {
+                    if ($session->organizationId === null) {
+                        return $this->redirect('/' . $lang . '/admin/fonitas?notice=no_organization');
+                    }
+                    $res = $client->createQaTesterProfile($session, $session->organizationId, $store);
+                    return $this->redirect($detailUrl . '?notice=qa_tester_created&tester_id=' . rawurlencode($res['tester']['id']) . '#qa');
+                })(),
+                'qa_assign' => (function () use ($session, $store, $client, $appId, $post, $detailUrl): Response {
+                    $testerProfileId = is_string($post['tester_profile_id'] ?? null) ? trim($post['tester_profile_id']) : '';
+                    $versionId = is_string($post['application_version_id'] ?? null) ? trim($post['application_version_id']) : '';
+                    $res = $client->assignQaTester($session, $testerProfileId, $appId, $versionId, $store);
+                    return $this->redirect($detailUrl . '?notice=qa_assigned&assignment_id=' . rawurlencode($res['assignment']['id']) . '#qa');
                 })(),
                 'gallery_opt_in' => (function () use ($session, $store, $client, $appId, $detailUrl): Response {
                     $client->optInGallery($session, $appId, $store);
@@ -331,7 +358,10 @@ final class CentralAppController
         ]));
     }
 
-    /** @param array<string, mixed> $site */
+    /**
+     * @param array<string, mixed> $site
+     * @param array<string, mixed> $query
+     */
     private function renderDetail(
         Application $app,
         string $lang,
@@ -343,6 +373,7 @@ final class CentralAppController
         CentralAppsClient $client,
         string $appId,
         ?string $notice,
+        array $query = [],
     ): Response {
         try {
             $appRes = $client->getApplication($session, $appId, $store);
@@ -358,6 +389,10 @@ final class CentralAppController
                 $ver['artifacts'] = $artRes['items'];
                 $versions[] = $ver;
             }
+
+            $historyRes = $client->listApplicationHistory($session, $appId, $store);
+            $session = $historyRes['session'];
+            $history = $historyRes['items'];
 
             $matrixRes = $client->getSalesMatrix($session, $store);
             $session = $matrixRes['session'];
@@ -390,6 +425,9 @@ final class CentralAppController
             'central' => $session->forView(),
             'app' => $centralApp,
             'versions' => $versions,
+            'history' => $history,
+            'qa_tester_id' => $this->sanitizeUuid($query['tester_id'] ?? null),
+            'qa_assignment_id' => $this->sanitizeUuid($query['assignment_id'] ?? null),
             'sales_matrix' => $salesMatrix,
             'gallery_listing' => $activeListing,
             'platforms' => CentralAppsClient::PLATFORMS,
@@ -398,6 +436,14 @@ final class CentralAppController
             'license_types' => CentralAppsClient::LICENSE_TYPES,
             'notice' => $notice,
         ]));
+    }
+
+    private function sanitizeUuid(mixed $raw): ?string
+    {
+        if (!is_string($raw) || preg_match('#^' . self::UUID . '$#D', $raw) !== 1) {
+            return null;
+        }
+        return $raw;
     }
 
     private function sanitizeNotice(mixed $raw): ?string

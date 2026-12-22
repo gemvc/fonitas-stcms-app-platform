@@ -296,6 +296,145 @@ final class CentralAppsClient
     }
 
     /**
+     * @return array{version: array<string, mixed>, session: CentralSession}
+     */
+    public function submitVersionForQa(
+        CentralSession $session,
+        string $versionId,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($versionId, 'version_id');
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'POST',
+            '/application-versions/' . $versionId . '/submit-for-qa',
+            null,
+            $store,
+        );
+        $row = is_array($res['data']) ? $res['data'] : [];
+        if (!Identifiers::uuid($row['id'] ?? null)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid version QA submission response.', 502);
+        }
+        return [
+            'version' => [
+                'id' => (string) $row['id'],
+                'application_id' => is_string($row['application_id'] ?? null) ? $row['application_id'] : '',
+                'version_number' => is_string($row['version_number'] ?? null) ? $row['version_number'] : '',
+                'changelog' => is_string($row['changelog'] ?? null) ? $row['changelog'] : '',
+                'status' => is_string($row['status'] ?? null) ? $row['status'] : 'SUBMITTED_FOR_QA',
+                'created_at' => is_string($row['created_at'] ?? null) ? $row['created_at'] : '',
+            ],
+            'session' => $res['session'],
+        ];
+    }
+
+    /**
+     * @return array{items: list<array{id: string, action: string, actor_user_id: ?string, created_at: string, from_status: ?string, to_status: ?string, reason: ?string}>, session: CentralSession}
+     */
+    public function listApplicationHistory(
+        CentralSession $session,
+        string $applicationId,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($applicationId, 'application_id');
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'GET',
+            '/applications/' . $applicationId . '/history?page=1&per_page=50',
+            null,
+            $store,
+        );
+        $rows = is_array($res['data']) ? $res['data'] : [];
+        $items = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || !Identifiers::uuid($row['id'] ?? null)) {
+                continue;
+            }
+            $meta = is_array($row['metadata'] ?? null) ? $row['metadata'] : [];
+            $items[] = [
+                'id' => (string) $row['id'],
+                'action' => is_string($row['action'] ?? null) ? $row['action'] : 'EVENT',
+                'actor_user_id' => is_string($row['actor_user_id'] ?? null) ? $row['actor_user_id'] : null,
+                'created_at' => is_string($row['created_at'] ?? null) ? $row['created_at'] : '',
+                'from_status' => is_string($meta['from_status'] ?? null) ? $meta['from_status'] : null,
+                'to_status' => is_string($meta['to_status'] ?? null) ? $meta['to_status'] : null,
+                'reason' => is_string($meta['reason'] ?? null) ? $meta['reason'] : null,
+            ];
+        }
+        return ['items' => $items, 'session' => $res['session']];
+    }
+
+    /**
+     * @return array{tester: array{id: string, organization_id: string, status: string}, session: CentralSession}
+     */
+    public function createQaTesterProfile(
+        CentralSession $session,
+        string $organizationId,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($organizationId, 'organization_id');
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'POST',
+            '/qa/testers',
+            ['organization_id' => $organizationId],
+            $store,
+        );
+        $row = is_array($res['data']) ? $res['data'] : [];
+        if (!Identifiers::uuid($row['id'] ?? null)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid QA tester profile response.', 502);
+        }
+        return [
+            'tester' => [
+                'id' => (string) $row['id'],
+                'organization_id' => is_string($row['organization_id'] ?? null) ? $row['organization_id'] : $organizationId,
+                'status' => is_string($row['status'] ?? null) ? $row['status'] : 'ACTIVE',
+            ],
+            'session' => $res['session'],
+        ];
+    }
+
+    /**
+     * @return array{assignment: array{id: string, application_id: string, application_version_id: string, tester_profile_id: string, status: string}, session: CentralSession}
+     */
+    public function assignQaTester(
+        CentralSession $session,
+        string $testerProfileId,
+        string $applicationId,
+        string $versionId,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($testerProfileId, 'tester_profile_id');
+        $this->assertUuid($applicationId, 'application_id');
+        $this->assertUuid($versionId, 'application_version_id');
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'POST',
+            '/qa/assignments',
+            [
+                'tester_profile_id' => $testerProfileId,
+                'application_id' => $applicationId,
+                'application_version_id' => $versionId,
+            ],
+            $store,
+        );
+        $row = is_array($res['data']) ? $res['data'] : [];
+        if (!Identifiers::uuid($row['id'] ?? null)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid QA assignment response.', 502);
+        }
+        return [
+            'assignment' => [
+                'id' => (string) $row['id'],
+                'application_id' => is_string($row['application_id'] ?? null) ? $row['application_id'] : $applicationId,
+                'application_version_id' => is_string($row['application_version_id'] ?? null) ? $row['application_version_id'] : $versionId,
+                'tester_profile_id' => is_string($row['tester_profile_id'] ?? null) ? $row['tester_profile_id'] : $testerProfileId,
+                'status' => is_string($row['status'] ?? null) ? $row['status'] : 'ASSIGNED',
+            ],
+            'session' => $res['session'],
+        ];
+    }
+
+    /**
      * @return array{matrix: array{version: string, currency: string, rebate_presets_percent: list<int>, skus: list<array<string, mixed>>}, session: CentralSession}
      */
     public function getSalesMatrix(CentralSession $session, ?CentralSessionStore $store = null): array
