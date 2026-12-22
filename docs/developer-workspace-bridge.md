@@ -6,14 +6,18 @@ All customer-facing content, local accounts, local support tickets, help docs, g
 
 ---
 
-## 1. Security & Session Architecture (M5)
+## 1. Security & Session Architecture (M5 + Phase 09–13 RBAC)
 
-- **Owner-only access:** Every route under `/{lang}/admin/fonitas*` and `/{lang}/admin/finance*` requires an authenticated local session with `Role::Owner`. Non-owners receive HTTP `403`.
-- **Zero credential retention:** Developer email/password (and optional 6-digit TOTP MFA code) are sent once to `POST /api/v1/auth/login` (and `POST /api/v1/auth/mfa/verify`) and are never persisted locally.
-- **Private server-side token store (`0600`):** `CentralSessionStore` writes the active `CentralSession` JSON file outside `public/` with strict `0600` permissions, scoped to `(owner_account_id, api_base)`. Paths inside `public/` are rejected.
+- **Central Panel Staff RBAC (`PanelAuthContext` + `PanelGuard`):**
+  - `/{lang}/admin/fonitas` accepts both the local `Owner` and centrally assigned Fonitas Panel Staff (no local `identity_users` account required). On login/MFA/org-switch, `PanelAuthClient::issueAndCache()` verifies and caches an Ed25519 `fonitas-panel-auth+jwt` assertion (5-minute online active/revocation recheck, 24-hour max offline grace). See [`docs/central-panel-staff-auth.md`](central-panel-staff-auth.md).
+  - `/{lang}/admin/fonitas/apps*`, `/marketing*`, `/support*` require `PANEL_ADMIN` (`system` capability).
+  - `/{lang}/admin/finance*` accepts `PANEL_ADMIN` or `PANEL_FINANCE` (`finance` capability).
+  - Local `Customer` accounts receive HTTP `403`.
+- **Zero credential retention:** Developer/staff email/password (and optional 6-digit TOTP MFA code) are sent once to `POST /api/v1/auth/login` (and `POST /api/v1/auth/mfa/verify`) and are never persisted locally.
+- **Private server-side encrypted token store (`0600`, `flock` + `fsync`, `XChaCha20-Poly1305`):** `CentralSessionStore` writes encrypted tokens outside `public/` with strict `0600` permissions (`var/developer-central-session.json` for local Owner; isolated `var/panel-central-<slotId>.json` per concurrent central staff session). Paths inside `public/` are rejected.
 - **Zero token leakage to templates:** `CentralSession::forView()` strips `access_token` and `refresh_token` before passing metadata to Twig templates.
-- **Automatic `401` refresh rotation:** Both `CentralApiClient::authenticatedRequest()` and `CentralApiClient::authenticatedMultipart()` transparently rotate tokens via `POST /api/v1/auth/refresh` once on HTTP `401` and persist the rotated tokens to `CentralSessionStore`.
-- **Strict CSRF & POST allowlisting:** Every mutating route requires a valid STCMS CSRF token and is explicitly allowlisted in `public/index.php` via `Controller::allowsPost($path)`.
+- **Automatic `401` refresh rotation with concurrent deduplication:** Both `CentralApiClient::authenticatedRequest()` and `CentralApiClient::authenticatedMultipartFiles()` (zero-RAM `CURLFile` streaming up to 200 MB) transparently rotate tokens under an exclusive file lock once on HTTP `401`.
+- **Strict CSRF, rate limiting & POST allowlisting:** Login/MFA routes are rate-limited (`central_login`, `central_mfa`), every mutating route requires a valid STCMS CSRF token, and POST routes are explicitly allowlisted in `public/index.php` via `Controller::allowsPost($path)`.
 
 ---
 
