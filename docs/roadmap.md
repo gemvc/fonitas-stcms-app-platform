@@ -48,6 +48,6 @@
    - List contracts (`/applications/{id}/contracts`), create/list store publishing requests (`/applications/{id}/publishing-requests`), validate pre-submission checklists (`/publishing-requests/{id}/checklist/validate`), submit (`/publishing-requests/{id}/submit`), and monitor status.
 9. **M9 — Finance, Sales Analytics & Fonitas Balance / Payouts (`MERGED`, PR #37):**
    - Owner Finance Dashboard (`/{lang}/admin/finance`) consuming `/finance/revenue`, `/finance/refunds`, `/finance/calculations`, `/settlements`, `/settlements/calculate`, `/generate-statement`, `/request-payment`, and `/retry-payment` with exact minor-unit per-currency balance summaries.
-10. **M10 — Fonitas Marketing Campaigns & Developer-to-Fonitas Support (`IN PROGRESS / PR`):**
+10. **M10 — Fonitas Marketing Campaigns & Developer-to-Fonitas Support (`MERGED`, PR #38):**
     - Central marketing hub (`/{lang}/admin/fonitas/marketing`) for requests, campaigns, channels, promotions, discount codes, and influencer attributions (`/marketing/requests`, `/marketing/campaigns`, `/influencer/attributions`).
     - Direct Developer → Fonitas support hub (`/{lang}/admin/fonitas/support`) inside Owner Panel (`/support/workspaces`, `/support/workspaces/{id}/tickets`, `/support/tickets/{id}/messages`).

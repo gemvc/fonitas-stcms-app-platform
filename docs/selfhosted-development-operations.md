@@ -11,15 +11,17 @@ The Composer PSR-4 namespace Fonitas\Platform maps to src/. The current implemen
 | public/index.php | Only dynamic Apache entry point; method restrictions, liveness, configuration, origin/runtime license gate, readiness and STCMS routing |
 | src/Configuration | Environment load and canonical SiteOrigin; process environment wins; production constraints |
 | src/Installation | PDO MySQL connection and immutable Schema migration journal |
-| src/RuntimeLicense | RuntimeGate, RuntimeLicense state machine, CentralAuthority, Certificate, StateStore, LicenseFailure |
+| src/RuntimeLicense | RuntimeGate, RuntimeLicense state machine, `WebLicenseAuthority` / `WebLicenseCertificate` (backed by `fonitas/web-license` v1.0.0 SDK), CentralAuthority, StateStore |
 | src/Website | Explicit PublicRouter, published language pages and built AssetManifest |
-| src/Frontend | ThemeRegistry (templates + 10 color palettes + 10 GDPR-safe font palettes), AppearanceRepository, ThemeContext and owner AppearanceController |
+| src/Frontend | ThemeRegistry (templates + 10 color palettes + 10 GDPR-safe font palettes), AppearanceRepository, ThemeContext, AppearanceController, and ThemeStudioController / ThemePackageManager (M4) |
 | src/Identity | Local account repository/service, CSRF protected controllers, role/session/version checks and rate limits |
 | src/Mail | Local SMTPS configuration, account mail queue and worker |
+| src/Administration, src/Apps, src/Cms, src/Contact, src/Gallery, src/Help, src/Marketing, src/Support | Host-side owner admin & onboarding (M1), app showcase & local releases (M2), bilingual CMS, contact inbox, MySQL image gallery, help/FAQ, email designer & local marketing broadcaster (M3), local support tickets & staff |
+| src/DeveloperBridge | Owner-only central Fonitas bridge (M5–M10): `CentralApiClient`, `CentralSessionStore` (`0600`), `CentralAppsClient`, `CentralFinanceClient`, `CentralGrowthSupportClient`, and controllers |
 | src/FonitasIntegration | RemoteConfig, private BindingStore, typed catalogue/checkout and scoped purchase access clients |
 | src/CustomerDashboard | CommerceController, LicenseController, local checkout retry journal and purchase grant repository |
 | pages/{en,de}/ | Public page templates, index.twig for each language |
-| templates/themes/, templates/identity, templates/commerce, templates/owner, components/ | Installable frontend themes and scoped private view templates |
+| templates/themes/, templates/{admin,apps,cms,commerce,contact,developer_bridge,frontend,gallery,help,identity,marketing,owner,support}/, components/ | Installable frontend themes and scoped private/admin view templates |
 | assets/js and assets/css | React/Vite, CSS design tokens (`palettes.css`, `fonts.css`) and shared styling; build output in public/assets/build |
 | database/migrations | Immutable SQL migrations with SHA-256 journal |
 | bin/ | CLI migration, local mail worker, owner grant, runtime enrollment/recovery, separate OEM connection |
@@ -28,7 +30,7 @@ The Composer PSR-4 namespace Fonitas\Platform maps to src/. The current implemen
 | Dockerfile, compose.yaml, docker/ | Development-only Apache/PHP/MySQL/Mailpit fixture and baseline server configuration |
 | tests/ and .github/workflows/ | Unit scenarios, isolated HTTP and database integration, signed release pipeline and controlled CI/publish preparation |
 
-The [architecture document](architecture.md) records the approved Apache/MySQL/STCMS stack and MVP roadmap. PHP ^8.4 with 8.4 and 8.5 tested, STCMS 2.0.0, GEMVC HTTP Client 1.3.0, Message Engine 1.3.0, Symfony Mailer ^7.4 and locked production dependencies. STCMS remains upstream. No GEMVC Core v6 work, SQLite fallback, Apache replacement or fork of framework dependencies is part of this project.
+The [architecture document](architecture.md) records the approved Apache/MySQL/STCMS stack and MVP roadmap. PHP ^8.4 with 8.4 and 8.5 tested, `fonitas/web-license` ^1.0, STCMS 2.0.0, GEMVC HTTP Client 1.3.0, Message Engine 1.3.0, Symfony Mailer ^7.4 and locked production dependencies. STCMS remains upstream. No GEMVC Core v6 work, SQLite fallback, Apache replacement or fork of framework dependencies is part of this project.
 
 ### Add a public page or feature
 
@@ -73,12 +75,26 @@ composer check-platform-reqs
 composer audit --locked
 npm ci
 npm run build
-find src public bin config installer tools -name '*.php' -print0 | xargs -0 -n1 php -l
+find src public bin config tests -name '*.php' -print0 | xargs -0 -n1 php -l
 php tests/configuration.php
 php tests/identity-unit.php
 php tests/runtime-license.php
+php tests/web-license-v1-unit.php
 php tests/multi-app.php
 php tests/frontend-theme.php
+php tests/admin-unit.php
+php tests/gallery-unit.php
+php tests/support-unit.php
+php tests/help-contact-cms-unit.php
+php tests/apps-unit.php
+php tests/marketing-unit.php
+php tests/theme-studio-unit.php
+php tests/developer-bridge-unit.php
+php tests/central-app-m6-unit.php
+php tests/central-qa-m7-unit.php
+php tests/central-publishing-m8-unit.php
+php tests/central-finance-m9-unit.php
+php tests/central-growth-support-m10-unit.php
 ```
 
 The package, browser staging, activation and independent signing integration tests are orchestrated by .github/workflows/release-package.yml using an isolated temporary directory, actual pinned package, fixture HTTPS server and disposable MySQL 8.4. Use the workflow as the source for exact test invocation. These tests are not production release preparation and use no real signing or provider keys.
@@ -156,8 +172,13 @@ Here lang is en or de. The application routes are server-rendered STCMS routes, 
 | GET /{lang}/account/licenses/{licenseId}/billing | exact purchase billing summary |
 | POST /{lang}/account/licenses/{licenseId}/invoice | exact invoice link, explicit CSRF-protected action |
 | GET /{lang}/account/licenses/{licenseId}/subscription | exact live read-only subscription status |
+| GET/POST /{lang}/admin, /admin/{settings,apps,pages,gallery,help,tickets,staff,messages,marketing,themes,customers,applications} | owner-only host-side administration modules (M1–M4) |
+| GET/POST /{lang}/admin/fonitas, /admin/fonitas/{login,mfa,mfa-cancel,organization,disconnect} | owner-only central Fonitas sign-in, 2FA, organization switch and disconnect (M5) |
+| GET/POST /{lang}/admin/fonitas/apps/{new,create,{appId}/*} | central app drafts/edits, icon/cover & binary uploads, QA, Web App (`WEB_APPLICATION`) & store publishing, gallery & Sales Matrix offers (M6–M8) |
+| GET/POST /{lang}/admin/finance, /admin/finance/{calculations,refunds,settlements}/* | owner finance dashboard, revenue analytics, statements and bank-transfer payouts (M9) |
+| GET/POST /{lang}/admin/fonitas/marketing, /admin/fonitas/support | central marketing campaigns/discount codes/attributions and direct Developer → Fonitas support tickets (M10) |
 
-GET/HEAD support and precise method checks are defined in the controllers. Static asset requests do not execute privileged operations. For the central contracts and independent authentication models see [backend integration](selfhosted-backend-api.md).
+GET/HEAD support and precise method checks are defined in the controllers. Static asset requests do not execute privileged operations. For the central contracts and independent authentication models see [backend integration](selfhosted-backend-api.md) and [Developer Workspace Bridge](developer-workspace-bridge.md).
 
 ## 5. Routine operating procedures
 
