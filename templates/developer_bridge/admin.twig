@@ -130,10 +130,15 @@
         </section>
 
         <section class="panel-card">
-            <h2>{{ de ? 'Zentrale Workspace-Module (Roadmap)' : 'Central Workspace Modules (Roadmap)' }}</h2>
-            <p class="muted">{{ de
-                ? 'Aktiv: App-Erstellung, Binaries & Verkaufsmatrix (M6), QA-Tests & Web-App-Publishing (M7) sowie Store-Publishing für Apple/Google/Microsoft (M8). Nächste Meilensteine: Finanzen & Abrechnungen (M9) sowie Fonitas-Marketing & Support (M10).'
-                : 'Active: App Creation, Binaries & Sales Matrix (M6), QA Testing & Web App Publishing (M7), and Store Publishing for Apple/Google/Microsoft (M8). Upcoming milestones: Finance & Payouts (M9) and Fonitas Marketing & Support (M10).' }}</p>
+            <div class="admin-head">
+                <div>
+                    <h2>{{ de ? 'Zentrale Workspace-Module (Roadmap)' : 'Central Workspace Modules (Roadmap)' }}</h2>
+                    <p class="muted">{{ de
+                        ? 'Aktiv: App-Erstellung & Verkaufsmatrix (M6), QA & Web-App-Publishing (M7), Store-Publishing (M8) sowie Finanzen & Auszahlungen (M9). Nächster Meilenstein: Fonitas-Marketing & Support (M10).'
+                        : 'Active: App Creation & Sales Matrix (M6), QA & Web App Publishing (M7), Store Publishing (M8), and Finance & Payouts (M9). Next milestone: Fonitas Marketing & Support (M10).' }}</p>
+                </div>
+                <a href="/{{ lang }}/admin/finance" class="btn btn-secondary">{{ de ? 'Finanzen & Auszahlungen öffnen' : 'Open Finance & Payouts' }}</a>
+            </div>
         </section>
     {% elseif pending_mfa %}
         <section class="panel-card">

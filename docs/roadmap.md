@@ -46,8 +46,8 @@
    - Full `WEB_APPLICATION` publishing workflow: `WEB`-only domain-licensed subscription offers (`covered_platforms: ['WEB']` + `web_domain_limit`), readiness checklist, and `fonitas/web-license` v1.0.0 SDK config snippet.
 8. **M8 — Store Publishing Requests (Apple App Store, Google Play, Microsoft Store) (`IN PROGRESS / PR`):**
    - List contracts (`/applications/{id}/contracts`), create/list store publishing requests (`/applications/{id}/publishing-requests`), validate pre-submission checklists (`/publishing-requests/{id}/checklist/validate`), submit (`/publishing-requests/{id}/submit`), and monitor status.
-9. **M9 — Finance, Sales Analytics & Fonitas Balance / Payouts:**
-   - Owner Finance Dashboard (`/{lang}/admin/finance`) consuming `/finance/revenue`, `/finance/refunds`, `/finance/calculations`, `/settlements`, `/generate-statement`, and `/request-payment`.
+9. **M9 — Finance, Sales Analytics & Fonitas Balance / Payouts (`IN PROGRESS / PR`):**
+   - Owner Finance Dashboard (`/{lang}/admin/finance`) consuming `/finance/revenue`, `/finance/refunds`, `/finance/calculations`, `/settlements`, `/settlements/calculate`, `/generate-statement`, `/request-payment`, and `/retry-payment` with exact minor-unit per-currency balance summaries.
 10. **M10 — Fonitas Marketing Campaigns & Developer-to-Fonitas Support:**
     - Central marketing requests, promotions, discount codes, and influencer attributions (`/marketing/requests`, `/marketing/campaigns`, `/influencer/attributions`).
     - Direct Developer → Fonitas support tickets inside Owner Panel (`/support/workspaces`, `/support/workspaces/{id}/tickets`, `/support/tickets/{id}/messages`).

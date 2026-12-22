@@ -45,5 +45,6 @@ jobs:
       - run: php tests/central-app-m6-unit.php
       - run: php tests/central-qa-m7-unit.php
       - run: php tests/central-publishing-m8-unit.php
+      - run: php tests/central-finance-m9-unit.php
       - run: composer audit --locked
       - run: bash tests/http-smoke.sh

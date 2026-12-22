@@ -1,0 +1,263 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% block title %}{{ de ? 'Finanzen, Umsatz & Auszahlungen' : 'Finance, Sales & Payouts' }} — {{ site.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <div class="admin-head">
+        <div>
+            <h1>{{ de ? 'Fonitas Finanzen, Umsatz & Auszahlungen' : 'Fonitas Finance, Sales Analytics & Payouts' }}</h1>
+            <p class="muted">
+                {{ de ? 'Aktive Organisation' : 'Active Organization' }}: <strong>{{ central.organization_name ?: (central.organization_id ?: '—') }}</strong>
+                · {{ central.email }}
+            </p>
+        </div>
+        <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Fonitas Workspace' : '← Fonitas Workspace' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' with {lang: lang, section: 'finance'} %}
+
+    {% if notice %}
+        {% set ok_notices = ['calculation_created', 'refund_recorded', 'settlement_calculated', 'statement_generated', 'payment_requested', 'payment_retried'] %}
+        <div class="alert {{ notice in ok_notices ? 'alert-success' : 'alert-error' }}" role="status">
+            {% if notice == 'calculation_created' %}{{ de ? 'Umsatzberechnung erstellt.' : 'Revenue calculation created.' }}{% if calculation_id %} (ID: <code>{{ calculation_id }}</code>){% endif %}
+            {% elseif notice == 'refund_recorded' %}{{ de ? 'Erstattung erfasst.' : 'Refund recorded.' }}
+            {% elseif notice == 'settlement_calculated' %}{{ de ? 'Abrechnung (Settlement) berechnet.' : 'Settlement calculated.' }}
+            {% elseif notice == 'statement_generated' %}{{ de ? 'Abrechnungsbeleg (Statement) erstellt.' : 'Settlement statement generated.' }}
+            {% elseif notice == 'payment_requested' %}{{ de ? 'Auszahlung erfolgreich angefordert.' : 'Payout payment requested.' }}
+            {% elseif notice == 'payment_retried' %}{{ de ? 'Erneuter Auszahlungsversuch gestartet.' : 'Payout payment retry initiated.' }}
+            {% elseif notice == 'csrf_invalid' %}{{ de ? 'Sicherheits-Token ungültig.' : 'Invalid security token.' }}
+            {% elseif notice == 'forbidden' %}{{ de ? 'Keine Berechtigung für diese Finanzaktion.' : 'Your Fonitas account does not have permission for this finance action.' }}
+            {% elseif notice == 'validation_failed' %}{{ de ? 'Bitte prüfen Sie die eingegebenen Finanzdaten.' : 'Please verify your submitted finance values.' }}
+            {% else %}{{ de ? 'Die zentrale Fonitas-Finanz-API ist derzeit nicht erreichbar.' : 'Central Fonitas Finance API is currently unavailable.' }}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# 1. Balance & Payout KPI Summary #}
+    <section class="panel-card">
+        <h2>{{ de ? 'Guthaben & Auszahlungsübersicht' : 'Balance & Payout Summary' }}</h2>
+        {% if summaries|length > 0 %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Währung' : 'Currency' }}</th>
+                            <th>{{ de ? 'Bruttoumsatz' : 'Gross Revenue' }}</th>
+                            <th>{{ de ? 'Entwickleranteil' : 'Owner Share' }}</th>
+                            <th>{{ de ? 'Ausgezahlt' : 'Paid Out' }}</th>
+                            <th>{{ de ? 'Offenes Guthaben' : 'Pending Balance' }}</th>
+                            <th>{{ de ? 'Abrechnungen' : 'Settlements' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in summaries %}
+                            <tr>
+                                <td><strong>{{ s.currency }}</strong></td>
+                                <td>{{ s.gross_total }} {{ s.currency }}</td>
+                                <td><strong>{{ s.owner_share_total }} {{ s.currency }}</strong></td>
+                                <td>{{ s.paid_total }} {{ s.currency }}</td>
+                                <td><span class="badge">{{ s.pending_payout_total }} {{ s.currency }}</span></td>
+                                <td>{{ s.count }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">{{ de ? 'Noch keine Abrechnungen vorhanden.' : 'No settlements recorded yet.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 2. Settlements & Payout Requests #}
+    <section class="panel-card" id="settlements">
+        <h2>{{ de ? 'Abrechnungen & Auszahlungen (Settlements)' : 'Settlements & Payouts' }} ({{ settlements|length }})</h2>
+
+        {% if settlements|length > 0 %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Zeitraum' : 'Period' }}</th>
+                            <th>{{ de ? 'Brutto' : 'Gross' }}</th>
+                            <th>{{ de ? 'Ihr Anteil' : 'Owner Share' }}</th>
+                            <th>{{ de ? 'Status' : 'Status' }}</th>
+                            <th>{{ de ? 'Beleg / Zahlung' : 'Statement / Payment' }}</th>
+                            <th>{{ de ? 'Aktionen' : 'Actions' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for st in settlements %}
+                            <tr>
+                                <td><code>{{ st.period_start }} → {{ st.period_end }}</code></td>
+                                <td>{{ st.gross_revenue }} {{ st.currency }}</td>
+                                <td><strong>{{ st.owner_share }} {{ st.currency }}</strong> ({{ st.owner_percentage }}%)</td>
+                                <td><span class="badge">{{ st.status }}</span></td>
+                                <td>
+                                    {% if st.statement %}
+                                        <code>{{ st.statement.statement_number }}</code>
+                                    {% else %}
+                                        <span class="muted">—</span>
+                                    {% endif %}
+                                    {% if st.payments|length > 0 %}
+                                        {% for pay in st.payments %}
+                                            <div><small>{{ pay.payment_method }}: <span class="badge">{{ pay.status }}</span> ({{ pay.amount }} {{ pay.currency }})</small></div>
+                                        {% endfor %}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if st.statement is null %}
+                                        <form method="post" action="/{{ lang }}/admin/finance/settlements/{{ st.id }}/generate-statement" style="margin-bottom:0.35rem;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                            <button type="submit" class="btn btn-secondary">{{ de ? 'Beleg erstellen' : 'Generate Statement' }}</button>
+                                        </form>
+                                    {% endif %}
+                                    {% if st.status == 'APPROVED' %}
+                                        <form method="post" action="/{{ lang }}/admin/finance/settlements/{{ st.id }}/request-payment">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                            <input type="hidden" name="payment_method" value="BANK_TRANSFER">
+                                            <button type="submit" class="btn btn-primary">{{ de ? 'Auszahlung anfordern (Überweisung)' : 'Request Payout (Bank Transfer)' }}</button>
+                                        </form>
+                                    {% elseif st.status == 'PAYMENT_FAILED' %}
+                                        <form method="post" action="/{{ lang }}/admin/finance/settlements/{{ st.id }}/retry-payment">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                            <button type="submit" class="btn btn-primary">{{ de ? 'Auszahlung wiederholen' : 'Retry Payout' }}</button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">{{ de ? 'Noch keine Abrechnungen vorhanden.' : 'No settlements available yet.' }}</p>
+        {% endif %}
+
+        <h3 style="margin-top:1.25rem;">{{ de ? 'Abrechnung aus Berechnung erstellen' : 'Calculate Settlement from Revenue Calculation' }}</h3>
+        <form method="post" action="/{{ lang }}/admin/finance/settlements/calculate" class="form-grid">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <label>
+                <span>{{ de ? 'Berechnungs-ID (Calculation UUID)' : 'Calculation ID (UUID)' }} *</span>
+                <input type="text" name="calculation_id" value="{{ calculation_id ?? '' }}" required placeholder="00000000-0000-4000-8000-000000000000">
+            </label>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">{{ de ? 'Settlement berechnen' : 'Calculate Settlement' }}</button>
+            </div>
+        </form>
+    </section>
+
+    {# 3. Revenue Transactions & Filter #}
+    <section class="panel-card" id="revenue">
+        <div class="admin-head">
+            <h2>{{ de ? 'Umsatztransaktionen' : 'Revenue Transactions' }} ({{ revenues|length }})</h2>
+            <form method="get" action="/{{ lang }}/admin/finance" class="form-actions">
+                <select name="application_id">
+                    <option value="">{{ de ? 'Alle Anwendungen' : 'All Applications' }}</option>
+                    {% for item in applications %}
+                        <option value="{{ item.id }}" {% if filter_app_id == item.id %}selected{% endif %}>{{ item.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary">{{ de ? 'Filtern' : 'Filter' }}</button>
+            </form>
+        </div>
+
+        {% if revenues|length > 0 %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Zeitpunkt' : 'Date' }}</th>
+                            <th>Store</th>
+                            <th>{{ de ? 'Typ' : 'Type' }}</th>
+                            <th>{{ de ? 'Brutto' : 'Gross' }}</th>
+                            <th>{{ de ? 'Externe Referenz' : 'External Tx ID' }}</th>
+                            <th>Revenue ID</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rev in revenues %}
+                            <tr>
+                                <td><code>{{ rev.transaction_at }}</code></td>
+                                <td><span class="badge">{{ rev.store }}</span></td>
+                                <td>{{ rev.transaction_type }}</td>
+                                <td><strong>{{ rev.gross_amount }} {{ rev.currency }}</strong></td>
+                                <td><code>{{ rev.external_transaction_id }}</code></td>
+                                <td><code>{{ rev.id }}</code></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">{{ de ? 'Keine Umsatztransaktionen für diesen Filter gefunden.' : 'No revenue transactions found for this filter.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 4. Revenue Calculation & Refund Recording #}
+    <section class="panel-card" id="tools">
+        <h2>{{ de ? 'Umsatzberechnung & Erstattungen' : 'Revenue Calculations & Refunds' }}</h2>
+        <div class="form-grid">
+            <form method="post" action="/{{ lang }}/admin/finance/calculations/create" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <h3>{{ de ? 'Neue Umsatzberechnung starten' : 'Create Revenue Calculation' }}</h3>
+                <label>
+                    <span>{{ de ? 'Anwendung' : 'Application' }} *</span>
+                    <select name="application_id" required>
+                        {% for item in applications %}
+                            <option value="{{ item.id }}">{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Vertrags-ID (Contract UUID)' : 'Contract ID (UUID)' }} *</span>
+                    <input type="text" name="contract_id" required placeholder="00000000-0000-4000-8000-000000000000">
+                </label>
+                <label>
+                    <span>{{ de ? 'Zeitraum Start (YYYY-MM-DD)' : 'Period Start (YYYY-MM-DD)' }} *</span>
+                    <input type="date" name="period_start" required>
+                </label>
+                <label>
+                    <span>{{ de ? 'Zeitraum Ende (YYYY-MM-DD)' : 'Period End (YYYY-MM-DD)' }} *</span>
+                    <input type="date" name="period_end" required>
+                </label>
+                <label>
+                    <span>{{ de ? 'Währung' : 'Currency' }} *</span>
+                    <input type="text" name="currency" value="EUR" maxlength="3" pattern="[A-Z]{3}" required>
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Berechnung erstellen' : 'Calculate Revenue' }}</button>
+                </div>
+            </form>
+
+            <form method="post" action="/{{ lang }}/admin/finance/refunds/create" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <h3>{{ de ? 'Erstattung erfassen' : 'Record Refund' }}</h3>
+                <label>
+                    <span>Revenue ID (UUID) *</span>
+                    <input type="text" name="revenue_id" required placeholder="00000000-0000-4000-8000-000000000000">
+                </label>
+                <label>
+                    <span>{{ de ? 'Externe Erstattungs-ID' : 'External Refund ID' }} *</span>
+                    <input type="text" name="external_refund_id" required maxlength="255" placeholder="re_12345">
+                </label>
+                <label>
+                    <span>{{ de ? 'Betrag (z. B. 19.90)' : 'Amount (e.g. 19.90)' }} *</span>
+                    <input type="text" name="amount" required pattern="\d{1,12}(\.\d{1,2})?" placeholder="19.90">
+                </label>
+                <label>
+                    <span>{{ de ? 'Währung' : 'Currency' }} *</span>
+                    <input type="text" name="currency" value="EUR" maxlength="3" pattern="[A-Z]{3}" required>
+                </label>
+                <label>
+                    <span>{{ de ? 'Begründung' : 'Reason' }} *</span>
+                    <input type="text" name="reason" required maxlength="500" placeholder="Customer requested refund">
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'Erstattung speichern' : 'Record Refund' }}</button>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>
+{% endblock %}
