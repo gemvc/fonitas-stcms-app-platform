@@ -51,3 +51,11 @@
 10. **M10 — Fonitas Marketing Campaigns & Developer-to-Fonitas Support (`MERGED`, PR #38):**
     - Central marketing hub (`/{lang}/admin/fonitas/marketing`) for requests, campaigns, channels, promotions, discount codes, and influencer attributions (`/marketing/requests`, `/marketing/campaigns`, `/influencer/attributions`).
     - Direct Developer → Fonitas support hub (`/{lang}/admin/fonitas/support`) inside Owner Panel (`/support/workspaces`, `/support/workspaces/{id}/tickets`, `/support/tickets/{id}/messages`).
+
+---
+
+### Part 3 — Engineering Hardening, Security & Central Panel Staff RBAC (Phases 01–10)
+- **Phase 01–03 (`MERGED`, PR #40–#42):** HTTP lifecycle PDO reuse & 1-query runtime readiness (`PERF-01`), Twig sandbox + admin layout isolation + ZIP-bomb/CSS hardening (`SEC-01`, `SEC-05`), and lock-free `RuntimeLicense` reads with 300s throttled heartbeat (`PERF-02`).
+- **Phase 04–07 (`MERGED`, PR #43–#46):** `CentralSessionStore` `flock` + `fsync` + concurrent 401 refresh deduplication + login/MFA rate limiting (`SEC-02`, `REL-01`); Mail worker SMTP connection reuse + campaign caching + idempotent queue finalization (`PERF-03`, `REL-02`); Zero-BLOB `304` media serving + RFC 9110 weak ETag + PHP defense-in-depth headers (`PERF-04`, `SEC-03`); Zero-RAM streaming multipart file uploads via `cURL` `CURLFile` (`PERF-05`, `REL-03`).
+- **Phase 08 (`MERGED`, PR #47):** Fast `XChaCha20-Poly1305` at-rest encryption (`DataCipher`, migration `024`, key rotation, blind index) for `oem_purchase_grants`, `support_tickets`/`support_messages`, `contact_messages`, `CentralSessionStore`, and `BindingStore` (`SEC-06`).
+- **Phase 09–10 (`MERGED` PR #48 / PR #49):** Centralized Panel Staff RBAC (`PANEL_ADMIN`, `PANEL_CONTENT`, `PANEL_FINANCE`, `PANEL_SUPPORT` with `ALL_APPS` / `SCOPED_APPS`), Ed25519 `PanelAssertionVerifier` (5m online recheck / 24h offline grace), encrypted `PanelSessionStore`, `PanelAuthClient`, and `PanelGuard` — see [`docs/central-panel-staff-auth.md`](central-panel-staff-auth.md).
