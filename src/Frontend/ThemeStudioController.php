@@ -7,6 +7,7 @@ namespace Fonitas\Platform\Frontend;
 use Fonitas\Platform\Administration\SiteSettingsRepository;
 use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
 use Throwable;
 
@@ -16,8 +17,10 @@ use Throwable;
  */
 final class ThemeStudioController
 {
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: ?string}|null */
@@ -59,8 +62,8 @@ final class ThemeStudioController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Theme studio unavailable', 503);
             }
         } catch (Throwable $e) {

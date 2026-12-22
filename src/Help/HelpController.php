@@ -14,16 +14,20 @@ use Fonitas\Platform\Identity\LocalSession;
 use Fonitas\Platform\Identity\Role;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
 use Gemvc\Stcms\Core\Response;
+use PDO;
 use Throwable;
 
 /** Public searchable Help/Docs center and Owner Admin article management. */
 final class HelpController
 {
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: ?string}|null */
@@ -65,8 +69,8 @@ final class HelpController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Help center unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -90,7 +94,7 @@ final class HelpController
             $content = $app->getTemplateEngine()->render('help/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
                 'articles' => $articles,
                 'article' => null,
                 'categories' => $repo->publishedCategories(),
@@ -107,7 +111,7 @@ final class HelpController
             $content = $app->getTemplateEngine()->render('help/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
                 'articles' => [],
                 'article' => $article?->forView($lang),
                 'categories' => $repo->publishedCategories(),
@@ -131,7 +135,7 @@ final class HelpController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             ]);
             return $this->html($content, 403);
         }
@@ -144,43 +148,43 @@ final class HelpController
             if ($action === 'admin_create') {
                 $data = HelpArticle::validateInput($_POST);
                 if ($data === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'invalid', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'invalid', 'error', 422);
                 }
                 if ($repo->create($data, $account->id) === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'duplicate_slug', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'duplicate_slug', 'error', 422);
                 }
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'created', 'success', 200);
+                return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'created', 'success', 200);
             }
             if ($action === 'admin_edit') {
                 $id = (int) $param;
                 $existing = $repo->find($id);
                 if ($existing === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'not_found', 'error', 404);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'not_found', 'error', 404);
                 }
                 $data = HelpArticle::validateInput($_POST);
                 if ($data === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $existing, 'invalid', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $existing, 'invalid', 'error', 422);
                 }
                 if (!$repo->update($id, $data)) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $existing, 'duplicate_slug', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $existing, 'duplicate_slug', 'error', 422);
                 }
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'updated', 'success', 200);
+                return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'updated', 'success', 200);
             }
             if ($action === 'admin_delete') {
                 $deleted = $repo->delete((int) $param);
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, null, $deleted ? 'deleted' : 'not_found', $deleted ? 'success' : 'error', $deleted ? 200 : 404);
+                return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, $deleted ? 'deleted' : 'not_found', $deleted ? 'success' : 'error', $deleted ? 200 : 404);
             }
         }
 
         if ($action === 'admin_edit') {
             $editing = $repo->find((int) $param);
             if ($editing === null) {
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'not_found', 'error', 404);
+                return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'not_found', 'error', 404);
             }
-            return $this->renderAdmin($app, $lang, $account, $site, $repo, $editing);
+            return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $editing);
         }
 
-        return $this->renderAdmin($app, $lang, $account, $site, $repo);
+        return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo);
     }
 
     /** @param array<string, mixed> $site */
@@ -190,6 +194,7 @@ final class HelpController
         Account $account,
         array $site,
         HelpRepository $repo,
+        PDO $pdo,
         ?HelpArticle $editing = null,
         ?string $notice = null,
         string $noticeKind = 'info',
@@ -202,7 +207,7 @@ final class HelpController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             'articles' => $articles,
             'editing' => $editing?->forView($lang),
             'applications' => $this->boundApplications(),

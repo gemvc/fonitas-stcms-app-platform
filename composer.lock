@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "49b745f88d871a1eb0804c8bbd8cf221",
+    "content-hash": "a6a3371741342799b381ce382c16268f",
     "packages": [
         {
             "name": "doctrine/lexer",
@@ -172,6 +172,113 @@
             "license": [
                 "MIT"
             ]
+        },
+        {
+            "name": "gemvc/connection-contracts",
+            "version": "2.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gemvc/connection-contracts.git",
+                "reference": "9180839f2d994ffb952b20ba940ab0f39c1bc8c7"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gemvc/connection-contracts/zipball/9180839f2d994ffb952b20ba940ab0f39c1bc8c7",
+                "reference": "9180839f2d994ffb952b20ba940ab0f39c1bc8c7",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.1"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Gemvc\\Database\\Connection\\Contracts\\": "src/Gemvc/Database/Connection/Contracts/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Ali Khorsandfard",
+                    "homepage": "https://www.gemvc.de"
+                }
+            ],
+            "description": "Database connection contracts for GEMVC framework",
+            "homepage": "https://github.com/gemvc/connection-contracts",
+            "keywords": [
+                "Connection",
+                "contracts",
+                "database",
+                "gemvc",
+                "interfaces"
+            ],
+            "support": {
+                "issues": "https://github.com/gemvc/connection-contracts/issues",
+                "source": "https://github.com/gemvc/connection-contracts"
+            },
+            "time": "2026-12-03T12:09:28+00:00",
+            "published-time": "2026-12-03T12:12:14+00:00"
+        },
+        {
+            "name": "gemvc/connection-pdo",
+            "version": "2.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/gemvc/connection-pdo.git",
+                "reference": "a8a0d92ef07472a00ebe3280f9902173a30dc10d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/gemvc/connection-pdo/zipball/a8a0d92ef07472a00ebe3280f9902173a30dc10d",
+                "reference": "a8a0d92ef07472a00ebe3280f9902173a30dc10d",
+                "shasum": ""
+            },
+            "require": {
+                "gemvc/connection-contracts": "^2.0",
+                "php": ">=8.2"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^10.1"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Gemvc\\Database\\Connection\\Pdo\\": "src/Gemvc/Database/Connection/Pdo/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Ali Khorsandfard",
+                    "homepage": "https://www.gemvc.de"
+                }
+            ],
+            "description": "PDO connection adapter for GEMVC framework",
+            "homepage": "https://github.com/gemvc/connection-pdo",
+            "keywords": [
+                "Connection",
+                "database",
+                "gemvc",
+                "pdo",
+                "php-fpm"
+            ],
+            "support": {
+                "issues": "https://github.com/gemvc/connection-pdo/issues",
+                "source": "https://github.com/gemvc/connection-pdo"
+            },
+            "time": "2026-12-22T11:59:18+00:00",
+            "published-time": "2026-12-22T12:00:57+00:00"
         },
         {
             "name": "gemvc/http-client",

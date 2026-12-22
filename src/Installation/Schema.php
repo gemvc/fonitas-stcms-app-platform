@@ -37,8 +37,17 @@ final class Schema
         '023_email_templates_and_campaigns',
     ];
 
+    /** @var array<int, bool> Per-request memoization keyed by PDO object id (never persisted across requests). */
+    private static array $runtimeReadyCache = [];
+
     public function __construct(private readonly PDO $pdo, private readonly string $root)
     {
+    }
+
+    /** Clear the in-process runtime readiness cache (intended for tests and lifecycle transitions). */
+    public static function resetRuntimeCache(): void
+    {
+        self::$runtimeReadyCache = [];
     }
 
     private function migration(string $version): string
@@ -67,7 +76,51 @@ final class Schema
         return count($entries);
     }
 
-    public function isReady(): bool
+    /**
+     * Lightweight runtime readiness check for normal HTTP requests and workers.
+     *
+     * Performs a single index-only SQL check against live database state with
+     * zero migration file reads and zero SHA-256 hashing. Never caches failures
+     * and never persists across PHP requests, so failed installs, missing
+     * markers, or pending upgrade migrations are detected immediately.
+     */
+    public function isRuntimeReady(): bool
+    {
+        $pdoId = spl_object_id($this->pdo);
+        if (isset(self::$runtimeReadyCache[$pdoId])) {
+            return true;
+        }
+
+        $row = $this->pdo->query(
+            'SELECT
+                (SELECT COUNT(*) FROM platform_schema_migrations) AS migration_count,
+                (SELECT MAX(version) FROM platform_schema_migrations) AS latest_version,
+                (SELECT COUNT(*) FROM platform_installation WHERE id = 1) AS installation_count'
+        )->fetch(PDO::FETCH_ASSOC);
+
+        if (!is_array($row)) {
+            return false;
+        }
+
+        $expectedCount = count(self::VERSIONS);
+        $expectedLatest = self::VERSIONS[$expectedCount - 1];
+        $ready = (int) ($row['migration_count'] ?? 0) === $expectedCount
+            && ($row['latest_version'] ?? null) === $expectedLatest
+            && (int) ($row['installation_count'] ?? 0) === 1;
+
+        if ($ready) {
+            self::$runtimeReadyCache[$pdoId] = true;
+        }
+
+        return $ready;
+    }
+
+    /**
+     * Comprehensive schema and migration checksum integrity validation.
+     *
+     * Intended for installation, upgrades, explicit diagnostics, and `/health/ready`.
+     */
+    public function verifyIntegrity(): bool
     {
         if ($this->appliedCount() !== count(self::VERSIONS)) {
             return false;
@@ -98,8 +151,16 @@ final class Schema
         return true;
     }
 
+    /** Full installation integrity check (preserved for backward compatibility). */
+    public function isReady(): bool
+    {
+        return $this->verifyIntegrity();
+    }
+
     public function install(): void
     {
+        unset(self::$runtimeReadyCache[spl_object_id($this->pdo)]);
+
         $lockName = 'fonitas:' . substr(hash('sha256', (string) $this->pdo->query('SELECT DATABASE()')->fetchColumn()), 0, 48);
         $lock = $this->pdo->prepare('SELECT GET_LOCK(?, 10)');
         $lock->execute([$lockName]);

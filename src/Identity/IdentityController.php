@@ -8,16 +8,22 @@ use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
 use Fonitas\Platform\Mail\AccountMailQueue;
 use Fonitas\Platform\Mail\MailConfiguration;
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
 use Gemvc\Stcms\Core\Response;
+use PDO;
 
 final class IdentityController
 {
     private const AUTH_ACTIONS = ['register','login','forgot','verify','reset','logout'];
 
-    public function __construct(private readonly string $root)
-    {
+    private ?PDO $requestPdo = null;
+
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** Only explicit module routes, not arbitrary template or action paths. */
@@ -47,8 +53,12 @@ final class IdentityController
             'csrf' => $app->getCsrfToken(),
             'notice' => $notice,
             'account' => $account?->forView(),
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
-            'site' => \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang),
+            'theme' => $this->requestPdo !== null
+                ? \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo)
+                : \Fonitas\Platform\Frontend\ThemeContext::defaults($this->root),
+            'site' => $this->requestPdo !== null
+                ? \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang, $this->requestPdo)
+                : \Fonitas\Platform\Administration\SiteSettingsRepository::defaultsForView($lang),
         ] + $extra);
         return new Response($content, $status, [
             'Content-Type' => 'text/html; charset=utf-8',
@@ -72,8 +82,9 @@ final class IdentityController
 
         // All dynamic identity routes fail closed before any operation if the expected schema is not installed.
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            $this->requestPdo = $pdo;
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Identity unavailable', 503);
             }
             MailConfiguration::load();

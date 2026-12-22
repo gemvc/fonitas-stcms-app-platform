@@ -32,7 +32,7 @@ try {
     Environment::load($root);
     RuntimeGate::assertAllowed($root);
     $pdo = MySqlConnection::open();
-    if (!(new Schema($pdo, $root))->isReady()) {
+    if (!(new Schema($pdo, $root))->isRuntimeReady()) {
         throw new RuntimeException('Identity schema not ready.');
     }
     $mailConfig = MailConfiguration::load();

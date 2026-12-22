@@ -112,9 +112,15 @@ final class SiteSettingsRepository
             $view['footer_pages'] = (new CmsPageRepository($connection))->footerLinks($lang);
             return $view;
         } catch (Throwable) {
-            $view = SiteSettings::defaults()->forView($lang);
-            $view['footer_pages'] = [];
-            return $view;
+            return self::defaultsForView($lang);
         }
+    }
+
+    /** Return starter site settings without attempting a database connection. */
+    public static function defaultsForView(string $lang): array
+    {
+        $view = SiteSettings::defaults()->forView($lang);
+        $view['footer_pages'] = [];
+        return $view;
     }
 }

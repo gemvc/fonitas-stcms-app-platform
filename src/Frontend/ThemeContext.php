@@ -24,4 +24,10 @@ final class ThemeContext
         }
         return $settings->forView($registry);
     }
+
+    /** Return starter theme defaults without attempting a database connection. */
+    public static function defaults(string $root): array
+    {
+        return AppearanceSettings::defaults()->forView(new ThemeRegistry($root));
+    }
 }

@@ -8,6 +8,7 @@ use Fonitas\Platform\Administration\SiteSettingsRepository;
 use Fonitas\Platform\Frontend\ThemeContext;
 use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
 use Throwable;
 
@@ -17,8 +18,10 @@ use Throwable;
  */
 final class MarketingController
 {
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string}|null */
@@ -57,8 +60,8 @@ final class MarketingController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Marketing unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -68,7 +71,7 @@ final class MarketingController
 
         $repo = new MarketingRepository($pdo);
         $site = SiteSettingsRepository::loadForView($lang, $pdo);
-        $theme = ThemeContext::load($this->root);
+        $theme = ThemeContext::load($this->root, $pdo);
 
         if ($action === 'unsubscribe') {
             $token = is_string($_POST['token'] ?? $_GET['token'] ?? null) ? trim((string) ($_POST['token'] ?? $_GET['token'])) : '';

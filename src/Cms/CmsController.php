@@ -11,16 +11,20 @@ use Fonitas\Platform\Identity\LocalSession;
 use Fonitas\Platform\Identity\Role;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
 use Gemvc\Stcms\Core\Response;
+use PDO;
 use Throwable;
 
 /** Public custom page viewer (/{lang}/p/{slug}) and Owner Admin CMS page management. */
 final class CmsController
 {
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: ?string}|null */
@@ -59,8 +63,8 @@ final class CmsController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Pages unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -79,7 +83,7 @@ final class CmsController
             $content = $app->getTemplateEngine()->render('cms/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
                 'page' => $page->forView($lang),
             ]);
             return $this->html($content, 200);
@@ -97,7 +101,7 @@ final class CmsController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             ]);
             return $this->html($content, 403);
         }
@@ -110,43 +114,43 @@ final class CmsController
             if ($action === 'admin_create') {
                 $data = CmsPage::validateInput($_POST);
                 if ($data === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'invalid', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'invalid', 'error', 422);
                 }
                 if ($repo->create($data, $account->id) === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'duplicate_slug', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'duplicate_slug', 'error', 422);
                 }
-                return $this->renderAdmin($app, $lang, $account, SiteSettingsRepository::loadForView($lang, $pdo), $repo, null, 'created', 'success', 200);
+                return $this->renderAdmin($app, $lang, $account, SiteSettingsRepository::loadForView($lang, $pdo), $repo, $pdo, null, 'created', 'success', 200);
             }
             if ($action === 'admin_edit') {
                 $id = (int) $param;
                 $existing = $repo->find($id);
                 if ($existing === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'not_found', 'error', 404);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'not_found', 'error', 404);
                 }
                 $data = CmsPage::validateInput($_POST);
                 if ($data === null) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $existing, 'invalid', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $existing, 'invalid', 'error', 422);
                 }
                 if (!$repo->update($id, $data, $account->id)) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $existing, 'duplicate_slug', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $existing, 'duplicate_slug', 'error', 422);
                 }
-                return $this->renderAdmin($app, $lang, $account, SiteSettingsRepository::loadForView($lang, $pdo), $repo, null, 'updated', 'success', 200);
+                return $this->renderAdmin($app, $lang, $account, SiteSettingsRepository::loadForView($lang, $pdo), $repo, $pdo, null, 'updated', 'success', 200);
             }
             if ($action === 'admin_delete') {
                 $deleted = $repo->delete((int) $param);
-                return $this->renderAdmin($app, $lang, $account, SiteSettingsRepository::loadForView($lang, $pdo), $repo, null, $deleted ? 'deleted' : 'not_found', $deleted ? 'success' : 'error', $deleted ? 200 : 404);
+                return $this->renderAdmin($app, $lang, $account, SiteSettingsRepository::loadForView($lang, $pdo), $repo, $pdo, null, $deleted ? 'deleted' : 'not_found', $deleted ? 'success' : 'error', $deleted ? 200 : 404);
             }
         }
 
         if ($action === 'admin_edit') {
             $editing = $repo->find((int) $param);
             if ($editing === null) {
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, null, 'not_found', 'error', 404);
+                return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, null, 'not_found', 'error', 404);
             }
-            return $this->renderAdmin($app, $lang, $account, $site, $repo, $editing);
+            return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $editing);
         }
 
-        return $this->renderAdmin($app, $lang, $account, $site, $repo);
+        return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo);
     }
 
     /** @param array<string, mixed> $site */
@@ -156,6 +160,7 @@ final class CmsController
         Account $account,
         array $site,
         CmsPageRepository $repo,
+        PDO $pdo,
         ?CmsPage $editing = null,
         ?string $notice = null,
         string $noticeKind = 'info',
@@ -168,7 +173,7 @@ final class CmsController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             'pages' => $pages,
             'editing' => $editing?->forView($lang),
             'notice' => $notice,
