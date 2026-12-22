@@ -30,6 +30,7 @@ jobs:
       - run: composer check-platform-reqs
       - run: php tests/configuration.php
       - run: php tests/http-lifecycle-unit.php
+      - run: php tests/data-cipher-unit.php
       - run: php tests/identity-unit.php
       - run: php tests/runtime-license.php
       - run: php tests/web-license-v1-unit.php

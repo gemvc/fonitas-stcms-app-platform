@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fonitas\Platform\Support;
 
 use Fonitas\Platform\Identity\Role;
+use Fonitas\Platform\Security\DataCipher;
 use PDO;
 use Throwable;
 
@@ -20,8 +21,11 @@ final class TicketRepository
          INNER JOIN identity_users u ON u.id = t.customer_id
          LEFT JOIN identity_users a ON a.id = t.assigned_to';
 
-    public function __construct(private readonly PDO $pdo)
+    private readonly DataCipher $cipher;
+
+    public function __construct(private readonly PDO $pdo, ?DataCipher $cipher = null)
     {
+        $this->cipher = $cipher ?? DataCipher::fromEnvironment();
     }
 
     /**
@@ -40,7 +44,7 @@ final class TicketRepository
             $stmt->execute([
                 $customerId,
                 $data['application_id'],
-                $data['subject'],
+                $this->cipher->encrypt($data['subject'], 'support_tickets:subject:' . $customerId),
                 $data['priority'],
                 $language,
             ]);
@@ -50,7 +54,7 @@ final class TicketRepository
                 'INSERT INTO support_messages (ticket_id, author_id, author_role, body)
                  VALUES (?, ?, "customer", ?)'
             );
-            $msg->execute([$ticketId, $customerId, $data['message']]);
+            $msg->execute([$ticketId, $customerId, $this->cipher->encrypt($data['message'], 'support_messages:body:' . $ticketId)]);
             $this->pdo->commit();
             return $ticketId;
         } catch (Throwable $e) {
@@ -71,7 +75,7 @@ final class TicketRepository
         $stmt->bindValue(1, $customerId, PDO::PARAM_INT);
         $stmt->bindValue(2, $bounded, PDO::PARAM_INT);
         $stmt->execute();
-        return array_map(self::hydrateTicket(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        return array_map($this->hydrateTicket(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /** @return list<Ticket> */
@@ -107,7 +111,7 @@ final class TicketRepository
         }
         $stmt->bindValue($idx, $bounded, PDO::PARAM_INT);
         $stmt->execute();
-        return array_map(self::hydrateTicket(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        return array_map($this->hydrateTicket(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public function findForCustomer(int $ticketId, int $customerId): ?Ticket
@@ -118,7 +122,7 @@ final class TicketRepository
         $stmt = $this->pdo->prepare(self::BASE_SELECT . ' WHERE t.id = ? AND t.customer_id = ?');
         $stmt->execute([$ticketId, $customerId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return is_array($row) ? self::hydrateTicket($row) : null;
+        return is_array($row) ? $this->hydrateTicket($row) : null;
     }
 
     public function findById(int $ticketId): ?Ticket
@@ -129,7 +133,7 @@ final class TicketRepository
         $stmt = $this->pdo->prepare(self::BASE_SELECT . ' WHERE t.id = ?');
         $stmt->execute([$ticketId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return is_array($row) ? self::hydrateTicket($row) : null;
+        return is_array($row) ? $this->hydrateTicket($row) : null;
     }
 
     /** @return list<TicketMessage> */
@@ -145,13 +149,14 @@ final class TicketRepository
         $stmt->execute([$ticketId]);
         $list = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $tid = (int) $row['ticket_id'];
             $list[] = new TicketMessage(
                 (int) $row['id'],
-                (int) $row['ticket_id'],
+                $tid,
                 (int) $row['author_id'],
                 (string) $row['author_email'],
                 (string) $row['author_role'],
-                (string) $row['body'],
+                $this->cipher->decrypt((string) $row['body'], 'support_messages:body:' . $tid),
                 (string) $row['created_at'],
             );
         }
@@ -173,7 +178,7 @@ final class TicketRepository
             $insert = $this->pdo->prepare(
                 'INSERT INTO support_messages (ticket_id, author_id, author_role, body) VALUES (?, ?, ?, ?)'
             );
-            $insert->execute([$ticketId, $authorId, $authorRole->value, $body]);
+            $insert->execute([$ticketId, $authorId, $authorRole->value, $this->cipher->encrypt($body, 'support_messages:body:' . $ticketId)]);
             $isStaff = $authorRole === Role::Owner || $authorRole === Role::Support;
             if ($isStaff) {
                 $update = $this->pdo->prepare(
@@ -290,16 +295,17 @@ final class TicketRepository
     }
 
     /** @param array<string, mixed> $row */
-    private static function hydrateTicket(array $row): Ticket
+    private function hydrateTicket(array $row): Ticket
     {
+        $customerId = (int) $row['customer_id'];
         return new Ticket(
             (int) $row['id'],
-            (int) $row['customer_id'],
+            $customerId,
             (string) $row['customer_email'],
             $row['assigned_to'] !== null ? (int) $row['assigned_to'] : null,
             is_string($row['assigned_email']) && $row['assigned_email'] !== '' ? $row['assigned_email'] : null,
             is_string($row['application_id']) && $row['application_id'] !== '' ? $row['application_id'] : null,
-            (string) $row['subject'],
+            $this->cipher->decrypt((string) $row['subject'], 'support_tickets:subject:' . $customerId),
             (string) $row['priority'],
             (string) $row['status'],
             (string) $row['language'],

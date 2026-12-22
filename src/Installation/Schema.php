@@ -35,6 +35,7 @@ final class Schema
         '021_site_appearance',
         '022_app_showcase_and_releases',
         '023_email_templates_and_campaigns',
+        '024_encrypt_sensitive_columns',
     ];
 
     /** @var array<int, bool> Per-request memoization keyed by PDO object id (never persisted across requests). */

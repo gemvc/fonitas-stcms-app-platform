@@ -242,7 +242,7 @@ $assert($tamperThrew, 'Checksum mismatch throws Incompatible migration history i
 Schema::resetRuntimeCache();
 $pdoWrongLatest = new CountingPdo();
 $seedFullSchema($pdoWrongLatest, $root);
-$pdoWrongLatest->exec("UPDATE platform_schema_migrations SET version = '999_unknown' WHERE version = '023_email_templates_and_campaigns'");
+$pdoWrongLatest->exec("UPDATE platform_schema_migrations SET version = '999_unknown' WHERE version = '024_encrypt_sensitive_columns'");
 $assert((new Schema($pdoWrongLatest, $root))->isRuntimeReady() === false, 'Unknown latest version fails isRuntimeReady()');
 
 // 6. Readiness invalidation during upgrades (simulating pending migration or resetRuntimeCache).
@@ -252,7 +252,7 @@ $seedFullSchema($pdoUpgrade, $root);
 $schemaUpgrade = new Schema($pdoUpgrade, $root);
 $assert($schemaUpgrade->isRuntimeReady() === true, 'Pre-upgrade state is ready');
 // Simulate upgrade transition: cache reset + latest migration removed/pending
-$pdoUpgrade->exec("DELETE FROM platform_schema_migrations WHERE version = '023_email_templates_and_campaigns'");
+$pdoUpgrade->exec("DELETE FROM platform_schema_migrations WHERE version = '024_encrypt_sensitive_columns'");
 Schema::resetRuntimeCache();
 $assert($schemaUpgrade->isRuntimeReady() === false, 'Readiness invalidated immediately when migration is pending');
 
