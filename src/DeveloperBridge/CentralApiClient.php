@@ -21,14 +21,24 @@ final class CentralApiClient
 {
     public const ACCESS_COOKIE = 'fonitas_access_token';
     public const REFRESH_COOKIE = 'fonitas_refresh_token';
+    private const MAX_RESPONSE_BYTES = 2097152;
+    private const MAX_HEADER_BYTES = 65536;
+    private const STREAM_CONNECT_TIMEOUT = 10;
+    private const STREAM_TOTAL_TIMEOUT = 300;
 
     private readonly ApiClient $api;
+    private readonly ?\Closure $streamSender;
 
+    /**
+     * @param (callable(string, array<string, string>, array<string, string>, array<string, array{path: string, filename: string, content_type: string}>): HttpResponse)|null $streamSender
+     */
     public function __construct(
         private readonly RemoteConfig $config,
         ?ApiClient $api = null,
+        ?callable $streamSender = null,
     ) {
-        $this->api = $api ?? new ApiClient($config->base, (new HttpClient())->setTimeouts(5, 15), 2097152, 65536);
+        $this->api = $api ?? new ApiClient($config->base, (new HttpClient())->setTimeouts(5, 15), self::MAX_RESPONSE_BYTES, self::MAX_HEADER_BYTES);
+        $this->streamSender = $streamSender !== null ? $streamSender(...) : null;
     }
 
     public function login(
@@ -219,6 +229,186 @@ final class CentralApiClient
             'session' => $active,
             'status' => $response->statusCode,
         ];
+    }
+
+    /**
+     * Execute an authenticated multipart/form-data POST request by streaming
+     * files directly from disk via cURL CURLFile (O(1) PHP RAM regardless of
+     * file size). Automatically refreshes the access token once on HTTP 401.
+     *
+     * @param array<string, string> $fields
+     * @param array<string, array{path: string, filename: string, content_type: string}> $files
+     * @return array{data: mixed, meta: array<string, mixed>, session: CentralSession, status: int}
+     */
+    public function authenticatedMultipartFiles(
+        CentralSession $session,
+        string $endpoint,
+        array $fields,
+        array $files,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $validatedFiles = [];
+        foreach ($files as $fieldName => $file) {
+            $path = $file['path'];
+            if ($path === '' || is_link($path) || !is_file($path) || !is_readable($path)) {
+                throw new CentralBridgeError('upload_invalid', 'Uploaded file is not readable.', 422);
+            }
+            $safeFilename = str_replace(['"', "\r", "\n", '\\', '/'], '_', basename($file['filename']));
+            if ($safeFilename === '' || $safeFilename === '.' || $safeFilename === '..') {
+                $safeFilename = 'upload.bin';
+            }
+            $contentType = preg_match('#^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+_-]+$#D', $file['content_type']) === 1
+                ? $file['content_type']
+                : 'application/octet-stream';
+            $validatedFiles[(string) $fieldName] = [
+                'path' => $path,
+                'filename' => $safeFilename,
+                'content_type' => $contentType,
+            ];
+        }
+
+        $active = $session;
+        $response = $this->sendAuthenticatedMultipartFiles($active, $endpoint, $fields, $validatedFiles);
+
+        if ($response->statusCode === 401) {
+            $active = $this->refreshSession($active, $store);
+            $response = $this->sendAuthenticatedMultipartFiles($active, $endpoint, $fields, $validatedFiles);
+        }
+
+        if ($response->statusCode === 204) {
+            return ['data' => null, 'meta' => [], 'session' => $active, 'status' => 204];
+        }
+        if ($response->statusCode < 200 || $response->statusCode >= 300) {
+            throw $this->mapError($response->statusCode, 'api');
+        }
+
+        $payload = $this->decodeJson($response);
+        return [
+            'data' => $payload['data'] ?? null,
+            'meta' => is_array($payload['meta'] ?? null) ? $payload['meta'] : [],
+            'session' => $active,
+            'status' => $response->statusCode,
+        ];
+    }
+
+    /**
+     * @param array<string, string> $fields
+     * @param array<string, array{path: string, filename: string, content_type: string}> $files
+     */
+    private function sendAuthenticatedMultipartFiles(
+        CentralSession $session,
+        string $endpoint,
+        array $fields,
+        array $files,
+    ): HttpResponse {
+        $headers = [
+            'Accept' => 'application/json',
+            'Origin' => $this->config->origin,
+            'Authorization' => 'Bearer ' . $session->accessToken,
+        ];
+        if ($this->streamSender !== null) {
+            try {
+                return ($this->streamSender)($endpoint, $headers, $fields, $files);
+            } catch (ApiException) {
+                throw new CentralBridgeError('unavailable', 'Central Fonitas API is currently unreachable.', 503);
+            }
+        }
+        return $this->streamMultipartCurl($endpoint, $headers, $fields, $files);
+    }
+
+    /**
+     * Stream multipart fields and files from disk via libcurl without buffering
+     * file contents in PHP memory. Enforces strict TLS, no redirects, and
+     * bounded response headers/body.
+     *
+     * @param array<string, string> $headers
+     * @param array<string, string> $fields
+     * @param array<string, array{path: string, filename: string, content_type: string}> $files
+     */
+    private function streamMultipartCurl(string $endpoint, array $headers, array $fields, array $files): HttpResponse
+    {
+        if (!str_starts_with($endpoint, '/') || str_starts_with($endpoint, '//')) {
+            throw new CentralBridgeError('validation_failed', 'Invalid central API endpoint.', 422);
+        }
+        $url = rtrim($this->config->base, '/') . $endpoint;
+        $postFields = [];
+        foreach ($fields as $name => $value) {
+            $postFields[(string) $name] = $value;
+        }
+        foreach ($files as $fieldName => $file) {
+            $postFields[(string) $fieldName] = new \CURLFile($file['path'], $file['content_type'], $file['filename']);
+        }
+
+        $headerLines = [];
+        foreach ($headers as $name => $value) {
+            $headerLines[] = $name . ': ' . $value;
+        }
+        // Avoid unnecessary 1s Expect: 100-continue stalls on proxies that do not respond to it.
+        $headerLines[] = 'Expect:';
+
+        $curl = curl_init($url);
+        if ($curl === false) {
+            throw new CentralBridgeError('unavailable', 'Unable to initialize upload transport.', 503);
+        }
+
+        $responseBody = '';
+        $responseHeaders = [];
+        $headerBytes = 0;
+        $overflow = false;
+        $started = microtime(true);
+
+        $protocols = str_starts_with($url, 'http://')
+            ? (CURLPROTO_HTTP | CURLPROTO_HTTPS)
+            : CURLPROTO_HTTPS;
+
+        try {
+            $ok = curl_setopt_array($curl, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $postFields,
+                CURLOPT_HTTPHEADER => $headerLines,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => $protocols,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_CONNECTTIMEOUT => self::STREAM_CONNECT_TIMEOUT,
+                CURLOPT_TIMEOUT => self::STREAM_TOTAL_TIMEOUT,
+                CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$responseHeaders, &$headerBytes, &$overflow): int {
+                    $len = strlen($line);
+                    $headerBytes += $len;
+                    if ($headerBytes > self::MAX_HEADER_BYTES) {
+                        $overflow = true;
+                        return 0;
+                    }
+                    $colon = strpos($line, ':');
+                    if ($colon !== false) {
+                        $hName = strtolower(trim(substr($line, 0, $colon)));
+                        $hVal = trim(substr($line, $colon + 1));
+                        if ($hName !== '') {
+                            $responseHeaders[$hName][] = $hVal;
+                        }
+                    }
+                    return $len;
+                },
+                CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$responseBody, &$overflow): int {
+                    $len = strlen($chunk);
+                    if (strlen($responseBody) + $len > self::MAX_RESPONSE_BYTES) {
+                        $overflow = true;
+                        return 0;
+                    }
+                    $responseBody .= $chunk;
+                    return $len;
+                },
+            ]);
+
+            if (!$ok || curl_exec($curl) === false || $overflow) {
+                throw new CentralBridgeError('unavailable', 'Central Fonitas API upload failed.', 503);
+            }
+
+            $statusCode = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            return new HttpResponse($statusCode, $responseHeaders, $responseBody, max(0.0, microtime(true) - $started));
+        } finally {
+            curl_close($curl);
+        }
     }
 
     /**

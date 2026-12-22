@@ -313,8 +313,105 @@ try {
         $conflictCaught = $e->errorCode === 'conflict' && $e->statusCode === 409;
     }
     $check($conflictCaught, 'HTTP 409 mapped to conflict error code');
+
+    // 2f. Phase 07 (PERF-05 & REL-03): Zero-RAM disk-to-socket streaming uploads
+    $streamCaptured = [];
+    $streamQueue = [];
+    $streamApi = new CentralApiClient(
+        $config,
+        new ApiClient($config->base, $fakeHttp),
+        static function (string $endpoint, array $headers, array $fields, array $files) use (&$streamCaptured, &$streamQueue): HttpResponse {
+            $streamCaptured[] = ['endpoint' => $endpoint, 'headers' => $headers, 'fields' => $fields, 'files' => $files];
+            $next = array_shift($streamQueue);
+            if (!$next instanceof HttpResponse) {
+                throw new RuntimeException('No mocked stream response left.');
+            }
+            return $next;
+        },
+    );
+    $streamAppsClient = new CentralAppsClient($streamApi);
+
+    // Create a 4 MiB sparse-like temporary file on disk to prove PHP RAM does not buffer it
+    $bigFile = $tmpDir . '/var/release-4mb.dmg';
+    $fh = fopen($bigFile, 'wb');
+    $chunk = str_repeat('F', 65536);
+    for ($i = 0; $i < 64; $i++) {
+        fwrite($fh, $chunk);
+    }
+    fclose($fh);
+
+    // 401 auto-refresh + retry on streamed artifact upload
+    $store->save($session);
+    $streamQueue[] = new HttpResponse(401, ['content-type' => ['application/json']], '{"error":"expired"}', 0.01);
+    $queue[] = new HttpResponse(
+        200,
+        [
+            'content-type' => ['application/json'],
+            'set-cookie' => [
+                'fonitas_access_token=jwt-stream-rotated; HttpOnly',
+                'fonitas_refresh_token=jwt-stream-refresh; HttpOnly',
+            ],
+        ],
+        '{"data":{},"meta":{}}',
+        0.01,
+    );
+    $streamQueue[] = new HttpResponse(
+        201,
+        ['content-type' => ['application/json']],
+        json_encode([
+            'data' => [
+                'id' => $artId,
+                'kind' => 'BINARY',
+                'file_name' => 'release-4mb.dmg',
+                'mime_type' => 'application/octet-stream',
+                'size_bytes' => 4194304,
+            ],
+            'meta' => [],
+        ], JSON_THROW_ON_ERROR),
+        0.01,
+    );
+
+    $memBefore = memory_get_usage();
+    $streamRes = $streamAppsClient->uploadArtifactFile($session, $verId, 'BINARY', $bigFile, '../release-4mb.dmg', 'application/octet-stream', $store);
+    $memDelta = memory_get_usage() - $memBefore;
+
+    $check($streamRes['artifact']['id'] === $artId, 'uploadArtifactFile succeeds via disk streaming');
+    $check($streamRes['session']->accessToken === 'jwt-stream-rotated', 'uploadArtifactFile rotates token on 401');
+    $check(count($streamCaptured) === 2, 'streamed upload retried once after 401 refresh');
+    $check(($streamCaptured[1]['headers']['Authorization'] ?? '') === 'Bearer jwt-stream-rotated', 'streamed retry sends refreshed Bearer token');
+    $check($streamCaptured[1]['fields']['kind'] === 'BINARY', 'streamed upload sends kind field');
+    $check($streamCaptured[1]['files']['file']['path'] === $bigFile, 'streamed upload passes disk path instead of byte buffer');
+    $check($streamCaptured[1]['files']['file']['filename'] === 'release-4mb.dmg', 'streamed upload sanitizes traversal filename');
+    $check($memDelta < 524288, 'streamed 4 MiB upload uses < 512 KiB PHP RAM (no in-RAM buffering)');
+
+    // Reject symlinked upload path
+    $symFile = $tmpDir . '/var/sym-upload.bin';
+    symlink($bigFile, $symFile);
+    $symRejected = false;
+    try {
+        $streamAppsClient->uploadIconFile($streamRes['session'], $appId, $symFile, 'icon.png', 'image/png', $store);
+    } catch (CentralBridgeError $e) {
+        $symRejected = $e->errorCode === 'upload_invalid';
+    }
+    $check($symRejected, 'uploadIconFile rejects symlink file path');
+
+    // Reject empty file
+    $emptyFile = $tmpDir . '/var/empty.bin';
+    file_put_contents($emptyFile, '');
+    $emptyRejected = false;
+    try {
+        $streamAppsClient->uploadCoverFile($streamRes['session'], $appId, $emptyFile, 'cover.png', 'image/png', $store);
+    } catch (CentralBridgeError $e) {
+        $emptyRejected = $e->errorCode === 'validation_failed';
+    }
+    $check($emptyRejected, 'uploadCoverFile rejects empty 0-byte file');
+
+    @unlink($symFile);
+    @unlink($emptyFile);
+    @unlink($bigFile);
 } finally {
     @unlink($tmpDir . '/var/dev-session.json');
+    @unlink($tmpDir . '/var/dev-session.json.lock');
     @rmdir($tmpDir . '/var');
     @rmdir($tmpDir);
 }

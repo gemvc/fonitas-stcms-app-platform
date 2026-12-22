@@ -146,6 +146,62 @@ final class CentralAppsClient
         ];
     }
 
+    /**
+     * Stream an icon directly from disk without buffering file bytes in PHP RAM.
+     *
+     * @return array{application: array<string, mixed>, session: CentralSession}
+     */
+    public function uploadIconFile(
+        CentralSession $session,
+        string $applicationId,
+        string $filePath,
+        string $filename,
+        string $contentType,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($applicationId, 'application_id');
+        $this->assertReadableUploadFile($filePath, 5 * 1024 * 1024, 'Icon file must be non-empty and up to 5 MB.');
+        $res = $this->api->authenticatedMultipartFiles(
+            $session,
+            '/applications/' . $applicationId . '/icon',
+            [],
+            ['file' => ['path' => $filePath, 'filename' => $filename, 'content_type' => $contentType]],
+            $store,
+        );
+        return [
+            'application' => $this->normalizeApplication($res['data']),
+            'session' => $res['session'],
+        ];
+    }
+
+    /**
+     * Stream a cover image directly from disk without buffering file bytes in PHP RAM.
+     *
+     * @return array{application: array<string, mixed>, session: CentralSession}
+     */
+    public function uploadCoverFile(
+        CentralSession $session,
+        string $applicationId,
+        string $filePath,
+        string $filename,
+        string $contentType,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($applicationId, 'application_id');
+        $this->assertReadableUploadFile($filePath, 15 * 1024 * 1024, 'Cover image must be non-empty and up to 15 MB.');
+        $res = $this->api->authenticatedMultipartFiles(
+            $session,
+            '/applications/' . $applicationId . '/cover',
+            [],
+            ['file' => ['path' => $filePath, 'filename' => $filename, 'content_type' => $contentType]],
+            $store,
+        );
+        return [
+            'application' => $this->normalizeApplication($res['data']),
+            'session' => $res['session'],
+        ];
+    }
+
     /** @return array{application: array<string, mixed>, session: CentralSession} */
     public function submitApplication(CentralSession $session, string $applicationId, ?CentralSessionStore $store = null): array
     {
@@ -284,6 +340,57 @@ final class CentralAppsClient
             'artifact' => $this->normalizeArtifact($row, $versionId),
             'session' => $res['session'],
         ];
+    }
+
+    /**
+     * Stream an application version artifact (binary up to 200 MB or screenshot
+     * up to 15 MB) directly from disk without buffering file contents in RAM.
+     *
+     * @return array{artifact: array<string, mixed>, session: CentralSession}
+     */
+    public function uploadArtifactFile(
+        CentralSession $session,
+        string $versionId,
+        string $kind,
+        string $filePath,
+        string $filename,
+        string $contentType,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($versionId, 'version_id');
+        $kind = strtoupper(trim($kind));
+        if (!in_array($kind, ['BINARY', 'SCREENSHOT'], true)) {
+            throw new CentralBridgeError('validation_failed', 'Artifact kind must be BINARY or SCREENSHOT.', 422);
+        }
+        $maxBytes = $kind === 'SCREENSHOT' ? 15 * 1024 * 1024 : 200 * 1024 * 1024;
+        $this->assertReadableUploadFile($filePath, $maxBytes, 'Uploaded artifact is empty or exceeds the allowed size.');
+
+        $res = $this->api->authenticatedMultipartFiles(
+            $session,
+            '/application-versions/' . $versionId . '/artifacts/upload',
+            ['kind' => $kind],
+            ['file' => ['path' => $filePath, 'filename' => $filename, 'content_type' => $contentType]],
+            $store,
+        );
+        $row = is_array($res['data']) ? $res['data'] : [];
+        if (!Identifiers::uuid($row['id'] ?? null)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid artifact response from central API.', 502);
+        }
+        return [
+            'artifact' => $this->normalizeArtifact($row, $versionId),
+            'session' => $res['session'],
+        ];
+    }
+
+    private function assertReadableUploadFile(string $filePath, int $maxBytes, string $sizeMessage): void
+    {
+        if ($filePath === '' || is_link($filePath) || !is_file($filePath) || !is_readable($filePath)) {
+            throw new CentralBridgeError('upload_invalid', 'Uploaded file is not readable.', 422);
+        }
+        $size = filesize($filePath);
+        if ($size === false || $size <= 0 || $size > $maxBytes) {
+            throw new CentralBridgeError('validation_failed', $sizeMessage, 422);
+        }
     }
 
     public function deleteArtifact(

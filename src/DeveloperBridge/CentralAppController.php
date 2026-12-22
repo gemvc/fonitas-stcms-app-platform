@@ -296,12 +296,12 @@ final class CentralAppController
         string $detailUrl,
     ): Response {
         $maxBytes = $type === 'icon' ? 5 * 1024 * 1024 : 15 * 1024 * 1024;
-        $file = $this->readUploadedFile('file', $maxBytes);
+        $file = $this->validateUploadedFile('file', $maxBytes);
         if ($type === 'icon') {
-            $client->uploadIcon($session, $appId, $file['bytes'], $file['filename'], $file['content_type'], $store);
+            $client->uploadIconFile($session, $appId, $file['path'], $file['filename'], $file['content_type'], $store);
             return $this->redirect($detailUrl . '?notice=icon_uploaded#media');
         }
-        $client->uploadCover($session, $appId, $file['bytes'], $file['filename'], $file['content_type'], $store);
+        $client->uploadCoverFile($session, $appId, $file['path'], $file['filename'], $file['content_type'], $store);
         return $this->redirect($detailUrl . '?notice=cover_uploaded#media');
     }
 
@@ -319,41 +319,41 @@ final class CentralAppController
             throw new CentralBridgeError('validation_failed', 'Invalid artifact kind.', 422);
         }
         $maxBytes = $kind === 'SCREENSHOT' ? 15 * 1024 * 1024 : 200 * 1024 * 1024;
-        $file = $this->readUploadedFile('file', $maxBytes);
-        $client->uploadArtifact($session, $versionId, $kind, $file['bytes'], $file['filename'], $file['content_type'], $store);
+        $file = $this->validateUploadedFile('file', $maxBytes);
+        $client->uploadArtifactFile($session, $versionId, $kind, $file['path'], $file['filename'], $file['content_type'], $store);
         return $this->redirect($detailUrl . '?notice=artifact_uploaded#versions');
     }
 
-    /** @return array{filename: string, content_type: string, bytes: string} */
-    private function readUploadedFile(string $field, int $maxBytes): array
+    /**
+     * Validate an uploaded file on disk without reading its contents into PHP RAM.
+     *
+     * @return array{path: string, filename: string, content_type: string, size: int}
+     */
+    private function validateUploadedFile(string $field, int $maxBytes): array
     {
         $entry = $_FILES[$field] ?? null;
         if (!is_array($entry) || ($entry['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             throw new CentralBridgeError('upload_invalid', 'Please choose a valid file to upload.', 422);
         }
         $tmp = is_string($entry['tmp_name'] ?? null) ? $entry['tmp_name'] : '';
-        if ($tmp === '' || !is_uploaded_file($tmp)) {
+        if ($tmp === '' || is_link($tmp) || !is_uploaded_file($tmp) || !is_readable($tmp)) {
             throw new CentralBridgeError('upload_invalid', 'Uploaded file could not be verified.', 422);
         }
         $size = filesize($tmp);
         if ($size === false || $size <= 0 || $size > $maxBytes) {
             throw new CentralBridgeError('upload_too_large', 'Uploaded file is empty or exceeds the maximum size.', 422);
         }
-        $bytes = file_get_contents($tmp);
-        if (!is_string($bytes) || $bytes === '') {
-            throw new CentralBridgeError('upload_invalid', 'Could not read uploaded file.', 422);
-        }
         $filename = is_string($entry['name'] ?? null) && trim($entry['name']) !== ''
             ? basename(trim($entry['name']))
             : 'upload.bin';
         $mime = 'application/octet-stream';
         if (class_exists(\finfo::class)) {
-            $detected = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+            $detected = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
             if (is_string($detected) && $detected !== '') {
                 $mime = $detected;
             }
         }
-        return ['filename' => $filename, 'content_type' => $mime, 'bytes' => $bytes];
+        return ['path' => $tmp, 'filename' => $filename, 'content_type' => $mime, 'size' => $size];
     }
 
     /** @param array<string, mixed> $site */
