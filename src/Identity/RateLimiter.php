@@ -33,11 +33,24 @@ final class RateLimiter
     {
         $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
         $login = $action === 'login';
-        $checkout = in_array($action, ['checkout','checkout_reconcile','purchase_grant'], true);
+        $centralLogin = $action === 'central_login';
+        $centralMfa = $action === 'central_mfa';
+        $checkout = in_array($action, ['checkout', 'checkout_reconcile', 'purchase_grant'], true);
         $sensitive = $action === 'verify' || $action === 'reset';
-        $seconds = $login || $checkout || $sensitive ? 900 : 3600;
-        $ipAllowed = $this->hit($action . ':ip:' . $ip, $seconds, $login || $checkout ? 30 : 20);
-        $emailAllowed = $email === null || $this->hit($action . ':email:' . $email, $seconds, $login ? 8 : ($checkout ? 10 : 3));
+        $seconds = ($login || $centralLogin || $centralMfa || $checkout || $sensitive) ? 900 : 3600;
+        $ipLimit = match (true) {
+            $login || $checkout => 30,
+            $centralLogin || $centralMfa => 15,
+            default => 20,
+        };
+        $emailLimit = match (true) {
+            $centralMfa => 6,
+            $login || $centralLogin => 8,
+            $checkout => 10,
+            default => 3,
+        };
+        $ipAllowed = $this->hit($action . ':ip:' . $ip, $seconds, $ipLimit);
+        $emailAllowed = $email === null || $this->hit($action . ':email:' . $email, $seconds, $emailLimit);
         return $ipAllowed && $emailAllowed;
     }
 }

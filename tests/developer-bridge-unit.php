@@ -250,8 +250,142 @@ try {
     $client->logout($apps['session']);
     $lastReq = end($captured);
     $check($lastReq instanceof HttpRequest && str_ends_with($lastReq->url, '/auth/logout'), 'logout calls /auth/logout');
+
+    // 5. Phase 04: CentralSessionStore re-entrant lock, 0600 sidecar lock, and symlink rejection
+    $nestedSaved = $store->locked(static function () use ($store, $orgs): bool {
+        $store->save($orgs['session']);
+        return true;
+    });
+    $check($nestedSaved === true, 'CentralSessionStore::locked() supports re-entrant save() without deadlocking');
+    $lockPerms = fileperms($tmpDir . '/var/dev-session.json.lock');
+    $check($lockPerms !== false && ($lockPerms & 0777) === 0600, 'sidecar lock file created with 0600 permissions');
+
+    $symlinkTarget = $tmpDir . '/var/link-target';
+    file_put_contents($symlinkTarget, 'x');
+    symlink($symlinkTarget, $tmpDir . '/var/sym-session.json.lock');
+    $rejectedLockSymlink = false;
+    try {
+        new CentralSessionStore($tmpDir, $tmpDir . '/var/sym-session.json');
+    } catch (CentralBridgeError) {
+        $rejectedLockSymlink = true;
+    }
+    @unlink($tmpDir . '/var/sym-session.json.lock');
+    @unlink($symlinkTarget);
+    $check($rejectedLockSymlink, 'store rejects symlink sidecar lock file');
+
+    // 6. Phase 04: Concurrent 401 refresh deduplication (JSON & multipart)
+    $staleSession = $mfaSession->withTokens('jwt-access-stale', 'jwt-refresh-stale');
+    $freshSession = $mfaSession->withTokens('jwt-access-already-rotated', 'jwt-refresh-already-rotated');
+    $store->save($freshSession);
+
+    $capturedBefore = count($captured);
+    $queue[] = new HttpResponse(401, ['content-type' => ['application/json']], '{"error":"expired"}', 0.01);
+    $queue[] = new HttpResponse(
+        200,
+        ['content-type' => ['application/json']],
+        '{"data":{"ok":true},"meta":{}}',
+        0.01,
+    );
+    $dedupRes = $client->authenticatedRequest($staleSession, 'GET', '/organizations?page=1&per_page=10', null, $store);
+    $newRequests = array_slice($captured, $capturedBefore);
+    $check(count($newRequests) === 2, 'concurrent 401 skips /auth/refresh when store already has newer token');
+    $check(!str_ends_with($newRequests[0]->url, '/auth/refresh') && !str_ends_with($newRequests[1]->url, '/auth/refresh'), 'no /auth/refresh request issued on deduplicated JSON retry');
+    $check(($newRequests[1]->headers['Authorization'] ?? null) === 'Bearer jwt-access-already-rotated', 'retry uses already-rotated token from store');
+    $check($dedupRes['session']->accessToken === 'jwt-access-already-rotated', 'returned session carries rotated token');
+
+    $capturedBefore = count($captured);
+    $queue[] = new HttpResponse(401, ['content-type' => ['application/json']], '{"error":"expired"}', 0.01);
+    $queue[] = new HttpResponse(
+        201,
+        ['content-type' => ['application/json']],
+        '{"data":{"uploaded":true},"meta":{}}',
+        0.01,
+    );
+    $multipartRes = $client->authenticatedMultipart(
+        $staleSession,
+        '/applications/' . $appId . '/icon',
+        ['kind' => 'icon'],
+        ['file' => ['filename' => 'icon.png', 'content_type' => 'image/png', 'bytes' => 'PNGDATA']],
+        $store,
+    );
+    $mpRequests = array_slice($captured, $capturedBefore);
+    $check(count($mpRequests) === 2, 'concurrent 401 skips /auth/refresh on multipart retry too');
+    $check(($mpRequests[1]->headers['Authorization'] ?? null) === 'Bearer jwt-access-already-rotated', 'multipart retry uses already-rotated token from store');
+    $check($multipartRes['status'] === 201, 'multipart retry succeeds after deduplicated token reload');
+
+    // 7. Phase 04: RateLimiter enforces central_login (8/email) and central_mfa (6/email)
+    $ratePdo = new class ('sqlite::memory:') extends PDO {
+        /** @var array<string, int> */
+        private array $hits = [];
+
+        public function prepare(string $query, array $options = []): PDOStatement|false
+        {
+            $hits = &$this->hits;
+            if (str_starts_with($query, 'INSERT INTO identity_rate_limits')) {
+                return new class ($hits) extends PDOStatement {
+                    /** @param array<string, int> $hits */
+                    public function __construct(private array &$hits)
+                    {
+                    }
+
+                    public function execute(?array $params = null): bool
+                    {
+                        $k = ($params[0] ?? '') . ':' . ($params[1] ?? '');
+                        $this->hits[$k] = ($this->hits[$k] ?? 0) + 1;
+                        return true;
+                    }
+                };
+            }
+            if (str_starts_with($query, 'SELECT hits FROM identity_rate_limits')) {
+                return new class ($hits) extends PDOStatement {
+                    private int $last = 0;
+
+                    /** @param array<string, int> $hits */
+                    public function __construct(private array &$hits)
+                    {
+                    }
+
+                    public function execute(?array $params = null): bool
+                    {
+                        $k = ($params[0] ?? '') . ':' . ($params[1] ?? '');
+                        $this->last = $this->hits[$k] ?? 0;
+                        return true;
+                    }
+
+                    public function fetchColumn(int $column = 0): mixed
+                    {
+                        return $this->last;
+                    }
+                };
+            }
+            return new class () extends PDOStatement {
+                public function execute(?array $params = null): bool
+                {
+                    return true;
+                }
+            };
+        }
+    };
+    $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+    $limiter = new \Fonitas\Platform\Identity\RateLimiter($ratePdo);
+    $loginAllowedCount = 0;
+    for ($i = 0; $i < 10; $i++) {
+        if ($limiter->allow('central_login', 'owner@example.com')) {
+            $loginAllowedCount++;
+        }
+    }
+    $check($loginAllowedCount === 8, 'central_login allows 8 attempts per email per 15m window');
+
+    $mfaAllowedCount = 0;
+    for ($i = 0; $i < 10; $i++) {
+        if ($limiter->allow('central_mfa', 'owner@example.com')) {
+            $mfaAllowedCount++;
+        }
+    }
+    $check($mfaAllowedCount === 6, 'central_mfa allows 6 attempts per email per 15m window');
 } finally {
     @unlink($tmpDir . '/var/dev-session.json');
+    @unlink($tmpDir . '/var/dev-session.json.lock');
     @rmdir($tmpDir . '/var');
     @rmdir($tmpDir . '/public');
     @rmdir($tmpDir);

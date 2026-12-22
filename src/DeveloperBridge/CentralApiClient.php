@@ -160,8 +160,7 @@ final class CentralApiClient
         $response = $this->sendAuthenticated($active, $method, $endpoint, $body);
 
         if ($response->statusCode === 401) {
-            $active = $this->refresh($active);
-            $store?->save($active);
+            $active = $this->refreshSession($active, $store);
             $response = $this->sendAuthenticated($active, $method, $endpoint, $body);
         }
 
@@ -202,8 +201,7 @@ final class CentralApiClient
         $response = $this->sendAuthenticatedMultipart($active, $endpoint, $boundary, $rawBody);
 
         if ($response->statusCode === 401) {
-            $active = $this->refresh($active);
-            $store?->save($active);
+            $active = $this->refreshSession($active, $store);
             $response = $this->sendAuthenticatedMultipart($active, $endpoint, $boundary, $rawBody);
         }
 
@@ -221,6 +219,28 @@ final class CentralApiClient
             'session' => $active,
             'status' => $response->statusCode,
         ];
+    }
+
+    /**
+     * Coordinate 401 token rotation across concurrent requests via the session
+     * store lock: if another worker already rotated the access token while we
+     * waited for the lock, reuse it instead of double-consuming the refresh token.
+     */
+    private function refreshSession(CentralSession $stale, ?CentralSessionStore $store): CentralSession
+    {
+        if ($store === null) {
+            return $this->refresh($stale);
+        }
+
+        return $store->locked(function () use ($stale, $store): CentralSession {
+            $latest = $store->load($stale->ownerAccountId, $stale->apiBase);
+            if ($latest !== null && !hash_equals($stale->accessToken, $latest->accessToken)) {
+                return $latest;
+            }
+            $refreshed = $this->refresh($latest ?? $stale);
+            $store->save($refreshed);
+            return $refreshed;
+        });
     }
 
     /**

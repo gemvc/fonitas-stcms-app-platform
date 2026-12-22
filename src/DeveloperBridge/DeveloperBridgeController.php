@@ -7,7 +7,7 @@ namespace Fonitas\Platform\DeveloperBridge;
 use Fonitas\Platform\Administration\SiteSettingsRepository;
 use Fonitas\Platform\FonitasIntegration\{ContractError, Identifiers, RemoteConfig};
 use Fonitas\Platform\Frontend\ThemeContext;
-use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, Role};
+use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, RateLimiter, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
 use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
@@ -96,9 +96,10 @@ final class DeveloperBridgeController
             if (!$app->verifyCsrfToken(is_string($post['csrf_token'] ?? null) ? $post['csrf_token'] : null)) {
                 return $this->redirect('/' . $lang . '/admin/fonitas?notice=csrf_invalid');
             }
+            $rate = new RateLimiter($pdo);
             return match ($action) {
-                'login' => $this->handleLogin($account, $config, $store, $client, $post, $lang),
-                'mfa' => $this->handleMfa($account, $config, $store, $client, $post, $lang),
+                'login' => $this->handleLogin($account, $config, $store, $client, $rate, $post, $lang),
+                'mfa' => $this->handleMfa($account, $config, $store, $client, $rate, $post, $lang),
                 'mfa_cancel' => $this->handleMfaCancel($store, $lang),
                 'organization' => $this->handleOrganization($account, $config, $store, $client, $post, $lang),
                 'disconnect' => $this->handleDisconnect($account, $config, $store, $client, $lang),
@@ -153,6 +154,7 @@ final class DeveloperBridgeController
         RemoteConfig $config,
         CentralSessionStore $store,
         CentralApiClient $client,
+        RateLimiter $rate,
         array $post,
         string $lang,
     ): Response {
@@ -161,6 +163,11 @@ final class DeveloperBridgeController
         $tenantSlug = is_string($post['tenant_slug'] ?? null) && trim($post['tenant_slug']) !== ''
             ? trim($post['tenant_slug'])
             : 'fonitas';
+
+        $subject = $email !== '' ? strtolower($email) : 'owner:' . $account->id;
+        if (!$rate->allow('central_login', $subject)) {
+            return $this->redirect('/' . $lang . '/admin/fonitas?notice=rate_limited');
+        }
 
         try {
             $result = $client->login($account->id, $email, $password, $tenantSlug);
@@ -185,12 +192,16 @@ final class DeveloperBridgeController
         RemoteConfig $config,
         CentralSessionStore $store,
         CentralApiClient $client,
+        RateLimiter $rate,
         array $post,
         string $lang,
     ): Response {
         $pending = $store->loadPendingMfa($account->id, $config->base);
         if ($pending === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=mfa_expired');
+        }
+        if (!$rate->allow('central_mfa', strtolower($pending['email']))) {
+            return $this->redirect('/' . $lang . '/admin/fonitas?notice=rate_limited');
         }
         $code = is_string($post['code'] ?? null) ? trim($post['code']) : '';
         try {
