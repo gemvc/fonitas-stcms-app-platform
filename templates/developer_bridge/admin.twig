@@ -132,12 +132,16 @@
         <section class="panel-card">
             <div class="admin-head">
                 <div>
-                    <h2>{{ de ? 'Zentrale Workspace-Module (Roadmap)' : 'Central Workspace Modules (Roadmap)' }}</h2>
+                    <h2>{{ de ? 'Zentrale Workspace-Module (M5–M10 aktiv)' : 'Central Workspace Modules (M5–M10 Active)' }}</h2>
                     <p class="muted">{{ de
-                        ? 'Aktiv: App-Erstellung & Verkaufsmatrix (M6), QA & Web-App-Publishing (M7), Store-Publishing (M8) sowie Finanzen & Auszahlungen (M9). Nächster Meilenstein: Fonitas-Marketing & Support (M10).'
-                        : 'Active: App Creation & Sales Matrix (M6), QA & Web App Publishing (M7), Store Publishing (M8), and Finance & Payouts (M9). Next milestone: Fonitas Marketing & Support (M10).' }}</p>
+                        ? 'Alle zentralen Module sind aktiv: App-Erstellung & Verkaufsmatrix (M6), QA & Web-App-Publishing (M7), Store-Publishing (M8), Finanzen & Auszahlungen (M9) sowie Fonitas-Marketing & Support (M10).'
+                        : 'All central modules are active: App Creation & Sales Matrix (M6), QA & Web App Publishing (M7), Store Publishing (M8), Finance & Payouts (M9), and Fonitas Marketing & Support (M10).' }}</p>
                 </div>
-                <a href="/{{ lang }}/admin/finance" class="btn btn-secondary">{{ de ? 'Finanzen & Auszahlungen öffnen' : 'Open Finance & Payouts' }}</a>
+                <div class="form-actions">
+                    <a href="/{{ lang }}/admin/finance" class="btn btn-secondary">{{ de ? 'Finanzen' : 'Finance' }}</a>
+                    <a href="/{{ lang }}/admin/fonitas/marketing" class="btn btn-secondary">{{ de ? 'Marketing' : 'Marketing' }}</a>
+                    <a href="/{{ lang }}/admin/fonitas/support" class="btn btn-secondary">{{ de ? 'Support' : 'Support' }}</a>
+                </div>
             </div>
         </section>
     {% elseif pending_mfa %}

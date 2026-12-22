@@ -1,0 +1,250 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% block title %}{{ de ? 'Fonitas Marketing-Kampagnen' : 'Fonitas Marketing Campaigns' }} — {{ site.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <div class="admin-head">
+        <div>
+            <h1>{{ de ? 'Fonitas Marketing, Rabattcodes & Influencer' : 'Fonitas Marketing, Promotions & Influencer Attributions' }}</h1>
+            <p class="muted">{{ de ? 'Aktive Organisation' : 'Active Organization' }}: <strong>{{ central.organization_name ?: (central.organization_id ?: '—') }}</strong> · {{ central.email }}</p>
+        </div>
+        <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Fonitas Workspace' : '← Fonitas Workspace' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas_marketing'} %}
+
+    {% if notice %}
+        {% set ok_notices = ['request_created', 'request_submitted', 'campaign_created', 'channel_added', 'promotion_added', 'discount_code_added'] %}
+        <div class="alert {{ notice in ok_notices ? 'alert-success' : 'alert-error' }}" role="status">
+            {% if notice == 'request_created' %}{{ de ? 'Marketing-Anfrage erstellt.' : 'Marketing request created.' }}
+            {% elseif notice == 'request_submitted' %}{{ de ? 'Marketing-Anfrage eingereicht.' : 'Marketing request submitted.' }}
+            {% elseif notice == 'campaign_created' %}{{ de ? 'Kampagne erstellt.' : 'Marketing campaign created.' }}
+            {% elseif notice == 'channel_added' %}{{ de ? 'Kanal zur Kampagne hinzugefügt.' : 'Channel added to campaign.' }}
+            {% elseif notice == 'promotion_added' %}{{ de ? 'Aktion zur Kampagne hinzugefügt.' : 'Promotion added to campaign.' }}
+            {% elseif notice == 'discount_code_added' %}{{ de ? 'Rabattcode erstellt.' : 'Discount code added to campaign.' }}
+            {% elseif notice == 'csrf_invalid' %}{{ de ? 'Sicherheits-Token ungültig.' : 'Invalid security token.' }}
+            {% elseif notice == 'forbidden' %}{{ de ? 'Keine Berechtigung für diese Marketing-Aktion.' : 'Your Fonitas account does not have permission for this action.' }}
+            {% elseif notice == 'validation_failed' %}{{ de ? 'Bitte prüfen Sie Ihre Eingaben.' : 'Please check your input values.' }}
+            {% else %}{{ de ? 'Zentrale Fonitas-Marketing-API derzeit nicht erreichbar.' : 'Central Fonitas Marketing API is currently unavailable.' }}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# 1. Marketing Requests #}
+    <section class="panel-card" id="requests">
+        <h2>{{ de ? 'Marketing-Anfragen an Fonitas' : 'Central Marketing Requests' }} ({{ requests|length }})</h2>
+        {% if applications|length > 0 %}
+            <form method="post" action="/{{ lang }}/admin/fonitas/marketing/requests/create" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? 'Anwendung' : 'Application' }} *</span>
+                    <select name="application_id" required>
+                        {% for item in applications %}
+                            <option value="{{ item.id }}">{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Typ' : 'Request Type' }} *</span>
+                    <select name="type" required>
+                        {% for rt in request_types %}
+                            <option value="{{ rt }}">{{ rt }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Budget' : 'Budget' }} *</span>
+                    <input type="text" name="budget" required pattern="\d{1,12}(\.\d{1,2})?" placeholder="500.00">
+                </label>
+                <label>
+                    <span>{{ de ? 'Währung' : 'Currency' }} *</span>
+                    <input type="text" name="currency" value="EUR" maxlength="3" pattern="[A-Z]{3}" required>
+                </label>
+                <label>
+                    <span>{{ de ? 'Beschreibung' : 'Description' }} *</span>
+                    <textarea name="description" rows="2" required maxlength="2000"></textarea>
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Anfrage erstellen' : 'Create Request' }}</button>
+                </div>
+            </form>
+        {% endif %}
+
+        {% if requests|length > 0 %}
+            <div class="table-wrap" style="margin-top:1rem;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Typ' : 'Type' }}</th>
+                            <th>{{ de ? 'Budget' : 'Budget' }}</th>
+                            <th>{{ de ? 'Beschreibung' : 'Description' }}</th>
+                            <th>Status</th>
+                            <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in requests %}
+                            <tr>
+                                <td><span class="badge">{{ req.type }}</span></td>
+                                <td>{{ req.budget }} {{ req.currency }}</td>
+                                <td>{{ req.description }}</td>
+                                <td><span class="badge">{{ req.status }}</span></td>
+                                <td>
+                                    {% if req.status == 'DRAFT' %}
+                                        <form method="post" action="/{{ lang }}/admin/fonitas/marketing/requests/{{ req.id }}/submit">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                            <button type="submit" class="btn btn-secondary">{{ de ? 'Einreichen' : 'Submit' }}</button>
+                                        </form>
+                                    {% else %}
+                                        <span class="muted">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted" style="margin-top:0.75rem;">{{ de ? 'Noch keine zentralen Marketing-Anfragen vorhanden.' : 'No central marketing requests yet.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 2. Campaigns, Channels, Promotions & Discount Codes #}
+    <section class="panel-card" id="campaigns">
+        <h2>{{ de ? 'Kampagnen, Aktionen & Rabattcodes' : 'Campaigns, Promotions & Discount Codes' }} ({{ campaigns|length }})</h2>
+
+        {% if applications|length > 0 %}
+            <form method="post" action="/{{ lang }}/admin/fonitas/marketing/campaigns/create" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? 'Anwendung' : 'Application' }} *</span>
+                    <select name="application_id" required>
+                        {% for item in applications %}
+                            <option value="{{ item.id }}">{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Kampagnenname' : 'Campaign Name' }} *</span>
+                    <input type="text" name="name" required maxlength="255" placeholder="Winter Launch 2026">
+                </label>
+                <label>
+                    <span>{{ de ? 'Ziel' : 'Objective' }} *</span>
+                    <input type="text" name="objective" required maxlength="500" placeholder="Acquire new subscribers">
+                </label>
+                <label>
+                    <span>{{ de ? 'Budget' : 'Budget' }} *</span>
+                    <input type="text" name="budget" required pattern="\d{1,12}(\.\d{1,2})?" placeholder="1000.00">
+                </label>
+                <label>
+                    <span>{{ de ? 'Währung' : 'Currency' }} *</span>
+                    <input type="text" name="currency" value="EUR" maxlength="3" pattern="[A-Z]{3}" required>
+                </label>
+                <label>
+                    <span>{{ de ? 'Startdatum' : 'Start Date' }} *</span>
+                    <input type="date" name="starts_at" required>
+                </label>
+                <label>
+                    <span>{{ de ? 'Enddatum' : 'End Date' }} *</span>
+                    <input type="date" name="ends_at" required>
+                </label>
+                <label>
+                    <span>{{ de ? 'ASO-Notiz (optional)' : 'ASO Note (optional)' }}</span>
+                    <input type="text" name="aso_note" maxlength="2000">
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Kampagne erstellen' : 'Create Campaign' }}</button>
+                </div>
+            </form>
+        {% endif %}
+
+        {% if campaigns|length > 0 %}
+            {% for camp in campaigns %}
+                <div class="panel-card" style="margin-top:1rem;">
+                    <div class="admin-head">
+                        <div>
+                            <h3>{{ camp.name }} <span class="badge">{{ camp.status }}</span></h3>
+                            <p class="muted">{{ camp.objective }} · {{ camp.budget }} {{ camp.currency }} · <code>{{ camp.starts_at }} → {{ camp.ends_at }}</code></p>
+                        </div>
+                        <code>{{ camp.id }}</code>
+                    </div>
+
+                    <div class="form-grid" style="margin-top:0.5rem;">
+                        <form method="post" action="/{{ lang }}/admin/fonitas/marketing/campaigns/{{ camp.id }}/channels" class="form-actions">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <select name="channel" required>
+                                {% for ch in channels %}
+                                    <option value="{{ ch }}">{{ ch }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-secondary">{{ de ? '+ Kanal' : '+ Add Channel' }}</button>
+                        </form>
+
+                        <form method="post" action="/{{ lang }}/admin/fonitas/marketing/campaigns/{{ camp.id }}/promotions" class="form-actions">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <select name="type" required>
+                                {% for pt in promotion_types %}
+                                    <option value="{{ pt }}">{{ pt }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="value" required placeholder="20.00" style="max-width:90px;">
+                            <input type="date" name="starts_at" value="{{ camp.starts_at }}" required>
+                            <input type="date" name="ends_at" value="{{ camp.ends_at }}" required>
+                            <button type="submit" class="btn btn-secondary">{{ de ? '+ Aktion' : '+ Promotion' }}</button>
+                        </form>
+
+                        <form method="post" action="/{{ lang }}/admin/fonitas/marketing/campaigns/{{ camp.id }}/discount-codes" class="form-actions">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <input type="text" name="code" required pattern="[A-Za-z0-9_-]{3,32}" placeholder="SAVE20" style="max-width:120px;">
+                            <select name="discount_type" required>
+                                {% for pt in promotion_types %}
+                                    <option value="{{ pt }}">{{ pt }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="value" required placeholder="20.00" style="max-width:80px;">
+                            <input type="number" name="max_redemptions" min="1" value="100" required style="max-width:80px;">
+                            <input type="date" name="starts_at" value="{{ camp.starts_at }}" required>
+                            <input type="date" name="ends_at" value="{{ camp.ends_at }}" required>
+                            <button type="submit" class="btn btn-secondary">{{ de ? '+ Rabattcode' : '+ Discount Code' }}</button>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="muted" style="margin-top:0.75rem;">{{ de ? 'Noch keine Kampagnen vorhanden.' : 'No marketing campaigns yet.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 3. Influencer Attributions #}
+    <section class="panel-card" id="attributions">
+        <h2>{{ de ? 'Influencer-Attributionen' : 'Influencer Attributions' }} ({{ attributions|length }})</h2>
+        {% if attributions|length > 0 %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Quelle' : 'Source' }}</th>
+                            <th>{{ de ? 'Externe ID' : 'External ID' }}</th>
+                            <th>Link ID</th>
+                            <th>{{ de ? 'Gemeldet am' : 'Reported At' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for attr in attributions %}
+                            <tr>
+                                <td><span class="badge">{{ attr.source }}</span></td>
+                                <td><code>{{ attr.external_id }}</code></td>
+                                <td><code>{{ attr.link_id }}</code></td>
+                                <td><code>{{ attr.reported_at }}</code></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">{{ de ? 'Noch keine Influencer-Attributionen erfasst.' : 'No influencer attributions recorded yet.' }}</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

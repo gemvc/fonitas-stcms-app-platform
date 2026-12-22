@@ -9,7 +9,7 @@ use Fonitas\Platform\Administration\SiteSettingsRepository;
 use Fonitas\Platform\Apps\AppShowcaseController;
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Contact\ContactController;
-use Fonitas\Platform\DeveloperBridge\{CentralAppController, CentralFinanceController, DeveloperBridgeController};
+use Fonitas\Platform\DeveloperBridge\{CentralAppController, CentralFinanceController, CentralGrowthSupportController, DeveloperBridgeController};
 use Fonitas\Platform\Frontend\{AppearanceController, ThemeContext, ThemeStudioController};
 use Fonitas\Platform\Gallery\GalleryController;
 use Fonitas\Platform\Help\HelpController;
@@ -60,6 +60,10 @@ final class PublicRouter extends MultilingualRouter
         $centralFinance = CentralFinanceController::route($path);
         if ($centralFinance !== null && in_array($centralFinance[0], $this->publicLanguages, true)) {
             return (new CentralFinanceController($this->root))->handle($request, $app, $centralFinance[0], $centralFinance[1], $centralFinance[2]);
+        }
+        $centralGrowth = CentralGrowthSupportController::route($path);
+        if ($centralGrowth !== null && in_array($centralGrowth[0], $this->publicLanguages, true)) {
+            return (new CentralGrowthSupportController($this->root))->handle($request, $app, $centralGrowth[0], $centralGrowth[1], $centralGrowth[2]);
         }
         $gallery = GalleryController::route($path);
         if ($gallery !== null && ($gallery[1] === 'media' || in_array($gallery[0], $this->publicLanguages, true))) {
