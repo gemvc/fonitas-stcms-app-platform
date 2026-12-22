@@ -150,6 +150,9 @@ final class ThemeStudioController
                 if (!$registry->hasTemplate($targetSlug)) {
                     return $this->renderAdmin($app, $lang, $account, $site, $pdo, $appearanceRepo, $manager, 'not_found', 'error', 404);
                 }
+                if (!$manager->validateInstalledTheme($targetSlug)) {
+                    return $this->renderAdmin($app, $lang, $account, $site, $pdo, $appearanceRepo, $manager, 'invalid_layout', 'error', 422);
+                }
                 $current = $appearanceRepo->load();
                 $appearanceRepo->save(new AppearanceSettings(
                     $targetSlug,

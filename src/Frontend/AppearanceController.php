@@ -87,7 +87,9 @@ final class AppearanceController
             $brand = AppearanceSettings::validText($_POST['brand_name'] ?? null, 1, 120);
             $tagline = AppearanceSettings::validText($_POST['tagline'] ?? '', 0, 255);
 
+            $packageManager = new ThemePackageManager($this->root);
             if (!$registry->hasTemplate($template)
+                || !$packageManager->validateInstalledTheme($template)
                 || !$registry->hasColorPalette($color)
                 || !$registry->hasFontPalette($font)
                 || $brand === null
