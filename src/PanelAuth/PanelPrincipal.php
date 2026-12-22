@@ -192,6 +192,8 @@ final readonly class PanelPrincipal
             true,
             $this->isAdmin() ? Role::Owner : Role::Support,
             0,
+            array_map(static fn (PanelRole $r): string => $r->value, $this->roles),
+            $this->supportScope->value,
         );
     }
 }

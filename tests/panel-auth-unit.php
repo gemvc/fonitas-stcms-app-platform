@@ -255,6 +255,32 @@ try {
     $check($view['email'] === 'admin@example.com' && $view['role'] === 'support' && $view['roles'] === ['PANEL_SUPPORT'], 'PanelPrincipal::forView exposes template-compatible fields');
     $compat = $issued['principal']->toCompatAccount();
     $check($compat->id === 0 && $compat->email === 'admin@example.com' && $compat->role === Role::Support, 'PanelPrincipal::toCompatAccount builds id=0 support compat account');
+    $check($compat->forView()['roles'] === ['PANEL_SUPPORT'] && $compat->forView()['support_scope'] === 'SCOPED_APPS', 'Compat Account::forView preserves central roles and support_scope');
+
+    // Role-aware admin/_tabs.twig rendering verification
+    $twig = new \Twig\Environment(new \Twig\Loader\FilesystemLoader(dirname(__DIR__) . '/templates'));
+    $financeHtml = $twig->render('admin/_tabs.twig', [
+        'lang' => 'en',
+        'section' => 'finance',
+        'account' => ['email' => 'fin@example.com', 'role' => 'support', 'roles' => ['PANEL_FINANCE'], 'support_scope' => 'ALL_APPS'],
+    ]);
+    $check(str_contains($financeHtml, '/en/admin/finance') && str_contains($financeHtml, '/en/admin/fonitas'), 'PANEL_FINANCE sees finance and workspace tabs');
+    $check(!str_contains($financeHtml, '/en/admin/pages') && !str_contains($financeHtml, '/en/admin/tickets') && !str_contains($financeHtml, '/en/admin/settings'), 'PANEL_FINANCE does not see content, support, or system tabs');
+
+    $scopedSupportHtml = $twig->render('admin/_tabs.twig', [
+        'lang' => 'en',
+        'section' => 'tickets',
+        'account' => $compat->forView(),
+    ]);
+    $check(str_contains($scopedSupportHtml, '/en/admin/tickets') && str_contains($scopedSupportHtml, 'SCOPED_APPS'), 'SCOPED_APPS support sees tickets tab and scope badge');
+    $check(!str_contains($scopedSupportHtml, '/en/admin/messages') && !str_contains($scopedSupportHtml, '/en/admin/finance'), 'SCOPED_APPS support does not see site-wide contact messages or finance');
+
+    $contentHtml = $twig->render('admin/_tabs.twig', [
+        'lang' => 'en',
+        'section' => 'pages',
+        'account' => ['email' => 'ed@example.com', 'role' => 'support', 'roles' => ['PANEL_CONTENT']],
+    ]);
+    $check(str_contains($contentHtml, '/en/admin/pages') && str_contains($contentHtml, '/en/admin/marketing') && !str_contains($contentHtml, '/en/admin/customers'), 'PANEL_CONTENT sees content tabs only');
 
     // Verify all self-hosted admin controllers enforce PanelAuthContext (no legacy owner-only checks)
     $wiredControllers = [

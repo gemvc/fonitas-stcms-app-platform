@@ -95,9 +95,47 @@ final readonly class DataCipher
         return $this->activeKid !== null;
     }
 
+    public function activeKeyId(): ?string
+    {
+        return $this->activeKid;
+    }
+
     public static function isEncrypted(string $value): bool
     {
         return str_starts_with($value, self::PREFIX);
+    }
+
+    /**
+     * Return true when $stored is either legacy plaintext or encrypted under a
+     * non-active key ID and should be re-encrypted under the active master key.
+     */
+    public function needsRotation(string $stored): bool
+    {
+        if ($this->activeKid === null) {
+            return false;
+        }
+        if (!self::isEncrypted($stored)) {
+            return true;
+        }
+        $rest = substr($stored, strlen(self::PREFIX));
+        $sep = strpos($rest, ':');
+        if ($sep !== 8) {
+            return true;
+        }
+        return substr($rest, 0, $sep) !== $this->activeKid;
+    }
+
+    /**
+     * Idempotently decrypt $stored (plaintext, previous key, or active key) and
+     * re-encrypt it under the active key. Returns null when already up to date.
+     */
+    public function reencrypt(string $stored, string $aad = ''): ?string
+    {
+        if (!$this->needsRotation($stored)) {
+            return null;
+        }
+        $plain = $this->decrypt($stored, $aad);
+        return $this->encrypt($plain, $aad);
     }
 
     /**

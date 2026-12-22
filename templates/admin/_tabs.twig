@@ -1,21 +1,46 @@
 {% set de = lang == 'de' %}
+{% set _roles = account.roles is defined and account.roles is iterable ? account.roles : (account.role is defined and account.role == 'owner' ? ['PANEL_ADMIN'] : (account.role is defined and account.role == 'support' ? ['PANEL_SUPPORT'] : [])) %}
+{% set _is_admin = 'PANEL_ADMIN' in _roles %}
+{% set _can_content = _is_admin or 'PANEL_CONTENT' in _roles %}
+{% set _can_finance = _is_admin or 'PANEL_FINANCE' in _roles %}
+{% set _can_support = _is_admin or 'PANEL_SUPPORT' in _roles %}
+{% set _can_contact = _is_admin or ('PANEL_SUPPORT' in _roles and (account.support_scope ?? 'ALL_APPS') == 'ALL_APPS') %}
 <nav class="admin-tabs" aria-label="{{ de ? 'Verwaltungsbereiche' : 'Administration sections' }}">
-    <a href="/{{ lang }}/admin" {% if section == 'overview' %}aria-current="page"{% endif %}>{{ de ? 'Übersicht' : 'Overview' }}</a>
-    <a href="/{{ lang }}/admin/settings" {% if section == 'settings' %}aria-current="page"{% endif %}>{{ de ? 'Branding & Website' : 'Branding & site' }}</a>
-    <a href="/{{ lang }}/account/owner/appearance" {% if section == 'appearance' %}aria-current="page"{% endif %}>{{ de ? 'Design & Theme' : 'Theme & design' }}</a>
-    <a href="/{{ lang }}/admin/themes" {% if section == 'themes' %}aria-current="page"{% endif %}>{{ de ? 'Theme-Studio (ZIP)' : 'Theme studio (ZIP)' }}</a>
-    <a href="/{{ lang }}/admin/apps" {% if section == 'apps' %}aria-current="page"{% endif %}>{{ de ? 'App-Seiten & Releases' : 'App pages & releases' }}</a>
-    <a href="/{{ lang }}/admin/pages" {% if section == 'pages' %}aria-current="page"{% endif %}>{{ de ? 'Seiten (CMS)' : 'Pages (CMS)' }}</a>
-    <a href="/{{ lang }}/admin/gallery" {% if section == 'gallery' %}aria-current="page"{% endif %}>{{ de ? 'Galerie' : 'Gallery' }}</a>
-    <a href="/{{ lang }}/admin/help" {% if section == 'help' %}aria-current="page"{% endif %}>{{ de ? 'Hilfe & FAQ' : 'Help & Docs' }}</a>
-    <a href="/{{ lang }}/admin/tickets" {% if section == 'tickets' %}aria-current="page"{% endif %}>{{ de ? 'Support-Tickets' : 'Support tickets' }}</a>
-    <a href="/{{ lang }}/admin/staff" {% if section == 'staff' %}aria-current="page"{% endif %}>{{ de ? 'Support-Personal' : 'Support staff' }}</a>
-    <a href="/{{ lang }}/admin/messages" {% if section == 'messages' %}aria-current="page"{% endif %}>{{ de ? 'Kontaktanfragen' : 'Messages' }}</a>
-    <a href="/{{ lang }}/admin/marketing" {% if section == 'marketing' %}aria-current="page"{% endif %}>{{ de ? 'E-Mail & Marketing' : 'Email & marketing' }}</a>
-    <a href="/{{ lang }}/admin/customers" {% if section == 'customers' %}aria-current="page"{% endif %}>{{ de ? 'Kunden' : 'Customers' }}</a>
-    <a href="/{{ lang }}/admin/applications" {% if section == 'applications' %}aria-current="page"{% endif %}>{{ de ? 'Anwendungen' : 'Applications' }}</a>
+    {% if _is_admin %}
+        <a href="/{{ lang }}/admin" {% if section == 'overview' %}aria-current="page"{% endif %}>{{ de ? 'Übersicht' : 'Overview' }}</a>
+        <a href="/{{ lang }}/admin/settings" {% if section == 'settings' %}aria-current="page"{% endif %}>{{ de ? 'Branding & Website' : 'Branding & site' }}</a>
+    {% endif %}
+    {% if _can_content %}
+        <a href="/{{ lang }}/account/owner/appearance" {% if section == 'appearance' %}aria-current="page"{% endif %}>{{ de ? 'Design & Theme' : 'Theme & design' }}</a>
+        <a href="/{{ lang }}/admin/themes" {% if section == 'themes' %}aria-current="page"{% endif %}>{{ de ? 'Theme-Studio (ZIP)' : 'Theme studio (ZIP)' }}</a>
+        <a href="/{{ lang }}/admin/apps" {% if section == 'apps' %}aria-current="page"{% endif %}>{{ de ? 'App-Seiten & Releases' : 'App pages & releases' }}</a>
+        <a href="/{{ lang }}/admin/pages" {% if section == 'pages' %}aria-current="page"{% endif %}>{{ de ? 'Seiten (CMS)' : 'Pages (CMS)' }}</a>
+        <a href="/{{ lang }}/admin/gallery" {% if section == 'gallery' %}aria-current="page"{% endif %}>{{ de ? 'Galerie' : 'Gallery' }}</a>
+        <a href="/{{ lang }}/admin/help" {% if section == 'help' %}aria-current="page"{% endif %}>{{ de ? 'Hilfe & FAQ' : 'Help & Docs' }}</a>
+        <a href="/{{ lang }}/admin/marketing" {% if section == 'marketing' %}aria-current="page"{% endif %}>{{ de ? 'E-Mail & Marketing' : 'Email & marketing' }}</a>
+    {% endif %}
+    {% if _can_support %}
+        <a href="/{{ lang }}/admin/tickets" {% if section == 'tickets' %}aria-current="page"{% endif %}>{{ de ? 'Support-Tickets' : 'Support tickets' }}</a>
+    {% endif %}
+    {% if _can_contact %}
+        <a href="/{{ lang }}/admin/messages" {% if section == 'messages' %}aria-current="page"{% endif %}>{{ de ? 'Kontaktanfragen' : 'Messages' }}</a>
+    {% endif %}
+    {% if _is_admin %}
+        <a href="/{{ lang }}/admin/staff" {% if section == 'staff' %}aria-current="page"{% endif %}>{{ de ? 'Support-Personal' : 'Support staff' }}</a>
+        <a href="/{{ lang }}/admin/customers" {% if section == 'customers' %}aria-current="page"{% endif %}>{{ de ? 'Kunden' : 'Customers' }}</a>
+        <a href="/{{ lang }}/admin/applications" {% if section == 'applications' %}aria-current="page"{% endif %}>{{ de ? 'Anwendungen' : 'Applications' }}</a>
+    {% endif %}
     <a href="/{{ lang }}/admin/fonitas" {% if section == 'fonitas' %}aria-current="page"{% endif %}>{{ de ? 'Fonitas Workspace' : 'Fonitas Workspace' }}</a>
-    <a href="/{{ lang }}/admin/finance" {% if section == 'finance' %}aria-current="page"{% endif %}>{{ de ? 'Finanzen & Auszahlungen' : 'Finance & Payouts' }}</a>
-    <a href="/{{ lang }}/admin/fonitas/marketing" {% if section == 'fonitas_marketing' %}aria-current="page"{% endif %}>{{ de ? 'Fonitas Marketing' : 'Fonitas Marketing' }}</a>
-    <a href="/{{ lang }}/admin/fonitas/support" {% if section == 'fonitas_support' %}aria-current="page"{% endif %}>{{ de ? 'Fonitas Support' : 'Fonitas Support' }}</a>
+    {% if _can_finance %}
+        <a href="/{{ lang }}/admin/finance" {% if section == 'finance' %}aria-current="page"{% endif %}>{{ de ? 'Finanzen & Auszahlungen' : 'Finance & Payouts' }}</a>
+    {% endif %}
+    {% if _is_admin %}
+        <a href="/{{ lang }}/admin/fonitas/marketing" {% if section == 'fonitas_marketing' %}aria-current="page"{% endif %}>{{ de ? 'Fonitas Marketing' : 'Fonitas Marketing' }}</a>
+        <a href="/{{ lang }}/admin/fonitas/support" {% if section == 'fonitas_support' %}aria-current="page"{% endif %}>{{ de ? 'Fonitas Support' : 'Fonitas Support' }}</a>
+    {% endif %}
 </nav>
+{% if _roles|length > 0 %}
+<p class="muted" style="margin:0.25rem 0 1rem;font-size:0.85rem">
+    {{ de ? 'Aktive Rollen' : 'Active roles' }}: <code>{{ _roles|join(', ') }}</code>{% if 'PANEL_SUPPORT' in _roles and not _is_admin %} · <code>{{ account.support_scope ?? 'ALL_APPS' }}</code>{% endif %}
+</p>
+{% endif %}
