@@ -39,14 +39,15 @@
 ### Part 2 — Central Bottleneck Integrations (Consuming Existing `symfony_fonitas` APIs)
 5. **M5 — Developer Central Workspace Bridge (`MERGED`, PR #30):**
    - Owner-only central Fonitas sign-in (`/{lang}/admin/fonitas`) via `/api/v1/auth/login` + 2FA (`/auth/mfa/verify`), automatic `/auth/refresh` token rotation in private `0600` server storage, organization selector (`/organizations`), and central applications view (`/applications?page=1&per_page=100`).
-6. **M6 — App Creation, Binary Uploads & Pricing/Plans/Discounts (`IN PROGRESS / PR`):**
+6. **M6 — App Creation, Binary Uploads & Pricing/Plans/Discounts (`MERGED`, PR #36):**
    - Create/edit central apps (`/{lang}/admin/fonitas/apps/new`, `/{lang}/admin/fonitas/apps/{appId}` → `/applications`, `/icon`, `/cover`, `/submit`, `/resubmit`, `/archive`), manage versions & upload/delete binary/screenshot artifacts (`/versions`, `/artifacts/upload`), opt into/close Fonitas Gallery (`/gallery/listings`), and activate/deactivate Fonitas Sales Matrix offers/discounts (`/commercial/sales-matrix`, `/commercial/applications/{id}/sales-offers/activate`, `/commercial/sales-offers/{id}/deactivate`).
-7. **M7 — App QA Testing Requests:**
-   - Submit uploaded versions for Fonitas QA testing (`/application-versions/{versionId}/submit-for-qa`) and track QA status & history (`/applications/{id}/history`, `/qa/testers`).
-8. **M8 — Store Publishing Requests (Apple App Store, Google Play, Microsoft Store):**
-   - Create publishing requests (`/applications/{id}/publishing-requests`), validate pre-submission checklist (`/checklist/validate`), submit (`/submit`), and monitor status.
-9. **M9 — Finance, Sales Analytics & Fonitas Balance / Payouts:**
-   - Owner Finance Dashboard (`/{lang}/admin/finance`) consuming `/finance/revenue`, `/finance/refunds`, `/finance/calculations`, `/settlements`, `/generate-statement`, and `/request-payment`.
+7. **M7 — App QA Testing Requests & Web Application Publishing (`IN PROGRESS / PR`):**
+   - Submit draft versions for Fonitas QA testing (`/application-versions/{versionId}/submit-for-qa`), open organization tester profiles (`/qa/testers`), assign submitted versions to testers (`/qa/assignments`), and track audit/review history (`/applications/{id}/history`).
+   - Full `WEB_APPLICATION` publishing workflow: `WEB`-only domain-licensed subscription offers (`covered_platforms: ['WEB']` + `web_domain_limit`), readiness checklist, and `fonitas/web-license` v1.0.0 SDK config snippet.
+8. **M8 — Store Publishing Requests (Apple App Store, Google Play, Microsoft Store) (`IN PROGRESS / PR`):**
+   - List contracts (`/applications/{id}/contracts`), create/list store publishing requests (`/applications/{id}/publishing-requests`), validate pre-submission checklists (`/publishing-requests/{id}/checklist/validate`), submit (`/publishing-requests/{id}/submit`), and monitor status.
+9. **M9 — Finance, Sales Analytics & Fonitas Balance / Payouts (`IN PROGRESS / PR`):**
+   - Owner Finance Dashboard (`/{lang}/admin/finance`) consuming `/finance/revenue`, `/finance/refunds`, `/finance/calculations`, `/settlements`, `/settlements/calculate`, `/generate-statement`, `/request-payment`, and `/retry-payment` with exact minor-unit per-currency balance summaries.
 10. **M10 — Fonitas Marketing Campaigns & Developer-to-Fonitas Support:**
     - Central marketing requests, promotions, discount codes, and influencer attributions (`/marketing/requests`, `/marketing/campaigns`, `/influencer/attributions`).
     - Direct Developer → Fonitas support tickets inside Owner Panel (`/support/workspaces`, `/support/workspaces/{id}/tickets`, `/support/tickets/{id}/messages`).

@@ -39,7 +39,7 @@
     {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
 
     {% if notice %}
-        {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated'] %}
+        {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'version_submitted_qa', 'qa_tester_created', 'qa_assigned', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated', 'publishing_created', 'publishing_validated', 'publishing_submitted'] %}
         <div class="alert {{ notice in ok_notices ? 'alert-success' : 'alert-error' }}" role="status">
             {% if notice == 'app_created' %}{{ de ? 'Anwendungsentwurf erstellt.' : 'Application draft created.' }}
             {% elseif notice == 'app_updated' %}{{ de ? 'Anwendungsprofil aktualisiert.' : 'Application profile updated.' }}
@@ -51,14 +51,21 @@
             {% elseif notice == 'version_created' %}{{ de ? 'Neue Version erstellt.' : 'New version created.' }}
             {% elseif notice == 'artifact_uploaded' %}{{ de ? 'Datei-Artefakt hochgeladen.' : 'Artifact uploaded successfully.' }}
             {% elseif notice == 'artifact_deleted' %}{{ de ? 'Artefakt gelöscht.' : 'Artifact deleted.' }}
+            {% elseif notice == 'version_submitted_qa' %}{{ de ? 'Version erfolgreich zur Fonitas-QA eingereicht.' : 'Version submitted for Fonitas QA testing.' }}
+            {% elseif notice == 'qa_tester_created' %}{{ de ? 'QA-Tester-Profil für Ihre Organisation geöffnet.' : 'QA tester profile opened for your organization.' }}{% if qa_tester_id %} (ID: <code>{{ qa_tester_id }}</code>){% endif %}
+            {% elseif notice == 'qa_assigned' %}{{ de ? 'QA-Zuweisung erstellt und Test-Key versendet.' : 'QA assignment created and test key emailed.' }}{% if qa_assignment_id %} (ID: <code>{{ qa_assignment_id }}</code>){% endif %}
             {% elseif notice == 'gallery_opened' %}{{ de ? 'Galerie-Eintrag geöffnet.' : 'Application opted into the Fonitas Gallery.' }}
             {% elseif notice == 'gallery_closed' %}{{ de ? 'Galerie-Eintrag geschlossen.' : 'Gallery listing closed.' }}
             {% elseif notice == 'offer_activated' %}{{ de ? 'Verkaufsangebot aktiviert.' : 'Sales offer activated.' }}
             {% elseif notice == 'offer_deactivated' %}{{ de ? 'Verkaufsangebot deaktiviert.' : 'Sales offer deactivated.' }}
+            {% elseif notice == 'publishing_created' %}{{ de ? 'Store-Veröffentlichungsanfrage erstellt.' : 'Store publishing request created.' }}
+            {% elseif notice == 'publishing_validated' %}{{ de ? 'Checkliste für Store-Veröffentlichung aktualisiert.' : 'Store publishing checklist validated.' }}
+            {% elseif notice == 'publishing_submitted' %}{{ de ? 'Store-Veröffentlichungsanfrage eingereicht.' : 'Store publishing request submitted.' }}
             {% elseif notice == 'upload_invalid' %}{{ de ? 'Bitte wählen Sie eine gültige Datei zum Hochladen.' : 'Please choose a valid file to upload.' }}
             {% elseif notice == 'upload_too_large' %}{{ de ? 'Die gewählte Datei überschreitet das Größenlimit.' : 'The selected file exceeds the maximum allowed size.' }}
             {% elseif notice == 'csrf_invalid' %}{{ de ? 'Sicherheits-Token ungültig.' : 'Invalid security token.' }}
             {% elseif notice == 'conflict' %}{{ de ? 'Konflikt mit bestehendem Eintrag.' : 'Conflict with an existing central record.' }}
+            {% elseif notice == 'web_offer_invalid' %}{{ de ? 'Web-App-Angebote mit Domain-Limit dürfen nur die Plattform WEB und ein kostenpflichtiges Abo-SKU verwenden.' : 'Web Application offers with a domain limit must target only the WEB platform and a paid subscription SKU.' }}
             {% elseif notice == 'validation_failed' %}{{ de ? 'Die zentrale API hat die Eingaben abgelehnt. Bitte prüfen Sie Status und Felder.' : 'Central API rejected the values. Please verify status and input fields.' }}
             {% elseif notice == 'forbidden' %}{{ de ? 'Keine Berechtigung für diese Aktion.' : 'You do not have permission for this action.' }}
             {% else %}{{ de ? 'Zentrale Fonitas-API derzeit nicht erreichbar.' : 'Central Fonitas API is currently unavailable.' }}
@@ -212,7 +219,15 @@
                             <h3>v{{ ver.version_number }} <span class="badge">{{ ver.status }}</span></h3>
                             <p class="muted">{{ ver.changelog }}</p>
                         </div>
-                        <code>{{ ver.id }}</code>
+                        <div class="form-actions">
+                            <code>{{ ver.id }}</code>
+                            {% if ver.status == 'DRAFT' %}
+                                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/versions/{{ ver.id }}/submit-for-qa" style="display:inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                                    <button type="submit" class="btn btn-primary">{{ de ? 'Für QA einreichen' : 'Submit for QA' }}</button>
+                                </form>
+                            {% endif %}
+                        </div>
                     </div>
 
                     {% if ver.artifacts|length > 0 %}
@@ -318,6 +333,7 @@
                                 <th>{{ de ? 'Titel' : 'Title' }}</th>
                                 <th>SKU</th>
                                 <th>{{ de ? 'Listenpreis' : 'List Price' }}</th>
+                                <th>{{ de ? 'Plattformen / Domains' : 'Platforms / Domains' }}</th>
                                 <th>{{ de ? 'Rabatt' : 'Rebate' }}</th>
                                 <th>{{ de ? 'Status' : 'Status' }}</th>
                                 <th>{{ de ? 'Aktion' : 'Action' }}</th>
@@ -329,6 +345,16 @@
                                     <td><strong>{{ offer.title ?: '—' }}</strong></td>
                                     <td><code>{{ offer.sku_id ?: '—' }}</code></td>
                                     <td>{{ offer.price_formatted }}{% if offer.billing_period %} ({{ offer.billing_period }}){% endif %}</td>
+                                    <td>
+                                        {% if offer.covered_platforms|length > 0 %}
+                                            <code>{{ offer.covered_platforms|join(', ') }}</code>
+                                        {% else %}
+                                            <span class="muted">—</span>
+                                        {% endif %}
+                                        {% if offer.web_domain_limit %}
+                                            · <span class="badge">{{ offer.web_domain_limit }} {{ de ? 'Domains' : 'domains' }}</span>
+                                        {% endif %}
+                                    </td>
                                     <td>{{ offer.rebate_percent }}%</td>
                                     <td><span class="badge">{{ offer.status }}</span></td>
                                     <td>
@@ -383,6 +409,27 @@
                             {% endfor %}
                         </select>
                     </label>
+                    {% set offer_platforms = app.platforms|length > 0 ? app.platforms : platforms %}
+                    <fieldset>
+                        <legend>{{ de ? 'Abgedeckte Plattformen (optional)' : 'Covered Platforms (optional)' }}</legend>
+                        <div class="checkbox-row">
+                            {% for platform in offer_platforms %}
+                                <label>
+                                    <input type="checkbox" name="covered_platforms[]" value="{{ platform }}" {% if app.platforms == ['WEB'] and platform == 'WEB' %}checked{% endif %}>
+                                    <span>{{ platform }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                    {% if 'WEB' in app.platforms %}
+                        <label>
+                            <span>{{ de ? 'Web-Applikation (WEB_APPLICATION)' : 'Web Application Mode (WEB_APPLICATION)' }}</span>
+                            <span>
+                                <input type="checkbox" name="web_app_mode" value="1" {% if app.platforms == ['WEB'] %}checked{% endif %}>
+                                {{ de ? 'Nur WEB-Plattform für domainbasierte Web-Lizenzen erzwingen' : 'Target WEB-only platform for domain-licensed Web Application offers' }}
+                            </span>
+                        </label>
+                    {% endif %}
                     <label>
                         <span>{{ de ? 'Seats (optional)' : 'Seats (optional)' }}</span>
                         <input type="number" name="seats" min="1" max="10000">
@@ -392,8 +439,8 @@
                         <input type="number" name="devices_per_seat" min="1" max="100">
                     </label>
                     <label>
-                        <span>{{ de ? 'Web-Domain-Limit (optional)' : 'Web Domain Limit (optional)' }}</span>
-                        <input type="number" name="web_domain_limit" min="1" max="10000">
+                        <span>{{ de ? 'Web-Domain-Limit (nur kostenpflichtiges WEB-Abo)' : 'Web Domain Limit (paid WEB subscription only)' }}</span>
+                        <input type="number" name="web_domain_limit" min="1" max="10000" placeholder="1">
                     </label>
                     <label>
                         <span>{{ de ? 'Gültig ab (UTC ISO-8601, optional)' : 'Valid From (UTC ISO-8601, optional)' }}</span>
@@ -412,6 +459,266 @@
             <p class="muted">{{ de
                 ? 'Aktivieren Sie zuerst den Galerie-Eintrag, um Verkaufsangebote aus der Fonitas-Matrix freizuschalten.'
                 : 'Opt your application into the Fonitas Gallery first to activate sales offers from the Fonitas Sales Matrix.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 4b. Web Application Publishing & fonitas/web-license Integration #}
+    {% if 'WEB' in app.platforms %}
+        {% set has_web_offer = false %}
+        {% if gallery_listing and gallery_listing.offers|length > 0 %}
+            {% for offer in gallery_listing.offers %}
+                {% if offer.status == 'OPEN' and offer.covered_platforms == ['WEB'] and offer.web_domain_limit %}
+                    {% set has_web_offer = true %}
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+        <section class="panel-card" id="web-app">
+            <h2>{{ de ? 'Web-Applikation veröffentlichen (WEB_APPLICATION)' : 'Web Application Publishing (WEB_APPLICATION)' }}</h2>
+            <p class="muted">{{ de
+                ? 'Web-Anwendungen werden direkt über die Fonitas-Galerie und das offizielle fonitas/web-license v1.0.0 Protokoll (domainbasiert mit Ed25519-Zertifikaten) ohne App-Store-Zwischenschritt veröffentlicht.'
+                : 'Web Applications publish directly through the Fonitas Gallery and the official fonitas/web-license v1.0.0 protocol (domain-licensed with Ed25519 certificates), with no third-party app store required.' }}</p>
+
+            <ul>
+                <li><strong>{{ de ? '1. Plattform WEB deklariert:' : '1. WEB platform declared:' }}</strong> <span class="badge">{{ de ? 'Bereit' : 'Ready' }}</span></li>
+                <li><strong>{{ de ? '2. Fonitas-Galerie geöffnet:' : '2. Fonitas Gallery listing open:' }}</strong>
+                    <span class="badge">{{ gallery_listing and gallery_listing.status == 'OPEN' ? (de ? 'Aktiv' : 'Open') : (de ? 'Ausstehend' : 'Pending') }}</span>
+                </li>
+                <li><strong>{{ de ? '3. Kostenpflichtiges WEB-Abo mit Domain-Limit aktiv:' : '3. Paid WEB subscription offer with domain limit active:' }}</strong>
+                    <span class="badge">{{ has_web_offer ? (de ? 'Aktiv' : 'Active') : (de ? 'Ausstehend' : 'Pending') }}</span>
+                </li>
+            </ul>
+
+            <h3>{{ de ? 'SDK-Integration in Ihrer Web-Applikation (fonitas/web-license v1.0.0)' : 'SDK Integration in Your Web Application (fonitas/web-license v1.0.0)' }}</h3>
+            <p class="muted">{{ de
+                ? 'Käufer verwalten ihre lizenzierten Domains nach dem Kauf über ihr Fonitas-Konto (DNS-TXT-Prüfung & einmaliger Enrollment-Key). Konfigurieren Sie Ihre Web-App mit dieser Application ID:'
+                : 'Buyers allocate their licensed domains after purchase via their Fonitas account (DNS TXT verification & one-time enrollment key). Configure your web app with this Application ID:' }}</p>
+            <pre><code>composer require fonitas/web-license:^1.0
+
+FONITAS_WEB_LICENSE_PURPOSE=WEB_APPLICATION
+FONITAS_APPLICATION_ID={{ app.id }}
+# Runtime endpoints: /api/v1/license/web/{activate,refresh,deactivate}
+# JWT verification: alg=Ed25519, typ=fonitas-web-license+jwt, aud=fonitas-web-license</code></pre>
+        </section>
+    {% endif %}
+
+    {# 5. QA Testing Requests & Application History (M7) #}
+    <section class="panel-card" id="qa">
+        <div class="admin-head">
+            <div>
+                <h2>{{ de ? 'QA-Tests & Prüfungsverlauf' : 'QA Testing Requests & Audit History' }}</h2>
+                <p class="muted">{{ de
+                    ? 'Reichen Sie Versionen zur Fonitas-QA ein, öffnen Sie ein Organisations-Tester-Profil, weisen Sie Tester zu und verfolgen Sie den vollständigen Statusverlauf.'
+                    : 'Submit versions for Fonitas QA, open an organization tester profile, assign testers, and track the full audit and review history.' }}</p>
+            </div>
+            {% if central.organization_id %}
+                <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/qa/tester">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'QA-Tester-Profil öffnen' : 'Open QA Tester Profile' }}</button>
+                </form>
+            {% endif %}
+        </div>
+
+        {% set qa_versions = [] %}
+        {% for ver in versions %}
+            {% if ver.status == 'SUBMITTED_FOR_QA' %}
+                {% set qa_versions = qa_versions|merge([ver]) %}
+            {% endif %}
+        {% endfor %}
+
+        {% if qa_versions|length > 0 %}
+            <h3>{{ de ? 'Version einem QA-Tester zuweisen' : 'Assign Submitted Version to QA Tester' }}</h3>
+            <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/qa/assign" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? 'Eingereichte Version' : 'Submitted Version' }} *</span>
+                    <select name="application_version_id" required>
+                        {% for ver in qa_versions %}
+                            <option value="{{ ver.id }}">v{{ ver.version_number }} ({{ ver.id }})</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Tester-Profil-ID (UUID)' : 'Tester Profile ID (UUID)' }} *</span>
+                    <input type="text" name="tester_profile_id" value="{{ qa_tester_id ?? '' }}" required placeholder="00000000-0000-4000-8000-000000000000">
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'QA-Tester zuweisen' : 'Assign QA Tester' }}</button>
+                </div>
+            </form>
+        {% else %}
+            <p class="muted">{{ de
+                ? 'Reichen Sie oben zuerst eine Entwurfsversion für QA ein, um QA-Zuweisungen zu erstellen.'
+                : 'Submit a draft version for QA above before creating a QA tester assignment.' }}</p>
+        {% endif %}
+
+        <h3 style="margin-top:1.25rem;">{{ de ? 'Anwendungsverlauf & Audit-Log' : 'Application History & Audit Log' }} ({{ history|length }})</h3>
+        {% if history|length > 0 %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Zeitpunkt (UTC)' : 'Timestamp (UTC)' }}</th>
+                            <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                            <th>{{ de ? 'Übergang' : 'Transition' }}</th>
+                            <th>{{ de ? 'Begründung / Hinweis' : 'Reason / Notes' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in history %}
+                            <tr>
+                                <td><code>{{ entry.created_at }}</code></td>
+                                <td><span class="badge">{{ entry.action }}</span></td>
+                                <td>
+                                    {% if entry.from_status or entry.to_status %}
+                                        <code>{{ entry.from_status ?: '—' }} → {{ entry.to_status ?: '—' }}</code>
+                                    {% else %}
+                                        <span class="muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ entry.reason ?: '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">{{ de ? 'Noch keine Verlaufseinträge vorhanden.' : 'No audit history entries yet.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 6. Store Publishing Requests — Apple App Store, Google Play, Microsoft Store (M8) #}
+    <section class="panel-card" id="publishing">
+        <h2>{{ de ? 'Store-Veröffentlichung (Apple App Store, Google Play, Microsoft Store)' : 'Store Publishing Requests (Apple App Store, Google Play, Microsoft Store)' }} ({{ publishing_requests|length }})</h2>
+        <p class="muted">{{ de
+            ? 'Erstellen Sie Veröffentlichungsanfragen für externe App-Stores, validieren Sie die Checkliste vor der Einreichung und reichen Sie die Anfrage ein.'
+            : 'Open publishing requests for external app stores, validate the pre-submission checklist, and submit your build for store publication.' }}</p>
+
+        {% if versions|length > 0 %}
+            <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/publishing/create" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? 'Ziel-Store' : 'Target Store' }} *</span>
+                    <select name="store" required>
+                        {% for store in stores %}
+                            <option value="{{ store }}">
+                                {% if store == 'APPLE' %}Apple App Store (APPLE)
+                                {% elseif store == 'GOOGLE' %}Google Play (GOOGLE)
+                                {% else %}Microsoft Store (MICROSOFT){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Veröffentlichungsmodell' : 'Publishing Model' }} *</span>
+                    <select name="publishing_model" required>
+                        {% for model in publishing_models %}
+                            <option value="{{ model }}">{{ model }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'App-Version' : 'Application Version' }} *</span>
+                    <select name="application_version_id" required>
+                        {% for ver in versions %}
+                            <option value="{{ ver.id }}">v{{ ver.version_number }} ({{ ver.status }})</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% if contracts|length > 0 %}
+                    <label>
+                        <span>{{ de ? 'Veröffentlichungsvertrag' : 'Publishing Contract' }} *</span>
+                        <select name="contract_id" required>
+                            {% for contract in contracts %}
+                                <option value="{{ contract.id }}">{{ contract.id }} — {{ contract.status }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                {% else %}
+                    <label>
+                        <span>{{ de ? 'Vertrags-ID (UUID)' : 'Contract ID (UUID)' }} *</span>
+                        <input type="text" name="contract_id" required placeholder="00000000-0000-4000-8000-000000000000">
+                    </label>
+                {% endif %}
+                <label>
+                    <span>{{ de ? 'Store-Konto-ID (nur CUSTOMER_OWNED_ACCOUNT, optional)' : 'Store Account Identifier (CUSTOMER_OWNED_ACCOUNT, optional)' }}</span>
+                    <input type="text" name="account_identifier" maxlength="255" placeholder="team-id / publisher-id">
+                </label>
+                <label>
+                    <span>{{ de ? 'Credential-Referenz (optional)' : 'Credential Reference (optional)' }}</span>
+                    <input type="text" name="credential_reference" maxlength="255" placeholder="vault://store/cred">
+                </label>
+                <label>
+                    <span>{{ de ? 'Kontotyp (optional)' : 'Account Ownership Type (optional)' }}</span>
+                    <input type="text" name="ownership_type" maxlength="64" placeholder="CUSTOMER">
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Veröffentlichungsanfrage erstellen' : 'Create Publishing Request' }}</button>
+                </div>
+            </form>
+        {% else %}
+            <p class="muted">{{ de
+                ? 'Erstellen Sie zuerst mindestens eine Version oben, bevor Sie eine Store-Veröffentlichung anlegen.'
+                : 'Create at least one application version above before opening a store publishing request.' }}</p>
+        {% endif %}
+
+        {% if publishing_requests|length > 0 %}
+            {% for pr in publishing_requests %}
+                <div class="panel-card" style="margin-top:1rem;">
+                    <div class="admin-head">
+                        <div>
+                            <h3>{{ pr.store }} <span class="badge">{{ pr.status }}</span></h3>
+                            <p class="muted">
+                                {{ pr.publishing_model }}
+                                · {{ de ? 'Version' : 'Version' }}: <code>{{ pr.application_version_id }}</code>
+                                · {{ de ? 'Vertrag' : 'Contract' }}: <code>{{ pr.contract_id }}</code>
+                            </p>
+                        </div>
+                        <code>{{ pr.id }}</code>
+                    </div>
+
+                    {% if pr.checklist|length > 0 %}
+                        <p class="muted">
+                            <strong>{{ de ? 'Checkliste:' : 'Checklist:' }}</strong>
+                            {% for item in pr.checklist %}
+                                <span class="badge">{{ item.key }}: {{ item.status }}</span>
+                            {% endfor %}
+                        </p>
+                    {% endif %}
+
+                    {% if pr.status == 'DRAFT' %}
+                        <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/publishing/{{ pr.id }}/validate" class="form-grid" style="margin-top:0.5rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <fieldset>
+                                <legend>{{ de ? 'Checkliste validieren' : 'Validate Checklist Items' }}</legend>
+                                <div class="checkbox-row">
+                                    {% for key in checklist_keys %}
+                                        <label>
+                                            <input type="checkbox" name="keys[]" value="{{ key }}" checked>
+                                            <span>{{ key }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-secondary">{{ de ? 'Checkliste bestätigen' : 'Validate Checklist' }}</button>
+                            </div>
+                        </form>
+
+                        <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/publishing/{{ pr.id }}/submit" class="form-grid" style="margin-top:0.5rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <label>
+                                <span>{{ de ? 'Externe Einreichungs-ID (optional)' : 'External Submission ID (optional)' }}</span>
+                                <input type="text" name="external_submission_id" maxlength="255" placeholder="store-sub-001">
+                            </label>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary">{{ de ? 'An Store einreichen' : 'Submit to Store' }}</button>
+                            </div>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="muted" style="margin-top:1rem;">{{ de ? 'Noch keine Store-Veröffentlichungsanfragen vorhanden.' : 'No store publishing requests yet.' }}</p>
         {% endif %}
     </section>
 </div>
