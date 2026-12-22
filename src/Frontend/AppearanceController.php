@@ -62,14 +62,14 @@ final class AppearanceController
             return new Response('Appearance settings unavailable', 503);
         }
 
-        $session = new LocalSession($app->getAuthSession(), new AccountRepository($pdo));
-        $account = $session->current();
-        if ($account === null) {
-            return new Response('', 303, ['Location' => '/' . $lang . '/auth/login', 'Cache-Control' => 'no-store']);
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'content');
+        if ($auth['principal'] === null && $auth['account'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
         }
-        if ($account->role !== Role::Owner) {
+        if (!$auth['allowed'] || $auth['principal'] === null) {
             return new Response('Forbidden', 403, ['Cache-Control' => 'no-store, private']);
         }
+        $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
 
         $registry = new ThemeRegistry($this->root);
         $repo = new AppearanceRepository($pdo);

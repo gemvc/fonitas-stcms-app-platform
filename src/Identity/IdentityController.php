@@ -98,12 +98,20 @@ final class IdentityController
         $service = new IdentityService($repo, new AccountMailQueue($pdo));
 
         if ($action === 'account' || $action === 'owner') {
-            $account = $session->current();
-            if ($account === null) {
-                return $this->redirect($lang, 'auth/login');
-            }
-            if ($action === 'owner' && $account->role !== Role::Owner) {
-                return $this->render($app, $lang, 'account', 'forbidden', 403, $account);
+            if ($action === 'owner') {
+                $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'system');
+                if ($auth['principal'] === null && $auth['account'] === null) {
+                    return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
+                }
+                if (!$auth['allowed'] || $auth['principal'] === null) {
+                    return $this->render($app, $lang, 'account', 'forbidden', 403, $auth['account'] ?? $auth['principal']?->toCompatAccount());
+                }
+                $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
+            } else {
+                $account = $session->current();
+                if ($account === null) {
+                    return $this->redirect($lang, 'auth/login');
+                }
             }
             $extra = [];
             if ($action === 'owner') {

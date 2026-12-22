@@ -121,6 +121,18 @@ final readonly class PanelPrincipal
         return $applicationId !== null && in_array($applicationId, $this->allowedApplicationIds, true);
     }
 
+    /** Whether this principal may open the admin support queue (filtered by allowedSupportApplicationIds()). */
+    public function canAccessSupportQueue(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+        if (!$this->hasRole(PanelRole::Support)) {
+            return false;
+        }
+        return $this->supportScope === SupportScope::AllApps || $this->allowedApplicationIds !== [];
+    }
+
     /**
      * Return null when unrestricted (Admin or Support/ALL_APPS), or the strict
      * list of allowed application UUIDs for Support/SCOPED_APPS.
@@ -146,5 +158,40 @@ final readonly class PanelPrincipal
     public function isExpired(?int $now = null): bool
     {
         return ($now ?? time()) >= $this->expiresAt;
+    }
+
+    /**
+     * Non-secret view representation compatible with existing admin templates
+     * expecting account.email and account.role, plus central RBAC metadata.
+     *
+     * @return array{email: string, role: string, display_name: string, roles: list<string>, support_scope: string, source: string}
+     */
+    public function forView(): array
+    {
+        return [
+            'email' => $this->email,
+            'role' => $this->isAdmin() ? Role::Owner->value : Role::Support->value,
+            'display_name' => $this->displayName,
+            'roles' => array_map(static fn (PanelRole $r): string => $r->value, $this->roles),
+            'support_scope' => $this->supportScope->value,
+            'source' => $this->source,
+        ];
+    }
+
+    /**
+     * Build a non-persisted Account value object (id=0) for central-only staff
+     * sessions so existing audit-column and template helpers work without
+     * requiring a local identity_users row.
+     */
+    public function toCompatAccount(): Account
+    {
+        return new Account(
+            0,
+            $this->email,
+            null,
+            true,
+            $this->isAdmin() ? Role::Owner : Role::Support,
+            0,
+        );
     }
 }

@@ -84,25 +84,19 @@ final class CentralFinanceController
         }
 
         $site = SiteSettingsRepository::loadForView($lang, $pdo);
-        $account = (new LocalSession($app->getAuthSession(), new AccountRepository($pdo)))->current();
-        if ($account === null) {
-            return new Response('', 303, ['Location' => '/' . $lang . '/auth/login', 'Cache-Control' => 'no-store']);
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'finance');
+        if ($auth['principal'] === null && $auth['account'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
         }
-        if ($account->role !== Role::Owner) {
-            return $this->html($app->getTemplateEngine()->render('identity/form.twig', [
-                'lang' => $lang,
-                'action' => 'account',
-                'csrf' => $app->getCsrfToken(),
-                'notice' => 'forbidden',
-                'account' => $account->forView(),
-                'site' => $site,
-                'theme' => ThemeContext::load($this->root, $pdo),
-            ]), 403);
+        if (!$auth['allowed'] || $auth['principal'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $auth['account'], $auth['principal']);
         }
+        $panelCtx = new \Fonitas\Platform\PanelAuth\PanelAuthContext($this->root, $app->getAuthSession());
+        $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
 
         try {
             $config = RemoteConfig::load();
-            $store = new CentralSessionStore($this->root);
+            $store = $panelCtx->centralSessionStore($auth['account']);
             $api = new CentralApiClient($config);
             $finance = new CentralFinanceClient($api);
         } catch (ContractError|CentralBridgeError $e) {
@@ -110,7 +104,7 @@ final class CentralFinanceController
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=config_error');
         }
 
-        $session = $store->load($account->id, $config->base);
+        $session = $store->load($panelCtx->ownerKey($auth['account']), $config->base);
         if ($session === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=session_expired');
         }

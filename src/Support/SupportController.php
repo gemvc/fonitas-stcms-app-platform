@@ -109,21 +109,28 @@ final class SupportController
             return new Response('Support unavailable', 503);
         }
 
-        $session = new LocalSession($app->getAuthSession(), new AccountRepository($pdo));
-        $account = $session->current();
-        if ($account === null) {
-            return $this->redirect($lang, 'auth/login');
-        }
-
         $site = SiteSettingsRepository::loadForView($lang, $pdo);
         $isStaffManagement = str_starts_with($action, 'staff_');
         $isAdminQueue = str_starts_with($action, 'admin_');
+        $principal = null;
 
-        if ($isStaffManagement && $account->role !== Role::Owner) {
-            return $this->forbidden($app, $lang, $account, $site);
-        }
-        if ($isAdminQueue && $account->role !== Role::Owner && $account->role !== Role::Support) {
-            return $this->forbidden($app, $lang, $account, $site);
+        if ($isStaffManagement || $isAdminQueue) {
+            $capability = $isStaffManagement ? 'system' : 'support_queue';
+            $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, $capability);
+            if ($auth['principal'] === null && $auth['account'] === null) {
+                return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
+            }
+            if (!$auth['allowed'] || $auth['principal'] === null) {
+                return \Fonitas\Platform\PanelAuth\PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $auth['account'], $auth['principal']);
+            }
+            $principal = $auth['principal'];
+            $account = $auth['account'] ?? $principal->toCompatAccount();
+        } else {
+            $session = new LocalSession($app->getAuthSession(), new AccountRepository($pdo));
+            $account = $session->current();
+            if ($account === null) {
+                return $this->redirect($lang, 'auth/login');
+            }
         }
 
         if ($isPostAction) {
@@ -141,8 +148,8 @@ final class SupportController
         if ($isStaffManagement) {
             return $this->handleStaff($app, $lang, $action, $account, $site, $repo, $staffRepo);
         }
-        if ($isAdminQueue) {
-            return $this->handleAdmin($request, $app, $lang, $action, $ticketId, $account, $site, $repo, $staffRepo, $mailQueue);
+        if ($isAdminQueue && $principal !== null) {
+            return $this->handleAdmin($request, $app, $lang, $action, $ticketId, $account, $principal, $site, $repo, $staffRepo, $mailQueue);
         }
         return $this->handleCustomer($app, $lang, $action, $ticketId, $account, $site, $repo, $mailQueue, $rate);
     }
@@ -244,6 +251,7 @@ final class SupportController
         string $action,
         ?int $ticketId,
         Account $account,
+        \Fonitas\Platform\PanelAuth\PanelPrincipal $principal,
         array $site,
         TicketRepository $repo,
         SupportStaffRepository $staffRepo,
@@ -258,35 +266,35 @@ final class SupportController
             : null;
 
         if ($action === 'admin_list') {
-            return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee);
+            return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee);
         }
 
         $ticket = $repo->findById((int) $ticketId);
-        if ($ticket === null) {
-            return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, null, 'not_found', 'error', 404);
+        if ($ticket === null || !$principal->canManageSupport($ticket->applicationId)) {
+            return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, null, 'not_found', 'error', 404);
         }
 
         if ($action === 'admin_reply') {
             $body = Ticket::validateReply($_POST['message'] ?? null);
             if ($body === null) {
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'invalid_reply', 'error', 422);
+                return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'invalid_reply', 'error', 422);
             }
-            if (!$repo->addReply($ticket->id, $account->id, $account->role, $body)) {
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'ticket_closed', 'error', 409);
+            if (!$repo->addReply($ticket->id, $account->id, $principal->isAdmin() ? Role::Owner : Role::Support, $body)) {
+                return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'ticket_closed', 'error', 409);
             }
             $mailQueue->enqueue($ticket->id, $ticket->customerEmail, $ticket->language, 'owner_replied');
             $refreshed = $repo->findById($ticket->id);
-            return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'reply_sent', 'success', 200);
+            return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'reply_sent', 'success', 200);
         }
 
         if ($action === 'admin_status') {
             $status = Ticket::validateStatus($_POST['status'] ?? null);
             if ($status === null) {
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'invalid_status', 'error', 422);
+                return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'invalid_status', 'error', 422);
             }
             $repo->updateStatus($ticket->id, $status);
             $refreshed = $repo->findById($ticket->id);
-            return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'status_updated', 'success', 200);
+            return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'status_updated', 'success', 200);
         }
 
         if ($action === 'admin_assign') {
@@ -294,18 +302,18 @@ final class SupportController
             if ($rawAgent === '') {
                 $repo->assignTicket($ticket->id, null);
                 $refreshed = $repo->findById($ticket->id);
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'assigned_updated', 'success', 200);
+                return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'assigned_updated', 'success', 200);
             }
             $agentId = ctype_digit($rawAgent) ? (int) $rawAgent : 0;
             if (!$staffRepo->isAssignableAgent($agentId)) {
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'invalid_assignee', 'error', 422);
+                return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket, 'invalid_assignee', 'error', 422);
             }
             $repo->assignTicket($ticket->id, $agentId);
             $refreshed = $repo->findById($ticket->id);
-            return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'assigned_updated', 'success', 200);
+            return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $refreshed, 'assigned_updated', 'success', 200);
         }
 
-        return $this->renderAdmin($app, $lang, $account, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket);
+        return $this->renderAdmin($app, $lang, $account, $principal, $site, $repo, $staffRepo, $filterStatus, $filterAssignee, $ticket);
     }
 
     /** @param array<string, string|null> $site */
@@ -370,6 +378,7 @@ final class SupportController
         Application $app,
         string $lang,
         Account $account,
+        \Fonitas\Platform\PanelAuth\PanelPrincipal $principal,
         array $site,
         TicketRepository $repo,
         SupportStaffRepository $staffRepo,
@@ -382,7 +391,7 @@ final class SupportController
     ): Response {
         $tickets = array_map(
             static fn (Ticket $t): array => $t->forView(),
-            $repo->listForAdmin($filterStatus, $filterAssignee, $account->id)
+            $repo->listForAdmin($filterStatus, $filterAssignee, $account->id, $principal->allowedSupportApplicationIds())
         );
         $messages = $activeTicket !== null
             ? array_map(static fn (TicketMessage $m): array => $m->forView(), $repo->messages($activeTicket->id))
@@ -391,8 +400,8 @@ final class SupportController
             'lang' => $lang,
             'section' => 'tickets',
             'csrf' => $app->getCsrfToken(),
-            'account' => $account->forView(),
-            'is_owner' => $account->role === Role::Owner,
+            'account' => $principal->forView(),
+            'is_owner' => $principal->isAdmin(),
             'site' => $site,
             'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
             'tickets' => $tickets,
