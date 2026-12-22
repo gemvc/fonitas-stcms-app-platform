@@ -1,4 +1,4 @@
-{% extends theme.layout|default('themes/default/layout.twig') %}
+{% extends 'themes/default/layout.twig' %}
 {% set de = lang == 'de' %}
 {% set editable = app.status in ['DRAFT', 'CHANGES_REQUESTED'] %}
 {% block title %}{{ app.name }} — {{ de ? 'Fonitas App-Verwaltung' : 'Fonitas App Management' }}{% endblock %}

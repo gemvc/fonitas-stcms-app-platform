@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Frontend;
 
+use Twig\Environment as TwigEnvironment;
+use Twig\Error\Error as TwigError;
+use Twig\Extension\SandboxExtension;
+use Twig\Loader\ArrayLoader;
+use Twig\Sandbox\SecurityPolicy;
+use Twig\TwigFunction;
 use ZipArchive;
 
 /**
@@ -13,7 +19,8 @@ use ZipArchive;
  * - Never executes or extracts PHP files.
  * - Strict allowlist of files inside a theme directory: theme.json, layout.twig, theme.css.
  * - Never overwrites or deletes the built-in 'default' theme.
- * - Rejects symlinks, path traversal, oversized archives, and layouts missing {% block content %}.
+ * - Rejects symlinks, path traversal, ZIP bombs (pre-decompression & bounded stream read),
+ *   unsandboxed Twig constructs, inline scripts/handlers, syntax errors, and external CSS URLs.
  */
 final class ThemePackageManager
 {
@@ -22,6 +29,14 @@ final class ThemePackageManager
     private const MAX_TOTAL_BYTES = 262144;    // 256 KB uncompressed
     private const MAX_CSS_BYTES = 65536;       // 64 KB custom CSS
     private const MAX_LAYOUT_BYTES = 131072;   // 128 KB layout.twig
+
+    private const SANDBOX_TAGS = ['block', 'if', 'for', 'set', 'with'];
+    private const SANDBOX_FILTERS = [
+        'e', 'escape', 'default', 'lower', 'upper', 'trim', 'length',
+        'replace', 'slice', 'date', 'url_encode', 'capitalize', 'title',
+        'nl2br', 'join', 'first', 'last', 'keys',
+    ];
+    private const SANDBOX_FUNCTIONS = ['vite_assets'];
 
     public function __construct(private readonly string $root)
     {
@@ -55,6 +70,7 @@ final class ThemePackageManager
             }
 
             $extracted = [];
+            $declaredTotal = 0;
             $totalBytes = 0;
 
             for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -81,14 +97,27 @@ final class ThemePackageManager
                 if (isset($extracted[$base])) {
                     return ['ok' => false, 'error' => 'duplicate_file'];
                 }
-                $bytes = $zip->getFromIndex($i);
-                if (!is_string($bytes)) {
-                    return ['ok' => false, 'error' => 'invalid_zip'];
-                }
-                $totalBytes += strlen($bytes);
-                if ($totalBytes > self::MAX_TOTAL_BYTES) {
+
+                // Pre-decompression size check (rejects declared ZIP bombs before reading).
+                $declaredSize = (int) ($stat['size'] ?? -1);
+                if ($declaredSize < 0 || $declaredSize > self::MAX_TOTAL_BYTES) {
                     return ['ok' => false, 'error' => 'zip_too_large'];
                 }
+                $declaredTotal += $declaredSize;
+                if ($declaredTotal > self::MAX_TOTAL_BYTES) {
+                    return ['ok' => false, 'error' => 'zip_too_large'];
+                }
+
+                // Bounded stream read (defends against forged ZIP headers claiming small sizes).
+                $remaining = self::MAX_TOTAL_BYTES - $totalBytes;
+                $bytes = self::readBoundedEntry($zip, $rawName, $remaining);
+                if ($bytes === false) {
+                    return ['ok' => false, 'error' => 'invalid_zip'];
+                }
+                if ($bytes === null) {
+                    return ['ok' => false, 'error' => 'zip_too_large'];
+                }
+                $totalBytes += strlen($bytes);
                 $extracted[$base] = $bytes;
             }
         } finally {
@@ -150,6 +179,37 @@ final class ThemePackageManager
             'category' => $cleanCat,
             'description' => $cleanDesc,
         ], $layout, $css);
+    }
+
+    /** Verify an already-installed theme passes layout and CSS security checks before activation. */
+    public function validateInstalledTheme(string $slug): bool
+    {
+        if (!ThemeRegistry::validSlug($slug)) {
+            return false;
+        }
+        if ($slug === 'default') {
+            return true;
+        }
+        $dir = $this->themeDir($slug);
+        $layoutPath = $dir . '/layout.twig';
+        if (is_link($dir) || !is_dir($dir) || is_link($layoutPath) || !is_file($layoutPath)) {
+            return false;
+        }
+        $layout = file_get_contents($layoutPath);
+        if (!is_string($layout) || !self::validLayout($layout)) {
+            return false;
+        }
+        $cssPath = $dir . '/theme.css';
+        if (is_file($cssPath)) {
+            if (is_link($cssPath)) {
+                return false;
+            }
+            $css = file_get_contents($cssPath);
+            if (!is_string($css) || ($css !== '' && !self::validCss($css))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Read an installed theme's editable files for the Theme Studio. */
@@ -235,18 +295,83 @@ final class ThemePackageManager
         return @rmdir($dir);
     }
 
+    /**
+     * Validate a candidate layout.twig for XSS vectors, Twig sandbox policy compliance,
+     * and syntax/runtime validity via STCMS's Twig engine before persistence or activation.
+     */
     public static function validLayout(string $layout): bool
     {
         if ($layout === '' || strlen($layout) > self::MAX_LAYOUT_BYTES || !mb_check_encoding($layout, 'UTF-8')) {
             return false;
         }
-        // Must expose the main content block and never embed PHP tags.
-        if (preg_match('/<\?(?:php|=)/i', $layout) === 1) {
+        if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $layout) === 1) {
             return false;
         }
-        return preg_match('/\{%\s*block\s+content\s*%\}/', $layout) === 1;
+        // Reject PHP tags, raw script/embed/iframe/object tags, inline JS event handlers, and dangerous URI schemes.
+        if (preg_match('/<\?(?:php|=)|<\s*\/?\s*(?:script|iframe|object|embed|applet)\b|\bon[a-z]{2,}\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*text\/html|http-equiv\s*=\s*["\']?\s*refresh/i', $layout) === 1) {
+            return false;
+        }
+        // Must expose the main content block.
+        if (preg_match('/\{%\s*block\s+content\s*%\}/', $layout) !== 1) {
+            return false;
+        }
+        // Reject Twig introspection globals and raw/unescaped output filters.
+        if (preg_match('/\b(?:_self|_context|_charset)\b|\|\s*raw\b/i', $layout) === 1) {
+            return false;
+        }
+
+        // Compile and dry-render inside an isolated Twig Sandbox to enforce strict tag/filter/function allowlist
+        // and prevent syntax or runtime errors from ever being saved or activating a broken theme.
+        try {
+            $twig = new TwigEnvironment(new ArrayLoader(['layout.twig' => $layout]), [
+                'cache' => false,
+                'debug' => false,
+                'strict_variables' => false,
+            ]);
+            $policy = new SecurityPolicy(
+                self::SANDBOX_TAGS,
+                self::SANDBOX_FILTERS,
+                [],
+                [],
+                self::SANDBOX_FUNCTIONS,
+            );
+            $twig->addExtension(new SandboxExtension($policy, true));
+            $twig->addFunction(new TwigFunction('vite_assets', static fn (): string => '', ['is_safe' => ['html']]));
+
+            $twig->render('layout.twig', [
+                'lang' => 'en',
+                'path' => '/en/',
+                'theme' => [
+                    'template' => 'preview',
+                    'layout' => 'themes/default/layout.twig',
+                    'color_palette' => 'ocean',
+                    'font_palette' => 'modern-sans',
+                    'brand_name' => 'Preview Brand',
+                    'tagline' => 'Preview Tagline',
+                    'custom_css_url' => '/media/theme/preview.css',
+                ],
+                'site' => [
+                    'brand_name' => 'Preview Brand',
+                    'theme' => 'ocean',
+                    'support_email' => 'support@example.test',
+                    'logo_url' => '/media/brand/logo',
+                    'footer_text' => 'Preview footer',
+                    'footer_pages' => [
+                        ['slug' => 'privacy', 'title' => 'Privacy'],
+                    ],
+                ],
+            ]);
+        } catch (TwigError|\Throwable) {
+            return false;
+        }
+
+        return true;
     }
 
+    /**
+     * Validate custom CSS: blocks external URLs (GDPR zero-external-asset guarantee),
+     * CSS escape obfuscation, @import/@charset, script/expression vectors, and tag breakouts.
+     */
     public static function validCss(string $css): bool
     {
         if (strlen($css) > self::MAX_CSS_BYTES || !mb_check_encoding($css, 'UTF-8')) {
@@ -255,11 +380,61 @@ final class ThemePackageManager
         if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $css) === 1) {
             return false;
         }
-        // Reject external @import, javascript: URLs, CSS expressions, and HTML tag breakouts.
-        if (preg_match('/@import\b|javascript:|expression\s*\(|<\/style>/i', $css) === 1) {
+        // Strip CSS comments before inspecting directives so /* */ cannot split keywords.
+        $normalized = preg_replace('#/\*.*?\*/#s', '', $css);
+        if (!is_string($normalized)) {
             return false;
         }
+        // Reject backslash escapes (prevents @\69mport, j\61vascript:, \75rl(...) bypasses).
+        if (str_contains($normalized, '\\')) {
+            return false;
+        }
+        if (preg_match('/@(?:import|charset)\b|javascript\s*:|vbscript\s*:|expression\s*\(|behavior\s*:|-moz-binding\s*:|<\s*\/?\s*(?:style|script)/i', $normalized) === 1) {
+            return false;
+        }
+        // Enforce local-only url(...) references: only /assets/... or /media/... relative paths are permitted.
+        if (preg_match_all('/url\s*\(([^)]*)\)/i', $normalized, $matches) > 0) {
+            foreach ($matches[1] as $rawTarget) {
+                $target = trim($rawTarget, " \t\n\r\0\x0B\"'");
+                if (!preg_match('#^/(?:assets|media)/[A-Za-z0-9_./-]+$#D', $target) || str_contains($target, '..')) {
+                    return false;
+                }
+            }
+        }
         return true;
+    }
+
+    /**
+     * Read a ZIP entry via stream with a strict byte ceiling.
+     *
+     * @return string|null|false String on success, null if entry exceeds $maxBytes, false on I/O failure.
+     */
+    private static function readBoundedEntry(ZipArchive $zip, string $entryName, int $maxBytes): string|null|false
+    {
+        $stream = $zip->getStream($entryName);
+        if (!is_resource($stream)) {
+            return false;
+        }
+        try {
+            $buffer = '';
+            $limit = $maxBytes + 1;
+            while (!feof($stream)) {
+                $chunk = fread($stream, min(8192, $limit - strlen($buffer)));
+                if ($chunk === false) {
+                    return false;
+                }
+                if ($chunk === '') {
+                    break;
+                }
+                $buffer .= $chunk;
+                if (strlen($buffer) > $maxBytes) {
+                    return null;
+                }
+            }
+            return $buffer;
+        } finally {
+            fclose($stream);
+        }
     }
 
     /** @return array{name: string, category: string, description: string}|null */

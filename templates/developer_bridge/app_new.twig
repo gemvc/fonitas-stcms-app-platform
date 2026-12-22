@@ -1,4 +1,4 @@
-{% extends theme.layout|default('themes/default/layout.twig') %}
+{% extends 'themes/default/layout.twig' %}
 {% set de = lang == 'de' %}
 {% block title %}{{ de ? 'Neue zentrale App erstellen' : 'Create Central App' }} — {{ site.brand_name }}{% endblock %}
 
