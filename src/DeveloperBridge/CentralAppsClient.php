@@ -26,6 +26,15 @@ final class CentralAppsClient
     /** @var list<string> */
     public const LICENSE_TYPES = ['INDIVIDUAL', 'TEAM'];
 
+    /** @var list<string> */
+    public const STORES = ['APPLE', 'GOOGLE', 'MICROSOFT'];
+
+    /** @var list<string> */
+    public const PUBLISHING_MODELS = ['PUBLISHER_OF_RECORD', 'CUSTOMER_OWNED_ACCOUNT'];
+
+    /** @var list<string> */
+    public const CHECKLIST_KEYS = ['STORE_LISTING', 'ASSETS', 'BUILD', 'QA'];
+
     public function __construct(private readonly CentralApiClient $api)
     {
     }
@@ -435,6 +444,201 @@ final class CentralAppsClient
     }
 
     /**
+     * @return array{items: list<array{id: string, status: string, created_at: string}>, session: CentralSession}
+     */
+    public function listContracts(
+        CentralSession $session,
+        string $applicationId,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($applicationId, 'application_id');
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'GET',
+            '/applications/' . $applicationId . '/contracts',
+            null,
+            $store,
+        );
+        $rows = is_array($res['data']) ? $res['data'] : [];
+        $items = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $id = $row['id'] ?? $row['public_id'] ?? null;
+            if (!Identifiers::uuid($id)) {
+                continue;
+            }
+            $items[] = [
+                'id' => (string) $id,
+                'status' => is_string($row['status'] ?? null) ? $row['status'] : 'ACTIVE',
+                'created_at' => is_string($row['created_at'] ?? null) ? $row['created_at'] : '',
+            ];
+        }
+        return ['items' => $items, 'session' => $res['session']];
+    }
+
+    /**
+     * @return array{items: list<array<string, mixed>>, session: CentralSession}
+     */
+    public function listPublishingRequests(
+        CentralSession $session,
+        string $applicationId,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($applicationId, 'application_id');
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'GET',
+            '/applications/' . $applicationId . '/publishing-requests',
+            null,
+            $store,
+        );
+        $rows = is_array($res['data']) ? $res['data'] : [];
+        $items = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || !Identifiers::uuid($row['id'] ?? null)) {
+                continue;
+            }
+            $items[] = $this->normalizePublishingRequest($row, $applicationId);
+        }
+        return ['items' => $items, 'session' => $res['session']];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{request: array<string, mixed>, session: CentralSession}
+     */
+    public function createPublishingRequest(
+        CentralSession $session,
+        string $applicationId,
+        array $input,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($applicationId, 'application_id');
+        $versionId = is_string($input['application_version_id'] ?? null) ? trim($input['application_version_id']) : '';
+        $contractId = is_string($input['contract_id'] ?? null) ? trim($input['contract_id']) : '';
+        $storeName = strtoupper(trim(is_string($input['store'] ?? null) ? $input['store'] : ''));
+        $model = strtoupper(trim(is_string($input['publishing_model'] ?? null) ? $input['publishing_model'] : 'PUBLISHER_OF_RECORD'));
+
+        $this->assertUuid($versionId, 'application_version_id');
+        $this->assertUuid($contractId, 'contract_id');
+        if (!in_array($storeName, self::STORES, true) || !in_array($model, self::PUBLISHING_MODELS, true)) {
+            throw new CentralBridgeError('validation_failed', 'Please select a valid target store and publishing model.', 422);
+        }
+
+        $payload = [
+            'application_version_id' => $versionId,
+            'contract_id' => $contractId,
+            'store' => $storeName,
+            'publishing_model' => $model,
+        ];
+
+        $accountId = is_string($input['account_identifier'] ?? null) ? trim($input['account_identifier']) : '';
+        $credRef = is_string($input['credential_reference'] ?? null) ? trim($input['credential_reference']) : '';
+        $ownership = is_string($input['ownership_type'] ?? null) ? trim($input['ownership_type']) : '';
+        if ($accountId !== '' || $credRef !== '' || $ownership !== '') {
+            if ($accountId === '' || $credRef === '' || $ownership === '') {
+                throw new CentralBridgeError('validation_failed', 'Store account details require identifier, credential reference, and ownership type.', 422);
+            }
+            $payload['account'] = [
+                'account_identifier' => substr($accountId, 0, 255),
+                'credential_reference' => substr($credRef, 0, 255),
+                'ownership_type' => substr($ownership, 0, 64),
+            ];
+        }
+
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'POST',
+            '/applications/' . $applicationId . '/publishing-requests',
+            $payload,
+            $store,
+        );
+        $row = is_array($res['data']) ? $res['data'] : [];
+        if (!Identifiers::uuid($row['id'] ?? null)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid publishing request response.', 502);
+        }
+        return [
+            'request' => $this->normalizePublishingRequest($row, $applicationId),
+            'session' => $res['session'],
+        ];
+    }
+
+    /**
+     * @param list<mixed> $rawKeys
+     * @return array{request: array<string, mixed>, session: CentralSession}
+     */
+    public function validatePublishingChecklist(
+        CentralSession $session,
+        string $requestId,
+        array $rawKeys,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($requestId, 'request_id');
+        $keys = [];
+        foreach ($rawKeys as $k) {
+            if (!is_string($k)) {
+                continue;
+            }
+            $upper = strtoupper(trim($k));
+            if (in_array($upper, self::CHECKLIST_KEYS, true) && !in_array($upper, $keys, true)) {
+                $keys[] = $upper;
+            }
+        }
+        if ($keys === []) {
+            throw new CentralBridgeError('validation_failed', 'Select at least one checklist item to validate.', 422);
+        }
+
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'POST',
+            '/publishing-requests/' . $requestId . '/checklist/validate',
+            ['keys' => $keys],
+            $store,
+        );
+        $row = is_array($res['data']) ? $res['data'] : [];
+        if (!Identifiers::uuid($row['id'] ?? null)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid checklist validation response.', 502);
+        }
+        return [
+            'request' => $this->normalizePublishingRequest($row, ''),
+            'session' => $res['session'],
+        ];
+    }
+
+    /**
+     * @return array{request: array<string, mixed>, session: CentralSession}
+     */
+    public function submitPublishingRequest(
+        CentralSession $session,
+        string $requestId,
+        string $externalSubmissionId = '',
+        ?CentralSessionStore $store = null,
+    ): array {
+        $this->assertUuid($requestId, 'request_id');
+        $externalSubmissionId = trim($externalSubmissionId);
+        $body = $externalSubmissionId !== ''
+            ? ['external_submission_id' => substr($externalSubmissionId, 0, 255)]
+            : null;
+        $res = $this->api->authenticatedRequest(
+            $session,
+            'POST',
+            '/publishing-requests/' . $requestId . '/submit',
+            $body,
+            $store,
+        );
+        $row = is_array($res['data']) ? $res['data'] : [];
+        if (!Identifiers::uuid($row['id'] ?? null)) {
+            throw new CentralBridgeError('invalid_response', 'Invalid publishing submit response.', 502);
+        }
+        return [
+            'request' => $this->normalizePublishingRequest($row, ''),
+            'session' => $res['session'],
+        ];
+    }
+
+    /**
      * @return array{matrix: array{version: string, currency: string, rebate_presets_percent: list<int>, skus: list<array<string, mixed>>}, session: CentralSession}
      */
     public function getSalesMatrix(CentralSession $session, ?CentralSessionStore $store = null): array
@@ -802,6 +1006,41 @@ final class CentralAppsClient
             'sha256' => is_string($row['sha256'] ?? null) ? $row['sha256'] : '',
             'kind' => is_string($row['kind'] ?? null) ? $row['kind'] : 'BINARY',
             'image_url' => is_string($row['image_url'] ?? null) ? $row['image_url'] : null,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function normalizePublishingRequest(array $row, string $fallbackAppId): array
+    {
+        $checklist = [];
+        if (is_array($row['checklist'] ?? null)) {
+            foreach ($row['checklist'] as $item) {
+                if (!is_array($item) || !is_string($item['key'] ?? null)) {
+                    continue;
+                }
+                $checklist[] = [
+                    'key' => $item['key'],
+                    'status' => is_string($item['status'] ?? null) ? $item['status'] : 'PENDING',
+                ];
+            }
+        }
+        $events = is_array($row['events'] ?? null)
+            ? array_values(array_filter($row['events'], 'is_string'))
+            : [];
+        return [
+            'id' => (string) $row['id'],
+            'application_id' => is_string($row['application_id'] ?? null) ? $row['application_id'] : $fallbackAppId,
+            'application_version_id' => is_string($row['application_version_id'] ?? null) ? $row['application_version_id'] : '',
+            'contract_id' => is_string($row['contract_id'] ?? null) ? $row['contract_id'] : '',
+            'store' => is_string($row['store'] ?? null) ? $row['store'] : '',
+            'publishing_model' => is_string($row['publishing_model'] ?? null) ? $row['publishing_model'] : '',
+            'status' => is_string($row['status'] ?? null) ? $row['status'] : 'DRAFT',
+            'credential_reference' => is_string($row['credential_reference'] ?? null) ? $row['credential_reference'] : null,
+            'checklist' => $checklist,
+            'events' => $events,
         ];
     }
 

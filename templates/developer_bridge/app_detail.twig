@@ -39,7 +39,7 @@
     {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
 
     {% if notice %}
-        {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'version_submitted_qa', 'qa_tester_created', 'qa_assigned', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated'] %}
+        {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'version_submitted_qa', 'qa_tester_created', 'qa_assigned', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated', 'publishing_created', 'publishing_validated', 'publishing_submitted'] %}
         <div class="alert {{ notice in ok_notices ? 'alert-success' : 'alert-error' }}" role="status">
             {% if notice == 'app_created' %}{{ de ? 'Anwendungsentwurf erstellt.' : 'Application draft created.' }}
             {% elseif notice == 'app_updated' %}{{ de ? 'Anwendungsprofil aktualisiert.' : 'Application profile updated.' }}
@@ -58,6 +58,9 @@
             {% elseif notice == 'gallery_closed' %}{{ de ? 'Galerie-Eintrag geschlossen.' : 'Gallery listing closed.' }}
             {% elseif notice == 'offer_activated' %}{{ de ? 'Verkaufsangebot aktiviert.' : 'Sales offer activated.' }}
             {% elseif notice == 'offer_deactivated' %}{{ de ? 'Verkaufsangebot deaktiviert.' : 'Sales offer deactivated.' }}
+            {% elseif notice == 'publishing_created' %}{{ de ? 'Store-Veröffentlichungsanfrage erstellt.' : 'Store publishing request created.' }}
+            {% elseif notice == 'publishing_validated' %}{{ de ? 'Checkliste für Store-Veröffentlichung aktualisiert.' : 'Store publishing checklist validated.' }}
+            {% elseif notice == 'publishing_submitted' %}{{ de ? 'Store-Veröffentlichungsanfrage eingereicht.' : 'Store publishing request submitted.' }}
             {% elseif notice == 'upload_invalid' %}{{ de ? 'Bitte wählen Sie eine gültige Datei zum Hochladen.' : 'Please choose a valid file to upload.' }}
             {% elseif notice == 'upload_too_large' %}{{ de ? 'Die gewählte Datei überschreitet das Größenlimit.' : 'The selected file exceeds the maximum allowed size.' }}
             {% elseif notice == 'csrf_invalid' %}{{ de ? 'Sicherheits-Token ungültig.' : 'Invalid security token.' }}
@@ -580,6 +583,142 @@ FONITAS_APPLICATION_ID={{ app.id }}
             </div>
         {% else %}
             <p class="muted">{{ de ? 'Noch keine Verlaufseinträge vorhanden.' : 'No audit history entries yet.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 6. Store Publishing Requests — Apple App Store, Google Play, Microsoft Store (M8) #}
+    <section class="panel-card" id="publishing">
+        <h2>{{ de ? 'Store-Veröffentlichung (Apple App Store, Google Play, Microsoft Store)' : 'Store Publishing Requests (Apple App Store, Google Play, Microsoft Store)' }} ({{ publishing_requests|length }})</h2>
+        <p class="muted">{{ de
+            ? 'Erstellen Sie Veröffentlichungsanfragen für externe App-Stores, validieren Sie die Checkliste vor der Einreichung und reichen Sie die Anfrage ein.'
+            : 'Open publishing requests for external app stores, validate the pre-submission checklist, and submit your build for store publication.' }}</p>
+
+        {% if versions|length > 0 %}
+            <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/publishing/create" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                <label>
+                    <span>{{ de ? 'Ziel-Store' : 'Target Store' }} *</span>
+                    <select name="store" required>
+                        {% for store in stores %}
+                            <option value="{{ store }}">
+                                {% if store == 'APPLE' %}Apple App Store (APPLE)
+                                {% elseif store == 'GOOGLE' %}Google Play (GOOGLE)
+                                {% else %}Microsoft Store (MICROSOFT){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'Veröffentlichungsmodell' : 'Publishing Model' }} *</span>
+                    <select name="publishing_model" required>
+                        {% for model in publishing_models %}
+                            <option value="{{ model }}">{{ model }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    <span>{{ de ? 'App-Version' : 'Application Version' }} *</span>
+                    <select name="application_version_id" required>
+                        {% for ver in versions %}
+                            <option value="{{ ver.id }}">v{{ ver.version_number }} ({{ ver.status }})</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% if contracts|length > 0 %}
+                    <label>
+                        <span>{{ de ? 'Veröffentlichungsvertrag' : 'Publishing Contract' }} *</span>
+                        <select name="contract_id" required>
+                            {% for contract in contracts %}
+                                <option value="{{ contract.id }}">{{ contract.id }} — {{ contract.status }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                {% else %}
+                    <label>
+                        <span>{{ de ? 'Vertrags-ID (UUID)' : 'Contract ID (UUID)' }} *</span>
+                        <input type="text" name="contract_id" required placeholder="00000000-0000-4000-8000-000000000000">
+                    </label>
+                {% endif %}
+                <label>
+                    <span>{{ de ? 'Store-Konto-ID (nur CUSTOMER_OWNED_ACCOUNT, optional)' : 'Store Account Identifier (CUSTOMER_OWNED_ACCOUNT, optional)' }}</span>
+                    <input type="text" name="account_identifier" maxlength="255" placeholder="team-id / publisher-id">
+                </label>
+                <label>
+                    <span>{{ de ? 'Credential-Referenz (optional)' : 'Credential Reference (optional)' }}</span>
+                    <input type="text" name="credential_reference" maxlength="255" placeholder="vault://store/cred">
+                </label>
+                <label>
+                    <span>{{ de ? 'Kontotyp (optional)' : 'Account Ownership Type (optional)' }}</span>
+                    <input type="text" name="ownership_type" maxlength="64" placeholder="CUSTOMER">
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Veröffentlichungsanfrage erstellen' : 'Create Publishing Request' }}</button>
+                </div>
+            </form>
+        {% else %}
+            <p class="muted">{{ de
+                ? 'Erstellen Sie zuerst mindestens eine Version oben, bevor Sie eine Store-Veröffentlichung anlegen.'
+                : 'Create at least one application version above before opening a store publishing request.' }}</p>
+        {% endif %}
+
+        {% if publishing_requests|length > 0 %}
+            {% for pr in publishing_requests %}
+                <div class="panel-card" style="margin-top:1rem;">
+                    <div class="admin-head">
+                        <div>
+                            <h3>{{ pr.store }} <span class="badge">{{ pr.status }}</span></h3>
+                            <p class="muted">
+                                {{ pr.publishing_model }}
+                                · {{ de ? 'Version' : 'Version' }}: <code>{{ pr.application_version_id }}</code>
+                                · {{ de ? 'Vertrag' : 'Contract' }}: <code>{{ pr.contract_id }}</code>
+                            </p>
+                        </div>
+                        <code>{{ pr.id }}</code>
+                    </div>
+
+                    {% if pr.checklist|length > 0 %}
+                        <p class="muted">
+                            <strong>{{ de ? 'Checkliste:' : 'Checklist:' }}</strong>
+                            {% for item in pr.checklist %}
+                                <span class="badge">{{ item.key }}: {{ item.status }}</span>
+                            {% endfor %}
+                        </p>
+                    {% endif %}
+
+                    {% if pr.status == 'DRAFT' %}
+                        <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/publishing/{{ pr.id }}/validate" class="form-grid" style="margin-top:0.5rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <fieldset>
+                                <legend>{{ de ? 'Checkliste validieren' : 'Validate Checklist Items' }}</legend>
+                                <div class="checkbox-row">
+                                    {% for key in checklist_keys %}
+                                        <label>
+                                            <input type="checkbox" name="keys[]" value="{{ key }}" checked>
+                                            <span>{{ key }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </fieldset>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-secondary">{{ de ? 'Checkliste bestätigen' : 'Validate Checklist' }}</button>
+                            </div>
+                        </form>
+
+                        <form method="post" action="/{{ lang }}/admin/fonitas/apps/{{ app.id }}/publishing/{{ pr.id }}/submit" class="form-grid" style="margin-top:0.5rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                            <label>
+                                <span>{{ de ? 'Externe Einreichungs-ID (optional)' : 'External Submission ID (optional)' }}</span>
+                                <input type="text" name="external_submission_id" maxlength="255" placeholder="store-sub-001">
+                            </label>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary">{{ de ? 'An Store einreichen' : 'Submit to Store' }}</button>
+                            </div>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="muted" style="margin-top:1rem;">{{ de ? 'Noch keine Store-Veröffentlichungsanfragen vorhanden.' : 'No store publishing requests yet.' }}</p>
         {% endif %}
     </section>
 </div>

@@ -72,6 +72,15 @@ final class CentralAppController
         if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/offers/(' . $uuid . ')/deactivate$#D', $path, $m)) {
             return [$m[1], 'offer_deactivate', ['app_id' => $m[2], 'offer_id' => $m[3]]];
         }
+        if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/publishing/create$#D', $path, $m)) {
+            return [$m[1], 'publishing_create', ['app_id' => $m[2]]];
+        }
+        if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/publishing/(' . $uuid . ')/validate$#D', $path, $m)) {
+            return [$m[1], 'publishing_validate', ['app_id' => $m[2], 'request_id' => $m[3]]];
+        }
+        if (preg_match('#^/(en|de)/admin/fonitas/apps/(' . $uuid . ')/publishing/(' . $uuid . ')/submit$#D', $path, $m)) {
+            return [$m[1], 'publishing_submit', ['app_id' => $m[2], 'request_id' => $m[3]]];
+        }
         return null;
     }
 
@@ -234,6 +243,20 @@ final class CentralAppController
                     $client->deactivateSalesOffer($session, $params['offer_id'], $store);
                     return $this->redirect($detailUrl . '?notice=offer_deactivated#pricing');
                 })(),
+                'publishing_create' => (function () use ($session, $store, $client, $appId, $post, $detailUrl): Response {
+                    $client->createPublishingRequest($session, $appId, $post, $store);
+                    return $this->redirect($detailUrl . '?notice=publishing_created#publishing');
+                })(),
+                'publishing_validate' => (function () use ($session, $store, $client, $params, $post, $detailUrl): Response {
+                    $keys = is_array($post['keys'] ?? null) ? array_values($post['keys']) : [];
+                    $client->validatePublishingChecklist($session, $params['request_id'], $keys, $store);
+                    return $this->redirect($detailUrl . '?notice=publishing_validated#publishing');
+                })(),
+                'publishing_submit' => (function () use ($session, $store, $client, $params, $post, $detailUrl): Response {
+                    $extId = is_string($post['external_submission_id'] ?? null) ? $post['external_submission_id'] : '';
+                    $client->submitPublishingRequest($session, $params['request_id'], $extId, $store);
+                    return $this->redirect($detailUrl . '?notice=publishing_submitted#publishing');
+                })(),
                 default => new Response('Not found', 404, ['Cache-Control' => 'no-store']),
             };
         } catch (CentralBridgeError $e) {
@@ -394,6 +417,14 @@ final class CentralAppController
             $session = $historyRes['session'];
             $history = $historyRes['items'];
 
+            $contractsRes = $client->listContracts($session, $appId, $store);
+            $session = $contractsRes['session'];
+            $contracts = $contractsRes['items'];
+
+            $publishingRes = $client->listPublishingRequests($session, $appId, $store);
+            $session = $publishingRes['session'];
+            $publishingRequests = $publishingRes['items'];
+
             $matrixRes = $client->getSalesMatrix($session, $store);
             $session = $matrixRes['session'];
             $salesMatrix = $matrixRes['matrix'];
@@ -426,6 +457,11 @@ final class CentralAppController
             'app' => $centralApp,
             'versions' => $versions,
             'history' => $history,
+            'contracts' => $contracts,
+            'publishing_requests' => $publishingRequests,
+            'stores' => CentralAppsClient::STORES,
+            'publishing_models' => CentralAppsClient::PUBLISHING_MODELS,
+            'checklist_keys' => CentralAppsClient::CHECKLIST_KEYS,
             'qa_tester_id' => $this->sanitizeUuid($query['tester_id'] ?? null),
             'qa_assignment_id' => $this->sanitizeUuid($query['assignment_id'] ?? null),
             'sales_matrix' => $salesMatrix,
