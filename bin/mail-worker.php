@@ -11,6 +11,7 @@ use Fonitas\Platform\Installation\Schema;
 use Fonitas\Platform\Mail\AccountMailer;
 use Fonitas\Platform\Mail\AccountMailQueue;
 use Fonitas\Platform\Mail\MailConfiguration;
+use Fonitas\Platform\Mail\SmtpMailerFactory;
 use Fonitas\Platform\Contact\ContactMailer;
 use Fonitas\Platform\Contact\ContactMailQueue;
 use Fonitas\Platform\Contact\ContactRepository;
@@ -36,17 +37,18 @@ try {
         throw new RuntimeException('Identity schema not ready.');
     }
     $mailConfig = MailConfiguration::load();
+    $sharedMailer = SmtpMailerFactory::create($mailConfig);
     $accounts = new AccountRepository($pdo);
     $queue = new AccountMailQueue($pdo);
-    $mailer = new AccountMailer($mailConfig);
+    $mailer = new AccountMailer($mailConfig, $sharedMailer);
     $supportQueue = new SupportMailQueue($pdo);
-    $supportMailer = new SupportMailer($mailConfig);
+    $supportMailer = new SupportMailer($mailConfig, $sharedMailer);
     $tickets = new TicketRepository($pdo);
     $contactQueue = new ContactMailQueue($pdo);
-    $contactMailer = new ContactMailer($mailConfig);
+    $contactMailer = new ContactMailer($mailConfig, $sharedMailer);
     $contacts = new ContactRepository($pdo);
     $marketingQueue = new MarketingMailQueue($pdo);
-    $marketingMailer = new MarketingMailer($mailConfig);
+    $marketingMailer = new MarketingMailer($mailConfig, $sharedMailer);
     $marketingRepo = new MarketingRepository($pdo);
     $brandName = (new SiteSettingsRepository($pdo))->load()->brandName;
     $count = 0;
@@ -97,10 +99,16 @@ try {
         }
     }
     $marketingCount = 0;
+    /** @var array<int, array<string, mixed>|null> $campaignCache */
+    $campaignCache = [];
     while ($marketingCount < 50 && ($mjob = $marketingQueue->claim()) !== null) {
         ++$marketingCount;
         try {
-            $campaign = $marketingRepo->findCampaign((int) $mjob['campaign_id']);
+            $campaignId = (int) $mjob['campaign_id'];
+            if (!array_key_exists($campaignId, $campaignCache)) {
+                $campaignCache[$campaignId] = $marketingRepo->findCampaign($campaignId);
+            }
+            $campaign = $campaignCache[$campaignId];
             if ($campaign !== null) {
                 $marketingMailer->send($campaign, (string) $mjob['recipient_email'], (string) $mjob['unsubscribe_token'], $brandName);
             }

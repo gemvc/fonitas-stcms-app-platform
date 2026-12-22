@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace Fonitas\Platform\Marketing;
 
 use Fonitas\Platform\Mail\MailConfiguration;
-use Symfony\Component\Mailer\Mailer;
-use Symfony\Component\Mailer\Transport;
-use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
+use Fonitas\Platform\Mail\SmtpMailerFactory;
+use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
 /** Delivers branded HTML + plain-text marketing campaign emails over local SMTP with List-Unsubscribe header. */
 final class MarketingMailer
 {
-    public function __construct(private readonly MailConfiguration $config)
-    {
+    public function __construct(
+        private readonly MailConfiguration $config,
+        private ?MailerInterface $mailer = null,
+    ) {
     }
 
     /** @param array<string, mixed> $campaign */
@@ -34,11 +35,7 @@ final class MarketingMailer
             $lang,
         );
 
-        $transport = Transport::fromDsn($this->config->dsn);
-        if (!$transport instanceof SmtpTransport) {
-            throw new \RuntimeException('Expected SMTP transport.');
-        }
-        $transport->getStream()->setTimeout(8);
+        $this->mailer ??= SmtpMailerFactory::create($this->config);
 
         $email = (new Email())
             ->from($this->config->from)
@@ -48,6 +45,6 @@ final class MarketingMailer
             ->html($rendered['html']);
         $email->getHeaders()->addTextHeader('List-Unsubscribe', '<' . $unsubscribeUrl . '>');
 
-        (new Mailer($transport))->send($email);
+        $this->mailer->send($email);
     }
 }

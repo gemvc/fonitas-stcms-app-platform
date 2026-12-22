@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Mail;
 
-use Symfony\Component\Mailer\Mailer;
-use Symfony\Component\Mailer\Transport;
-use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
+use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
 final class AccountMailer
 {
-    public function __construct(private readonly MailConfiguration $config)
-    {
+    public function __construct(
+        private readonly MailConfiguration $config,
+        private ?MailerInterface $mailer = null,
+    ) {
     }
 
     public function send(string $email, string $language, string $purpose, #[\SensitiveParameter] string $token): void
@@ -30,12 +30,8 @@ final class AccountMailer
         $footer = $german
             ? 'Wenn Sie dies nicht angefordert haben, ignorieren Sie diese E-Mail.'
             : 'If you did not request this, ignore this email.';
-        $transport = Transport::fromDsn($this->config->dsn);
-        if (!$transport instanceof SmtpTransport) {
-            throw new \RuntimeException('Expected SMTP transport.');
-        }
-        $transport->getStream()->setTimeout(8);
-        (new Mailer($transport))->send((new Email())
+        $this->mailer ??= SmtpMailerFactory::create($this->config);
+        $this->mailer->send((new Email())
             ->from($this->config->from)
             ->to($email)
             ->subject($subject)
