@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace Fonitas\Platform\Contact;
 
 use Fonitas\Platform\Mail\MailConfiguration;
-use Symfony\Component\Mailer\Mailer;
-use Symfony\Component\Mailer\Transport;
-use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
+use Fonitas\Platform\Mail\SmtpMailerFactory;
+use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
 /** Sends plain-text SMTP notifications for new public contact form inquiries. */
 final class ContactMailer
 {
-    public function __construct(private readonly MailConfiguration $config)
-    {
+    public function __construct(
+        private readonly MailConfiguration $config,
+        private ?MailerInterface $mailer = null,
+    ) {
     }
 
     public function send(ContactMessage $message, string $recipientEmail, string $language, string $brandName): void
@@ -31,12 +32,8 @@ final class ContactMailer
             . $message->message . "\n\n"
             . ($de ? 'Posteingang: ' : 'Admin inbox: ') . $link . "\n";
 
-        $transport = Transport::fromDsn($this->config->dsn);
-        if (!$transport instanceof SmtpTransport) {
-            throw new \RuntimeException('Expected SMTP transport.');
-        }
-        $transport->getStream()->setTimeout(8);
-        (new Mailer($transport))->send((new Email())
+        $this->mailer ??= SmtpMailerFactory::create($this->config);
+        $this->mailer->send((new Email())
             ->from($this->config->from)
             ->replyTo($message->senderEmail)
             ->to($recipientEmail)

@@ -74,4 +74,84 @@ $assert(MarketingController::allowsPost('/en/admin/marketing') === true, 'POST a
 $assert(MarketingController::allowsPost('/de/unsubscribe') === true, 'POST allowed on unsubscribe');
 $assert(MarketingController::route('/fr/unsubscribe') === null, 'Unsupported language rejected');
 
+// 5. Phase 05 (PERF-03): Shared MailerInterface reuse across all 4 mailers
+$sentMessages = [];
+$fakeMailer = new class ($sentMessages) implements \Symfony\Component\Mailer\MailerInterface {
+    /** @param list<\Symfony\Component\Mime\RawMessage> $sent */
+    public function __construct(public array &$sent)
+    {
+    }
+
+    public function send(\Symfony\Component\Mime\RawMessage $message, ?\Symfony\Component\Mailer\Envelope $envelope = null): void
+    {
+        $this->sent[] = $message;
+    }
+};
+$mailConfig = \Fonitas\Platform\Mail\MailConfiguration::fromSettings(
+    'https://studio.example.com',
+    'no-reply@example.com',
+    'smtps://user:pass@smtp.example.com:465',
+);
+(new \Fonitas\Platform\Mail\AccountMailer($mailConfig, $fakeMailer))->send('user@example.com', 'en', 'verify', 'tok123');
+(new \Fonitas\Platform\Contact\ContactMailer($mailConfig, $fakeMailer))->send(
+    new \Fonitas\Platform\Contact\ContactMessage(1, 'Alice', 'alice@example.com', 'Hello', 'Body text', 'new', 'en', '2026-12-22 10:00:00'),
+    'owner@example.com',
+    'en',
+    'Acme Studio',
+);
+(new \Fonitas\Platform\Support\SupportMailer($mailConfig, $fakeMailer))->send(
+    new \Fonitas\Platform\Support\Ticket(2, 1, 'user@example.com', null, null, null, 'Need help', 'normal', 'open', 'en', '2026-12-22 10:00:00', null, null, '2026-12-22 10:00:00'),
+    'owner@example.com',
+    'en',
+    'opened',
+    'Acme Studio',
+);
+(new \Fonitas\Platform\Marketing\MarketingMailer($mailConfig, $fakeMailer))->send(
+    [
+        'language' => 'en',
+        'subject' => 'Release 2.0',
+        'headline' => 'Out now',
+        'body' => 'Check it out',
+        'cta_label' => 'Download',
+        'cta_url' => 'https://studio.example.com/en/shop',
+        'accent_color' => '#14526b',
+    ],
+    'user@example.com',
+    str_repeat('b', 64),
+    'Acme Studio',
+);
+$assert(count($sentMessages) === 4, 'All 4 mailers reuse a single injected MailerInterface instance');
+
+// 6. Phase 05 (REL-02): MarketingMailQueue::finish() transactional idempotency
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec('CREATE TABLE marketing_campaigns (id INTEGER PRIMARY KEY, status TEXT NOT NULL, sent_count INTEGER NOT NULL DEFAULT 0, failed_count INTEGER NOT NULL DEFAULT 0)');
+$pdo->exec('CREATE TABLE marketing_mail_jobs (id INTEGER PRIMARY KEY, campaign_id INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, sent_at TEXT NULL, last_error TEXT NULL)');
+$pdo->exec("INSERT INTO marketing_campaigns (id, status, sent_count, failed_count) VALUES (10, 'sending', 0, 0)");
+$pdo->exec("INSERT INTO marketing_mail_jobs (id, campaign_id, attempts) VALUES (1, 10, 1), (2, 10, 1)");
+
+$mQueue = new \Fonitas\Platform\Marketing\MarketingMailQueue($pdo);
+$job1 = ['id' => 1, 'campaign_id' => 10, 'attempts' => 0];
+$mQueue->finish($job1, true);
+$mQueue->finish($job1, true); // Duplicate finish must be a no-op
+$row = $pdo->query('SELECT status, sent_count, failed_count FROM marketing_campaigns WHERE id = 10')->fetch(PDO::FETCH_ASSOC);
+$assert((int) $row['sent_count'] === 1, 'Duplicate finish(sent=true) does not double-increment sent_count');
+$assert($row['status'] === 'sending', 'Campaign stays sending while retryable/pending jobs remain');
+
+// Simulate job 2 reaching its 5th (final) attempt
+$pdo->exec('UPDATE marketing_mail_jobs SET attempts = 5 WHERE id = 2');
+
+// Stale failure with wrong attempts count must not increment failed_count
+$mQueue->finish(['id' => 2, 'campaign_id' => 10, 'attempts' => 2], false, 'TimeoutException');
+$row = $pdo->query('SELECT status, sent_count, failed_count FROM marketing_campaigns WHERE id = 10')->fetch(PDO::FETCH_ASSOC);
+$assert((int) $row['failed_count'] === 0, 'Stale finish(sent=false) with mismatched attempts does not increment failed_count');
+
+// Matching final attempt increments failed_count once and completes campaign
+$job2 = ['id' => 2, 'campaign_id' => 10, 'attempts' => 4];
+$mQueue->finish($job2, false, 'SmtpException');
+$mQueue->finish($job2, false, 'SmtpException'); // Duplicate terminal finish must be a no-op
+$row = $pdo->query('SELECT status, sent_count, failed_count FROM marketing_campaigns WHERE id = 10')->fetch(PDO::FETCH_ASSOC);
+$assert((int) $row['failed_count'] === 1, 'Duplicate terminal finish(sent=false) does not double-increment failed_count');
+$assert($row['status'] === 'completed', 'Campaign transitions to completed when no retryable jobs remain');
+
 echo "Marketing email designer & campaign unit tests passed.\n";

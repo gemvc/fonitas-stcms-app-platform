@@ -51,26 +51,47 @@ final class MarketingMailQueue
         $campaignId = (int) $job['campaign_id'];
         $attempts = (int) ($job['attempts'] ?? 0) + 1;
 
-        if ($sent) {
-            $this->pdo->prepare('UPDATE marketing_mail_jobs SET sent_at = CURRENT_TIMESTAMP, last_error = NULL WHERE id = ?')->execute([$jobId]);
-            $this->pdo->prepare('UPDATE marketing_campaigns SET sent_count = sent_count + 1 WHERE id = ?')->execute([$campaignId]);
-        } else {
-            $this->pdo->prepare('UPDATE marketing_mail_jobs SET last_error = ? WHERE id = ?')->execute([
-                $errorClass !== null ? substr($errorClass, 0, 250) : 'Send failed',
-                $jobId,
-            ]);
-            if ($attempts >= self::MAX_ATTEMPTS) {
-                $this->pdo->prepare('UPDATE marketing_campaigns SET failed_count = failed_count + 1 WHERE id = ?')->execute([$campaignId]);
+        $this->pdo->beginTransaction();
+        try {
+            if ($sent) {
+                $stmt = $this->pdo->prepare(
+                    'UPDATE marketing_mail_jobs SET sent_at = CURRENT_TIMESTAMP, last_error = NULL WHERE id = ? AND sent_at IS NULL'
+                );
+                $stmt->execute([$jobId]);
+                if ($stmt->rowCount() === 1) {
+                    $this->pdo->prepare('UPDATE marketing_campaigns SET sent_count = sent_count + 1 WHERE id = ?')->execute([$campaignId]);
+                }
+            } else {
+                $isTerminal = $attempts >= self::MAX_ATTEMPTS;
+                $stmt = $this->pdo->prepare(
+                    $isTerminal
+                        ? 'UPDATE marketing_mail_jobs SET last_error = ?, attempts = ' . (self::MAX_ATTEMPTS + 1) . ' WHERE id = ? AND sent_at IS NULL AND attempts = ?'
+                        : 'UPDATE marketing_mail_jobs SET last_error = ? WHERE id = ? AND sent_at IS NULL AND attempts = ?'
+                );
+                $stmt->execute([
+                    $errorClass !== null ? substr($errorClass, 0, 250) : 'Send failed',
+                    $jobId,
+                    $attempts,
+                ]);
+                if ($stmt->rowCount() === 1 && $isTerminal) {
+                    $this->pdo->prepare('UPDATE marketing_campaigns SET failed_count = failed_count + 1 WHERE id = ?')->execute([$campaignId]);
+                }
             }
-        }
 
-        // Mark campaign completed if no pending retryable jobs remain.
-        $pending = $this->pdo->prepare(
-            'SELECT COUNT(*) FROM marketing_mail_jobs WHERE campaign_id = ? AND sent_at IS NULL AND attempts < ' . self::MAX_ATTEMPTS
-        );
-        $pending->execute([$campaignId]);
-        if ((int) $pending->fetchColumn() === 0) {
-            $this->pdo->prepare("UPDATE marketing_campaigns SET status = 'completed' WHERE id = ?")->execute([$campaignId]);
+            // Mark campaign completed if no pending retryable jobs remain.
+            $pending = $this->pdo->prepare(
+                'SELECT COUNT(*) FROM marketing_mail_jobs WHERE campaign_id = ? AND sent_at IS NULL AND attempts < ' . self::MAX_ATTEMPTS
+            );
+            $pending->execute([$campaignId]);
+            if ((int) $pending->fetchColumn() === 0) {
+                $this->pdo->prepare("UPDATE marketing_campaigns SET status = 'completed' WHERE id = ? AND status <> 'completed'")->execute([$campaignId]);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
     }
 }

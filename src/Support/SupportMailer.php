@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace Fonitas\Platform\Support;
 
 use Fonitas\Platform\Mail\MailConfiguration;
-use Symfony\Component\Mailer\Mailer;
-use Symfony\Component\Mailer\Transport;
-use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
+use Fonitas\Platform\Mail\SmtpMailerFactory;
+use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
 /** Sends bilingual plain-text SMTP notifications for support ticket activity. */
 final class SupportMailer
 {
-    public function __construct(private readonly MailConfiguration $config)
-    {
+    public function __construct(
+        private readonly MailConfiguration $config,
+        private ?MailerInterface $mailer = null,
+    ) {
     }
 
     public function send(Ticket $ticket, string $recipientEmail, string $language, string $eventType, string $brandName): void
@@ -49,12 +50,8 @@ final class SupportMailer
                 : "A new support ticket was opened by {$ticket->customerEmail} (priority: {$ticket->priority}):";
         }
 
-        $transport = Transport::fromDsn($this->config->dsn);
-        if (!$transport instanceof SmtpTransport) {
-            throw new \RuntimeException('Expected SMTP transport.');
-        }
-        $transport->getStream()->setTimeout(8);
-        (new Mailer($transport))->send((new Email())
+        $this->mailer ??= SmtpMailerFactory::create($this->config);
+        $this->mailer->send((new Email())
             ->from($this->config->from)
             ->to($recipientEmail)
             ->subject($subject)
