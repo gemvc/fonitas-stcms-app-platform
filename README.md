@@ -10,6 +10,8 @@ A self-hosted modular application platform powered by GEMVC and STCMS, integrate
 | [Developer Workspace Bridge (M5–M10)](docs/developer-workspace-bridge.md) | Central Fonitas sign-in/2FA, app publishing, Web App (`WEB_APPLICATION`) offers, QA, stores, finance & support |
 | [System handbook](docs/selfhosted-handbook.md) | Architecture, roles, data ownership, platform license and buyer commerce |
 | [Backend integration](docs/selfhosted-backend-api.md) | Central REST contracts, authorization, payloads, errors and retries |
+| [Docker deployment (Local Trial & Production Auto-HTTPS)](docs/docker-production.md) | 2-minute local Docker evaluation and production `compose.prod.yml` with Caddy 2 automatic HTTPS |
+| [Central Panel Staff Auth & RBAC](docs/central-panel-staff-auth.md) | Ed25519 staff assertions (`PANEL_ADMIN`/`CONTENT`/`FINANCE`/`SUPPORT`), 5m recheck, 24h offline grace |
 | [Installation and release operator guide](docs/selfhosted-installation-guide.md) | Central setup, release, installer, MySQL, Apache, SMTP and cutover |
 | [Development and operations](docs/selfhosted-development-operations.md) | Local development, source layout, tests, configuration and recovery |
 | [Frontend theme contract](docs/frontend-theme-contract.md) | Frontend/backend boundary, 10 color palettes, 10 GDPR-safe font palettes and theme tokens |

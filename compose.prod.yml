@@ -1,0 +1,121 @@
+# Production-ready self-hosted Fonitas platform with automatic HTTPS (Caddy 2),
+# PHP 8.4 + Apache, MySQL 8.4, and background mail worker.
+#
+# Quick start:
+#   1. cp .env.docker.example .env && $EDITOR .env
+#   2. docker compose -f compose.prod.yml up -d --build
+#   3. docker compose -f compose.prod.yml --profile tools run --rm installer
+#   4. Open https://${APP_DOMAIN}/en/admin/fonitas and sign in with your Fonitas account.
+
+services:
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN (e.g. app.example.com) in .env}
+    volumes:
+      - ./docker/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_started
+    networks:
+      - edge
+      - internal
+
+  db:
+    image: ${MYSQL_IMAGE:-mysql:8.4}
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-fonitas}
+      MYSQL_USER: ${DB_USER:-fonitas_runtime}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - internal
+
+  web:
+    image: fonitas-platform:prod-${PHP_VERSION:-8.4}
+    build:
+      context: .
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.4}
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
+    restart: unless-stopped
+    environment: &prod_environment
+      FONITAS_ENV: production
+      APP_ENV: production
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-en}
+      API_BASE_URL: ${API_BASE_URL:-https://api.fonitas.com/api/v1}
+      STCMS_AUTH_ENABLED: "false"
+      STCMS_SESSION_COOKIE_SECURE: "true"
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?Set APP_PUBLIC_URL (e.g. https://app.example.com) in .env}
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-fonitas}
+      DB_USER: ${DB_USER:-fonitas_runtime}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
+      MAILER_DSN: ${MAILER_DSN:?Set MAILER_DSN (smtps://...) in .env}
+      FONITAS_RUNTIME_LICENSE_DIR: /var/www/fonitas/var/runtime-license
+      FONITAS_LICENSE_PROTOCOL: ${FONITAS_LICENSE_PROTOCOL:-web_v1}
+      FONITAS_INSTALLATION_ID: ${FONITAS_INSTALLATION_ID:?Set FONITAS_INSTALLATION_ID from Fonitas Developer Panel}
+      FONITAS_WEB_ISSUER: ${FONITAS_WEB_ISSUER:-https://web-license.fonitas.com}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Generate 32-byte base64 APP_ENCRYPTION_KEY in .env}
+      APP_ENCRYPTION_KEY_PREVIOUS: ${APP_ENCRYPTION_KEY_PREVIOUS:-}
+    volumes:
+      - var-data:/var/www/fonitas/var
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
+  worker:
+    image: fonitas-platform:prod-${PHP_VERSION:-8.4}
+    restart: unless-stopped
+    environment: *prod_environment
+    command: ["sh", "-c", "while true; do php bin/mail-worker.php; sleep 5; done"]
+    volumes:
+      - var-data:/var/www/fonitas/var
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
+  installer:
+    profiles: [tools]
+    image: fonitas-platform:prod-${PHP_VERSION:-8.4}
+    environment: *prod_environment
+    command: ["sh", "-c", "mkdir -p /var/www/fonitas/var/runtime-license && chmod 0700 /var/www/fonitas/var/runtime-license && php bin/install.php"]
+    volumes:
+      - var-data:/var/www/fonitas/var
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
+volumes:
+  caddy-data:
+  caddy-config:
+  mysql-data:
+  var-data:
+
+networks:
+  edge:
+  internal:
+    internal: true
