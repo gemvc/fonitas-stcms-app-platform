@@ -153,4 +153,107 @@ $check($pOwner !== null && $pOwner->isAdmin(), 'local Owner bridges to PANEL_ADM
 $check($pSupport !== null && !$pSupport->isAdmin() && $pSupport->canManageSupport($appA), 'local Support bridges to PANEL_SUPPORT ALL_APPS');
 $check(PanelPrincipal::fromLocalAccount($localCustomer, $now) === null, 'local Customer cannot obtain PanelPrincipal');
 
+// 7. Phase 10: PanelSessionStore (encrypted), PanelAuthClient (5m recheck + 24h outage grace + 403 revoke), PanelGuard
+$tmpDir = sys_get_temp_dir() . '/fonitas-panel-auth-' . bin2hex(random_bytes(4));
+mkdir($tmpDir . '/var', 0700, true);
+mkdir($tmpDir . '/public', 0755, true);
+try {
+    $cipher = \Fonitas\Platform\Security\DataCipher::fromBase64(\Fonitas\Platform\Security\DataCipher::generateKey());
+    $panelStore = new \Fonitas\Platform\PanelAuth\PanelSessionStore($tmpDir, $tmpDir . '/var/panel-staff.json', $cipher);
+    $slotId = str_repeat('a', 64);
+
+    $_ENV['FONITAS_ENV'] = 'production';
+    $_ENV['API_BASE_URL'] = \Fonitas\Platform\FonitasIntegration\RemoteConfig::PRODUCTION_BASE;
+    $_ENV['APP_PUBLIC_URL'] = $origin;
+    $remoteCfg = \Fonitas\Platform\FonitasIntegration\RemoteConfig::load();
+
+    $httpQueue = [];
+    $httpCount = 0;
+    $fakeHttp = new class ($httpQueue, $httpCount) implements \Gemvc\Http\Client\HttpClientInterface {
+        /** @param list<\Gemvc\Http\Client\HttpResponse> $queue */
+        public function __construct(public array &$queue, public int &$count)
+        {
+        }
+
+        public function send(\Gemvc\Http\Client\HttpRequest $request): \Gemvc\Http\Client\HttpResponse
+        {
+            $this->count++;
+            $next = array_shift($this->queue);
+            if (!$next instanceof \Gemvc\Http\Client\HttpResponse) {
+                throw new RuntimeException('No mocked HTTP response left.');
+            }
+            return $next;
+        }
+    };
+
+    $centralApi = new \Fonitas\Platform\DeveloperBridge\CentralApiClient(
+        $remoteCfg,
+        new \Gemvc\Stcms\Core\ApiClient($remoteCfg->base, $fakeHttp),
+    );
+    $centralSess = new \Fonitas\Platform\DeveloperBridge\CentralSession(
+        1,
+        $remoteCfg->base,
+        'central-access-jwt',
+        'central-refresh-jwt',
+        $userId,
+        'support@example.com',
+        'Support Agent',
+        $orgId,
+        'Acme Org',
+        '2026-12-22T00:00:00Z',
+    );
+    $authClient = new \Fonitas\Platform\PanelAuth\PanelAuthClient(
+        $centralApi,
+        $panelStore,
+        $issuer,
+        $origin,
+        $instId,
+    );
+
+    $scopedJwt = $sign([
+        'roles' => ['PANEL_SUPPORT'],
+        'support_scope' => 'SCOPED_APPS',
+        'allowed_application_ids' => [$appA],
+    ] + $baseClaims);
+    $httpQueue[] = new \Gemvc\Http\Client\HttpResponse(
+        200,
+        ['content-type' => ['application/json']],
+        json_encode(['data' => ['assertion' => $scopedJwt, 'jwk' => $jwk], 'meta' => []], JSON_THROW_ON_ERROR),
+        0.01,
+    );
+
+    $issued = $authClient->issueAndCache($slotId, $centralSess, $orgId, null, $now);
+    $check($issued['principal']->canManageSupport($appA) && !$issued['principal']->canManageSupport($appB), 'issueAndCache returns verified scoped principal');
+    $rawFile = (string) file_get_contents($tmpDir . '/var/panel-staff.json');
+    $check(str_contains($rawFile, 'enc:v1:') && !str_contains($rawFile, $scopedJwt), 'PanelSessionStore encrypts assertion JWT on disk');
+
+    // Fast path within 5m: 0 network calls
+    $callsBefore = $httpCount;
+    $fast = $authClient->resolve($slotId, $centralSess, null, $now + 60);
+    $check($fast !== null && $httpCount === $callsBefore, 'resolve() uses local Ed25519 cache with 0 network calls within 5m');
+
+    // Past 5m recheck + central 503 outage -> honors 24h offline grace
+    $httpQueue[] = new \Gemvc\Http\Client\HttpResponse(503, ['content-type' => ['application/json']], '{"error":"down"}', 0.01);
+    $grace = $authClient->resolve($slotId, $centralSess, null, $now + 600);
+    $check($grace !== null && $grace->canManageSupport($appA), 'resolve() honors 24h offline grace during central 503 outage');
+
+    // Past 5m recheck + central 403 (deactivated) -> immediate fail-closed revocation
+    $httpQueue[] = new \Gemvc\Http\Client\HttpResponse(403, ['content-type' => ['application/json']], '{"error":"forbidden"}', 0.01);
+    $revoked = $authClient->resolve($slotId, $centralSess, null, $now + 600);
+    $check($revoked === null && $panelStore->load($slotId) === null, 'resolve() immediately revokes and forgets slot on central 403');
+
+    // PanelGuard capability matrix
+    $resolvedGuard = \Fonitas\Platform\PanelAuth\PanelGuard::resolve($issued['principal'], $localCustomer, $now);
+    $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows($resolvedGuard, 'support', $appA) === true, 'PanelGuard allows scoped support on app A');
+    $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows($resolvedGuard, 'support', $appB) === false, 'PanelGuard denies scoped support on app B');
+    $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows($resolvedGuard, 'finance') === false, 'PanelGuard denies finance for support agent');
+    $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows(\Fonitas\Platform\PanelAuth\PanelGuard::resolve(null, $localOwner, $now), 'system') === true, 'PanelGuard falls back to local Owner');
+} finally {
+    @unlink($tmpDir . '/var/panel-staff.json');
+    @unlink($tmpDir . '/var/panel-staff.json.lock');
+    @rmdir($tmpDir . '/var');
+    @rmdir($tmpDir . '/public');
+    @rmdir($tmpDir);
+}
+
 echo "OK: panel-auth-unit ({$pass} assertions)\n";
