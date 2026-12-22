@@ -134,22 +134,14 @@ final class AppShowcaseController
             ]), 200);
         }
 
-        // Owner administration routes
-        $account = (new LocalSession($app->getAuthSession(), new AccountRepository($pdo)))->current();
-        if ($account === null) {
-            return new Response('', 303, ['Location' => '/' . $lang . '/auth/login', 'Cache-Control' => 'no-store']);
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'content');
+        if ($auth['principal'] === null && $auth['account'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
         }
-        if ($account->role !== Role::Owner) {
-            return $this->html($app->getTemplateEngine()->render('identity/form.twig', [
-                'lang' => $lang,
-                'action' => 'account',
-                'csrf' => $app->getCsrfToken(),
-                'notice' => 'forbidden',
-                'account' => $account->forView(),
-                'site' => $site,
-                'theme' => $theme,
-            ]), 403);
+        if (!$auth['allowed'] || $auth['principal'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $auth['account'], $auth['principal']);
         }
+        $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
 
         if ($method === 'POST') {
             $csrf = $_POST['csrf'] ?? null;

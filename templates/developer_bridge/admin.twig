@@ -13,7 +13,9 @@
         </div>
     </div>
 
-    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
+    {% if account %}
+        {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
+    {% endif %}
 
     {% if notice %}
         {% set is_ok = notice in ['connected', 'org_updated', 'disconnected', 'mfa_cancelled'] %}
@@ -44,6 +46,8 @@
                 {{ de ? 'Bitte prüfen Sie Ihre Eingaben.' : 'Please check your input values.' }}
             {% elseif notice == 'no_organization' %}
                 {{ de ? 'Bitte wählen Sie zuerst eine aktive Organisation aus.' : 'Please select an active organization first.' }}
+            {% elseif notice == 'not_assigned' %}
+                {{ de ? 'Ihr Fonitas-Konto ist für dieses Panel nicht als aktives Teammitglied zugewiesen.' : 'Your Fonitas account is not assigned as an active staff member for this panel.' }}
             {% elseif notice == 'config_error' %}
                 {{ de ? 'Zentrale API-Konfiguration ungültig.' : 'Central API configuration is invalid.' }}
             {% else %}

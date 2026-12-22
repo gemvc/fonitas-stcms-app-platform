@@ -105,23 +105,15 @@ final class ContactController
             return $this->renderPublic($app, $lang, $site, $pdo, 'sent', 'success', 200);
         }
 
-        // Owner-only inbox routes
-        $account = (new LocalSession($app->getAuthSession(), new AccountRepository($pdo)))->current();
-        if ($account === null) {
-            return $this->redirect($lang, 'auth/login');
+        // Support/Admin inbox routes (PANEL_ADMIN or PANEL_SUPPORT)
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'support');
+        if ($auth['principal'] === null && $auth['account'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
         }
-        if ($account->role !== Role::Owner) {
-            $content = $app->getTemplateEngine()->render('identity/form.twig', [
-                'lang' => $lang,
-                'action' => 'account',
-                'csrf' => $app->getCsrfToken(),
-                'notice' => 'forbidden',
-                'account' => $account->forView(),
-                'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
-            ]);
-            return $this->html($content, 403);
+        if (!$auth['allowed'] || $auth['principal'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $auth['account'], $auth['principal']);
         }
+        $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
 
         $rawStatus = $request->getQuery()['status'] ?? null;
         $filterStatus = is_string($rawStatus) && in_array($rawStatus, ContactMessage::STATUSES, true) ? $rawStatus : null;

@@ -246,8 +246,38 @@ try {
     $resolvedGuard = \Fonitas\Platform\PanelAuth\PanelGuard::resolve($issued['principal'], $localCustomer, $now);
     $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows($resolvedGuard, 'support', $appA) === true, 'PanelGuard allows scoped support on app A');
     $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows($resolvedGuard, 'support', $appB) === false, 'PanelGuard denies scoped support on app B');
+    $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows($resolvedGuard, 'support_queue') === true, 'PanelGuard allows scoped support to open filtered support_queue');
     $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows($resolvedGuard, 'finance') === false, 'PanelGuard denies finance for support agent');
     $check(\Fonitas\Platform\PanelAuth\PanelGuard::allows(\Fonitas\Platform\PanelAuth\PanelGuard::resolve(null, $localOwner, $now), 'system') === true, 'PanelGuard falls back to local Owner');
+
+    // View & compat Account helpers for central-only staff (no local identity_users row)
+    $view = $issued['principal']->forView();
+    $check($view['email'] === 'admin@example.com' && $view['role'] === 'support' && $view['roles'] === ['PANEL_SUPPORT'], 'PanelPrincipal::forView exposes template-compatible fields');
+    $compat = $issued['principal']->toCompatAccount();
+    $check($compat->id === 0 && $compat->email === 'admin@example.com' && $compat->role === Role::Support, 'PanelPrincipal::toCompatAccount builds id=0 support compat account');
+
+    // Verify all self-hosted admin controllers enforce PanelAuthContext (no legacy owner-only checks)
+    $wiredControllers = [
+        'src/Administration/AdminController.php',
+        'src/Apps/AppShowcaseController.php',
+        'src/Cms/CmsController.php',
+        'src/Contact/ContactController.php',
+        'src/DeveloperBridge/CentralAppController.php',
+        'src/DeveloperBridge/CentralFinanceController.php',
+        'src/DeveloperBridge/CentralGrowthSupportController.php',
+        'src/DeveloperBridge/DeveloperBridgeController.php',
+        'src/Frontend/AppearanceController.php',
+        'src/Frontend/ThemeStudioController.php',
+        'src/Gallery/GalleryController.php',
+        'src/Help/HelpController.php',
+        'src/Identity/IdentityController.php',
+        'src/Marketing/MarketingController.php',
+        'src/Support/SupportController.php',
+    ];
+    foreach ($wiredControllers as $rel) {
+        $src = (string) file_get_contents(dirname(__DIR__) . '/' . $rel);
+        $check(str_contains($src, 'PanelAuthContext'), $rel . ' is wired to PanelAuthContext');
+    }
 } finally {
     @unlink($tmpDir . '/var/panel-staff.json');
     @unlink($tmpDir . '/var/panel-staff.json.lock');

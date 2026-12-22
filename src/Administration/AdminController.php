@@ -82,24 +82,15 @@ final class AdminController
             return $this->serveBrandLogo($settingsRepo);
         }
 
-        $session = new LocalSession($app->getAuthSession(), new AccountRepository($pdo));
-        $account = $session->current();
-        if ($account === null) {
-            return $this->redirect($lang, 'auth/login');
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'system');
+        if ($auth['principal'] === null && $auth['account'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
         }
-        if ($account->role !== Role::Owner) {
+        if (!$auth['allowed'] || $auth['principal'] === null) {
             $site = SiteSettingsRepository::loadForView($lang, $pdo);
-            $content = $app->getTemplateEngine()->render('identity/form.twig', [
-                'lang' => $lang,
-                'action' => 'account',
-                'csrf' => $app->getCsrfToken(),
-                'notice' => 'forbidden',
-                'account' => $account->forView(),
-                'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
-            ]);
-            return $this->html($content, 403);
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $auth['account'], $auth['principal']);
         }
+        $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
 
         $directory = new CustomerDirectory($pdo);
 

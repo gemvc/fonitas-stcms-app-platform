@@ -86,7 +86,7 @@ final class GalleryController
         $session = new LocalSession($app->getAuthSession(), new AccountRepository($pdo));
 
         if ($action === 'media') {
-            return $this->serveMedia($repo, $session, (int) $itemId);
+            return $this->serveMedia($repo, $app, $pdo, (int) $itemId);
         }
 
         $site = SiteSettingsRepository::loadForView($lang, $pdo);
@@ -105,23 +105,15 @@ final class GalleryController
             return $this->html($content, 200);
         }
 
-        // All admin_* routes require an authenticated local Owner.
-        $account = $session->current();
-        if ($account === null) {
-            return $this->redirect($lang, 'auth/login');
+        // All admin_* routes require content capability (PANEL_ADMIN or PANEL_CONTENT).
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'content');
+        if ($auth['principal'] === null && $auth['account'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
         }
-        if ($account->role !== Role::Owner) {
-            $content = $app->getTemplateEngine()->render('identity/form.twig', [
-                'lang' => $lang,
-                'action' => 'account',
-                'csrf' => $app->getCsrfToken(),
-                'notice' => 'forbidden',
-                'account' => $account->forView(),
-                'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
-            ]);
-            return $this->html($content, 403);
+        if (!$auth['allowed'] || $auth['principal'] === null) {
+            return \Fonitas\Platform\PanelAuth\PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $auth['account'], $auth['principal']);
         }
+        $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
 
         if ($method === 'POST') {
             $csrf = $_POST['csrf'] ?? null;
@@ -151,10 +143,10 @@ final class GalleryController
         return $this->renderAdmin($app, $lang, $account, $site, $repo);
     }
 
-    private function serveMedia(GalleryRepository $repo, LocalSession $session, int $itemId): Response
+    private function serveMedia(GalleryRepository $repo, Application $app, \PDO $pdo, int $itemId): Response
     {
-        $account = $session->current();
-        $isOwner = $account !== null && $account->role === Role::Owner;
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'content');
+        $isOwner = $auth['allowed'];
         $meta = $repo->findImageMeta($itemId, $isOwner);
         if ($meta === null) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);

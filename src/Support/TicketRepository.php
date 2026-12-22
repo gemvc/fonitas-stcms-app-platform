@@ -158,9 +158,9 @@ final class TicketRepository
     public function messages(int $ticketId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT m.id, m.ticket_id, m.author_id, u.email AS author_email, m.author_role, m.body, m.created_at
+            'SELECT m.id, m.ticket_id, m.author_id, COALESCE(u.email, "staff") AS author_email, m.author_role, m.body, m.created_at
              FROM support_messages m
-             INNER JOIN identity_users u ON u.id = m.author_id
+             LEFT JOIN identity_users u ON u.id = m.author_id
              WHERE m.ticket_id = ?
              ORDER BY m.id ASC'
         );
@@ -207,7 +207,7 @@ final class TicketRepository
                          assigned_to = COALESCE(assigned_to, ?)
                      WHERE id = ?'
                 );
-                $update->execute([$authorId, $ticketId]);
+                $update->execute([$authorId > 0 ? $authorId : null, $ticketId]);
             } else {
                 $update = $this->pdo->prepare(
                     'UPDATE support_tickets SET status = "open", last_message_at = UTC_TIMESTAMP() WHERE id = ?'

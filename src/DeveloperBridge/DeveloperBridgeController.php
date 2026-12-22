@@ -9,15 +9,17 @@ use Fonitas\Platform\FonitasIntegration\{ContractError, Identifiers, RemoteConfi
 use Fonitas\Platform\Frontend\ThemeContext;
 use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, RateLimiter, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Fonitas\Platform\PanelAuth\{PanelAuthContext, PanelPrincipal};
 use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
 use Throwable;
 
 /**
- * Owner-only Central Fonitas Workspace Bridge (/{lang}/admin/fonitas).
- * Lets the developer sign into their Fonitas account (including 2FA/TOTP),
- * choose their active central Organization, inspect central Applications,
- * and reuse the authenticated bridge across M6-M10 workflows.
+ * Central Fonitas Workspace Bridge & Panel Staff Sign-In (/{lang}/admin/fonitas).
+ * Lets the local Owner or any centrally assigned Fonitas Panel Staff member
+ * sign in with their Fonitas credentials (including 2FA/TOTP), verifies and
+ * caches the Ed25519 panel staff assertion via PanelAuthClient::issueAndCache(),
+ * and reuses the authenticated bridge across M6-M10 workflows.
  */
 final class DeveloperBridgeController
 {
@@ -67,28 +69,22 @@ final class DeveloperBridgeController
 
         $site = SiteSettingsRepository::loadForView($lang, $pdo);
         $account = (new LocalSession($app->getAuthSession(), new AccountRepository($pdo)))->current();
-        if ($account === null) {
-            return new Response('', 303, ['Location' => '/' . $lang . '/auth/login', 'Cache-Control' => 'no-store']);
-        }
-        if ($account->role !== Role::Owner) {
-            return $this->html($app->getTemplateEngine()->render('identity/form.twig', [
-                'lang' => $lang,
-                'action' => 'account',
-                'csrf' => $app->getCsrfToken(),
-                'notice' => 'forbidden',
-                'account' => $account->forView(),
-                'site' => $site,
-                'theme' => ThemeContext::load($this->root, $pdo),
-            ]), 403);
+        $panelCtx = new PanelAuthContext($this->root, $app->getAuthSession());
+        $principal = $panelCtx->resolve($account);
+
+        // Local customers cannot access the central staff/developer workspace.
+        if ($account !== null && $account->role !== Role::Owner && $principal === null) {
+            return PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $account, null);
         }
 
+        $ownerKey = $panelCtx->ownerKey($account);
         try {
             $config = RemoteConfig::load();
-            $store = new CentralSessionStore($this->root);
+            $store = $panelCtx->centralSessionStore($account);
             $client = new CentralApiClient($config);
         } catch (ContractError|CentralBridgeError $e) {
             error_log('Developer bridge config error: ' . get_class($e));
-            return $this->renderDashboard($app, $lang, $account, $site, $pdo, null, null, [], [], 'config_error');
+            return $this->renderDashboard($app, $lang, $account, $principal, $site, $pdo, null, null, [], [], 'config_error');
         }
 
         if ($postOnly) {
@@ -98,22 +94,22 @@ final class DeveloperBridgeController
             }
             $rate = new RateLimiter($pdo);
             return match ($action) {
-                'login' => $this->handleLogin($account, $config, $store, $client, $rate, $post, $lang),
-                'mfa' => $this->handleMfa($account, $config, $store, $client, $rate, $post, $lang),
+                'login' => $this->handleLogin($account, $ownerKey, $panelCtx, $config, $store, $client, $rate, $post, $lang),
+                'mfa' => $this->handleMfa($account, $ownerKey, $panelCtx, $config, $store, $client, $rate, $post, $lang),
                 'mfa_cancel' => $this->handleMfaCancel($store, $lang),
-                'organization' => $this->handleOrganization($account, $config, $store, $client, $post, $lang),
-                'disconnect' => $this->handleDisconnect($account, $config, $store, $client, $lang),
+                'organization' => $this->handleOrganization($account, $ownerKey, $panelCtx, $config, $store, $client, $post, $lang),
+                'disconnect' => $this->handleDisconnect($account, $ownerKey, $panelCtx, $config, $store, $client, $lang),
                 default => new Response('Not found', 404, ['Cache-Control' => 'no-store']),
             };
         }
 
         $notice = $this->sanitizeNotice($request->getQuery()['notice'] ?? null);
-        $session = $store->load($account->id, $config->base);
-        $pendingMfa = $session === null ? $store->loadPendingMfa($account->id, $config->base) : null;
+        $session = $store->load($ownerKey, $config->base);
+        $pendingMfa = $session === null ? $store->loadPendingMfa($ownerKey, $config->base) : null;
         $organizations = [];
         $applications = [];
 
-        if ($session !== null) {
+        if ($session !== null && ($principal === null || $principal->canManageSystem())) {
             try {
                 $orgResult = $client->listOrganizations($session, $store);
                 $session = $orgResult['session'];
@@ -145,12 +141,14 @@ final class DeveloperBridgeController
             }
         }
 
-        return $this->renderDashboard($app, $lang, $account, $site, $pdo, $session, $pendingMfa, $organizations, $applications, $notice);
+        return $this->renderDashboard($app, $lang, $account, $principal, $site, $pdo, $session, $pendingMfa, $organizations, $applications, $notice);
     }
 
     /** @param array<string, mixed> $post */
     private function handleLogin(
-        Account $account,
+        ?Account $account,
+        int $ownerKey,
+        PanelAuthContext $panelCtx,
         RemoteConfig $config,
         CentralSessionStore $store,
         CentralApiClient $client,
@@ -164,21 +162,19 @@ final class DeveloperBridgeController
             ? trim($post['tenant_slug'])
             : 'fonitas';
 
-        $subject = $email !== '' ? strtolower($email) : 'owner:' . $account->id;
+        $subject = $email !== '' ? strtolower($email) : 'owner:' . $ownerKey;
         if (!$rate->allow('central_login', $subject)) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=rate_limited');
         }
 
         try {
-            $result = $client->login($account->id, $email, $password, $tenantSlug);
+            $result = $client->login($ownerKey, $email, $password, $tenantSlug);
             if ($result->mfaRequired && $result->challengeToken !== null && $result->email !== null) {
-                $store->savePendingMfa($account->id, $config->base, $result->email, $result->challengeToken);
+                $store->savePendingMfa($ownerKey, $config->base, $result->email, $result->challengeToken);
                 return $this->redirect('/' . $lang . '/admin/fonitas?notice=mfa_required');
             }
             if ($result->session !== null) {
-                $session = $this->autoSelectOrganization($client, $store, $result->session);
-                $store->save($session);
-                return $this->redirect('/' . $lang . '/admin/fonitas?notice=connected');
+                return $this->completeCentralSignIn($account, $panelCtx, $store, $client, $result->session, $lang);
             }
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=unavailable');
         } catch (CentralBridgeError $e) {
@@ -188,7 +184,9 @@ final class DeveloperBridgeController
 
     /** @param array<string, mixed> $post */
     private function handleMfa(
-        Account $account,
+        ?Account $account,
+        int $ownerKey,
+        PanelAuthContext $panelCtx,
         RemoteConfig $config,
         CentralSessionStore $store,
         CentralApiClient $client,
@@ -196,7 +194,7 @@ final class DeveloperBridgeController
         array $post,
         string $lang,
     ): Response {
-        $pending = $store->loadPendingMfa($account->id, $config->base);
+        $pending = $store->loadPendingMfa($ownerKey, $config->base);
         if ($pending === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=mfa_expired');
         }
@@ -205,10 +203,8 @@ final class DeveloperBridgeController
         }
         $code = is_string($post['code'] ?? null) ? trim($post['code']) : '';
         try {
-            $session = $client->verifyMfa($account->id, $pending['email'], $pending['challenge_token'], $code);
-            $session = $this->autoSelectOrganization($client, $store, $session);
-            $store->save($session);
-            return $this->redirect('/' . $lang . '/admin/fonitas?notice=connected');
+            $session = $client->verifyMfa($ownerKey, $pending['email'], $pending['challenge_token'], $code);
+            return $this->completeCentralSignIn($account, $panelCtx, $store, $client, $session, $lang);
         } catch (CentralBridgeError $e) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=' . rawurlencode($e->errorCode));
         }
@@ -222,14 +218,16 @@ final class DeveloperBridgeController
 
     /** @param array<string, mixed> $post */
     private function handleOrganization(
-        Account $account,
+        ?Account $account,
+        int $ownerKey,
+        PanelAuthContext $panelCtx,
         RemoteConfig $config,
         CentralSessionStore $store,
         CentralApiClient $client,
         array $post,
         string $lang,
     ): Response {
-        $session = $store->load($account->id, $config->base);
+        $session = $store->load($ownerKey, $config->base);
         if ($session === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=session_expired');
         }
@@ -242,7 +240,9 @@ final class DeveloperBridgeController
             $session = $orgs['session'];
             foreach ($orgs['items'] as $org) {
                 if ($org['id'] === $orgId) {
-                    $store->save($session->withOrganization($org['id'], $org['display_name']));
+                    $updated = $session->withOrganization($org['id'], $org['display_name']);
+                    $store->save($updated);
+                    $this->tryIssueStaffAssertion($account, $panelCtx, $store, $client, $updated, $org['id']);
                     return $this->redirect('/' . $lang . '/admin/fonitas?notice=org_updated');
                 }
             }
@@ -256,32 +256,101 @@ final class DeveloperBridgeController
     }
 
     private function handleDisconnect(
-        Account $account,
+        ?Account $account,
+        int $ownerKey,
+        PanelAuthContext $panelCtx,
         RemoteConfig $config,
         CentralSessionStore $store,
         CentralApiClient $client,
         string $lang,
     ): Response {
-        $session = $store->load($account->id, $config->base);
+        $session = $store->load($ownerKey, $config->base);
         if ($session !== null) {
             $client->logout($session);
         }
         $store->clear();
+        $panelCtx->clearSlot($account);
         return $this->redirect('/' . $lang . '/admin/fonitas?notice=disconnected');
     }
 
-    private function autoSelectOrganization(CentralApiClient $client, CentralSessionStore $store, CentralSession $session): CentralSession
-    {
+    /**
+     * Finalize central sign-in: select an organization, issue & cache the
+     * Ed25519 panel staff assertion when configured, and enforce fail-closed
+     * staff authorization for central-only (non-local-owner) sign-ins.
+     */
+    private function completeCentralSignIn(
+        ?Account $account,
+        PanelAuthContext $panelCtx,
+        CentralSessionStore $store,
+        CentralApiClient $client,
+        CentralSession $session,
+        string $lang,
+    ): Response {
+        $orgs = [];
         try {
-            $orgs = $client->listOrganizations($session, $store);
-            $session = $orgs['session'];
-            if (count($orgs['items']) >= 1) {
-                return $session->withOrganization($orgs['items'][0]['id'], $orgs['items'][0]['display_name']);
-            }
+            $orgResult = $client->listOrganizations($session, $store);
+            $session = $orgResult['session'];
+            $orgs = $orgResult['items'];
         } catch (CentralBridgeError) {
-            // Keep session connected even if org list is temporarily empty or unavailable.
+            // Keep session for local owner even if org list is temporarily unavailable.
         }
-        return $session;
+
+        if ($account === null) {
+            // Central-only staff sign-in: require a verified Ed25519 panel staff assertion.
+            $panelClient = $panelCtx->buildClient($client);
+            if ($panelClient === null) {
+                $store->clear();
+                $panelCtx->clearSlot(null);
+                return $this->redirect('/' . $lang . '/admin/fonitas?notice=config_error');
+            }
+            $slotId = $panelCtx->ensureSlotId();
+            foreach ($orgs as $org) {
+                try {
+                    $issued = $panelClient->issueAndCache($slotId, $session, $org['id'], $store);
+                    $session = $issued['session']->withOrganization($org['id'], $org['display_name']);
+                    $store->save($session);
+                    $panelCtx->signInSlot($slotId, true);
+                    return $this->redirect('/' . $lang . '/admin/fonitas?notice=connected');
+                } catch (CentralBridgeError|\RuntimeException) {
+                    continue;
+                }
+            }
+            $store->clear();
+            $panelCtx->clearSlot(null);
+            return $this->redirect('/' . $lang . '/admin/fonitas?notice=not_assigned');
+        }
+
+        // Local Owner: preserve existing workspace bridge and also cache Ed25519 assertion if configured.
+        if (count($orgs) >= 1) {
+            $session = $session->withOrganization($orgs[0]['id'], $orgs[0]['display_name']);
+        }
+        $store->save($session);
+        if ($session->organizationId !== null) {
+            $this->tryIssueStaffAssertion($account, $panelCtx, $store, $client, $session, $session->organizationId);
+        }
+        return $this->redirect('/' . $lang . '/admin/fonitas?notice=connected');
+    }
+
+    private function tryIssueStaffAssertion(
+        ?Account $account,
+        PanelAuthContext $panelCtx,
+        CentralSessionStore $store,
+        CentralApiClient $client,
+        CentralSession $session,
+        string $organizationId,
+    ): void {
+        $panelClient = $panelCtx->buildClient($client);
+        if ($panelClient === null) {
+            return;
+        }
+        $slotId = $panelCtx->ensureSlotId();
+        try {
+            $issued = $panelClient->issueAndCache($slotId, $session, $organizationId, $store);
+            $store->save($issued['session']);
+            $panelCtx->signInSlot($slotId, $account === null);
+        } catch (CentralBridgeError|\RuntimeException) {
+            // Local Owner retains local fallback when panel-staff assignment is not configured.
+        }
     }
 
     /**
@@ -293,7 +362,8 @@ final class DeveloperBridgeController
     private function renderDashboard(
         Application $app,
         string $lang,
-        Account $account,
+        ?Account $account,
+        ?PanelPrincipal $principal,
         array $site,
         \PDO $pdo,
         ?CentralSession $session,
@@ -302,11 +372,13 @@ final class DeveloperBridgeController
         array $applications,
         ?string $notice,
     ): Response {
+        $viewAccount = $principal?->forView() ?? $account?->forView();
         return $this->html($app->getTemplateEngine()->render('developer_bridge/admin.twig', [
             'lang' => $lang,
             'section' => 'fonitas',
             'csrf' => $app->getCsrfToken(),
-            'account' => $account->forView(),
+            'account' => $viewAccount,
+            'panel_principal' => $principal?->forView(),
             'site' => $site,
             'theme' => ThemeContext::load($this->root, $pdo),
             'central' => $session?->forView(),

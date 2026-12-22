@@ -35,6 +35,7 @@ final class PanelGuard
             'content' => $principal->canManageContent(),
             'finance' => $principal->canManageFinance(),
             'support' => $principal->canManageSupport($applicationId),
+            'support_queue' => $principal->canAccessSupportQueue(),
             default => false,
         };
     }
