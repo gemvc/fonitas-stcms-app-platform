@@ -87,4 +87,36 @@ $assert(GalleryController::allowsPost('/en/admin/gallery/7/delete') === true, 'P
 $assert(GalleryController::allowsPost('/en/gallery') === false, 'POST denied on public gallery');
 $assert(GalleryController::allowsPost('/media/gallery/7') === false, 'POST denied on media');
 
+// 5. Phase 06 (PERF-04 & SEC-03): RFC 9110 If-None-Match matching & defense-in-depth security headers
+$etag = str_repeat('a', 64);
+$assert(\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($etag, '"' . $etag . '"') === true, 'Strong ETag matches');
+$assert(\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($etag, 'W/"' . $etag . '"') === true, 'Weak ETag matches');
+$assert(\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($etag, '"other", W/"' . $etag . '"') === true, 'Comma-separated list matches');
+$assert(\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($etag, '*') === true, 'Wildcard If-None-Match matches');
+$assert(\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($etag, '"different"') === false, 'Mismatched ETag rejected');
+$assert(\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($etag, '') === false, 'Empty header rejected');
+
+$headers = \Fonitas\Platform\Website\HttpCache::securityHeaders();
+$assert(($headers['X-Content-Type-Options'] ?? '') === 'nosniff', 'nosniff header present');
+$assert(($headers['X-Frame-Options'] ?? '') === 'DENY', 'X-Frame-Options DENY present');
+$assert(($headers['Referrer-Policy'] ?? '') === 'no-referrer', 'Referrer-Policy no-referrer present');
+$assert(str_contains($headers['Content-Security-Policy'] ?? '', "object-src 'none'"), 'CSP header present');
+
+// 6. Phase 06 (PERF-04): Zero-BLOB metadata queries (findImageMeta / loadLogoMeta)
+$sqlite = new PDO('sqlite::memory:');
+$sqlite->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$sqlite->exec('CREATE TABLE gallery_items (id INTEGER PRIMARY KEY, image_mime TEXT NOT NULL, image_etag TEXT NOT NULL, is_published INTEGER NOT NULL)');
+$sqlite->exec("INSERT INTO gallery_items (id, image_mime, image_etag, is_published) VALUES (5, 'image/png', '{$etag}', 1), (6, 'image/png', '{$etag}', 0)");
+$galleryRepo = new \Fonitas\Platform\Gallery\GalleryRepository($sqlite);
+$metaPub = $galleryRepo->findImageMeta(5, false);
+$assert($metaPub !== null && $metaPub['etag'] === $etag && $metaPub['published'] === true && !array_key_exists('data', $metaPub), 'findImageMeta works without touching image_data column');
+$assert($galleryRepo->findImageMeta(6, false) === null, 'findImageMeta hides unpublished items for non-owners');
+$assert($galleryRepo->findImageMeta(6, true) !== null, 'findImageMeta returns unpublished items for owners');
+
+$sqlite->exec('CREATE TABLE admin_site_settings (id INTEGER PRIMARY KEY, logo_mime TEXT NULL, logo_etag TEXT NULL)');
+$sqlite->exec("INSERT INTO admin_site_settings (id, logo_mime, logo_etag) VALUES (1, 'image/webp', '{$etag}')");
+$siteRepo = new \Fonitas\Platform\Administration\SiteSettingsRepository($sqlite);
+$logoMeta = $siteRepo->loadLogoMeta();
+$assert($logoMeta !== null && $logoMeta['mime'] === 'image/webp' && $logoMeta['etag'] === $etag && !array_key_exists('data', $logoMeta), 'loadLogoMeta works without touching logo_data column');
+
 echo "Gallery unit tests passed.\n";

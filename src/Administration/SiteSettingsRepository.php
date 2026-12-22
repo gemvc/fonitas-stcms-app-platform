@@ -42,6 +42,24 @@ final class SiteSettingsRepository
         );
     }
 
+    /**
+     * Lightweight brand logo metadata lookup (0 bytes of logo_data BLOB) for conditional 304 checks.
+     *
+     * @return array{mime: string, etag: string}|null
+     */
+    public function loadLogoMeta(): ?array
+    {
+        $stmt = $this->pdo->query('SELECT logo_mime, logo_etag FROM admin_site_settings WHERE id = 1');
+        $row = $stmt !== false ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+        if (!is_array($row) || !is_string($row['logo_mime']) || !is_string($row['logo_etag']) || $row['logo_etag'] === '') {
+            return null;
+        }
+        return [
+            'mime' => $row['logo_mime'],
+            'etag' => $row['logo_etag'],
+        ];
+    }
+
     /** @return array{mime: string, etag: string, data: string}|null */
     public function loadLogo(): ?array
     {

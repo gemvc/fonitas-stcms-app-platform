@@ -63,6 +63,31 @@ final class GalleryRepository
         return is_array($row) ? self::hydrate($row) : null;
     }
 
+    /**
+     * Lightweight metadata lookup (0 bytes of image_data BLOB) for conditional 304 checks.
+     *
+     * @return array{mime: string, etag: string, published: bool}|null
+     */
+    public function findImageMeta(int $id, bool $includeUnpublished): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+        $sql = 'SELECT image_mime, image_etag, is_published FROM gallery_items WHERE id = ?'
+            . ($includeUnpublished ? '' : ' AND is_published = 1');
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+        return [
+            'mime' => (string) $row['image_mime'],
+            'etag' => (string) $row['image_etag'],
+            'published' => (int) $row['is_published'] === 1,
+        ];
+    }
+
     /** @return array{mime: string, etag: string, data: string, published: bool}|null */
     public function findImage(int $id, bool $includeUnpublished): ?array
     {

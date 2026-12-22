@@ -121,22 +121,26 @@ final class AdminController
 
     private function serveBrandLogo(SiteSettingsRepository $settingsRepo): Response
     {
-        $logo = $settingsRepo->loadLogo();
-        if ($logo === null) {
+        $meta = $settingsRepo->loadLogoMeta();
+        if ($meta === null) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }
-        $etag = '"' . $logo['etag'] . '"';
-        $ifNoneMatch = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
-        if ($ifNoneMatch !== '' && $ifNoneMatch === $etag) {
+        $etag = '"' . $meta['etag'] . '"';
+        $ifNoneMatch = (string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '');
+        if (\Fonitas\Platform\Website\HttpCache::matchesIfNoneMatch($meta['etag'], $ifNoneMatch)) {
             return new Response('', 304, [
                 'ETag' => $etag,
                 'Cache-Control' => 'public, max-age=86400',
             ]);
         }
+        $logo = $settingsRepo->loadLogo();
+        if ($logo === null) {
+            return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
+        }
         return new Response($logo['data'], 200, [
             'Content-Type' => $logo['mime'],
             'Content-Length' => (string) strlen($logo['data']),
-            'ETag' => $etag,
+            'ETag' => '"' . $logo['etag'] . '"',
             'Cache-Control' => 'public, max-age=86400',
             'X-Content-Type-Options' => 'nosniff',
         ]);
