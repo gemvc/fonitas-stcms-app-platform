@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Contact;
 
+use Fonitas\Platform\Security\DataCipher;
 use PDO;
 
 /** MySQL persistence for public contact form submissions. */
@@ -11,8 +12,11 @@ final class ContactRepository
 {
     private const COLUMNS = 'id, sender_name, sender_email, subject, message, language, status, created_at';
 
-    public function __construct(private readonly PDO $pdo)
+    private readonly DataCipher $cipher;
+
+    public function __construct(private readonly PDO $pdo, ?DataCipher $cipher = null)
     {
+        $this->cipher = $cipher ?? DataCipher::fromEnvironment();
     }
 
     /** @param array{sender_name: string, sender_email: string, subject: string, message: string} $data */
@@ -23,10 +27,10 @@ final class ContactRepository
              VALUES (?, ?, ?, ?, ?, "new")'
         );
         $stmt->execute([
-            $data['sender_name'],
-            $data['sender_email'],
-            $data['subject'],
-            $data['message'],
+            $this->cipher->encrypt($data['sender_name'], 'contact_messages:sender_name'),
+            $this->cipher->encrypt($data['sender_email'], 'contact_messages:sender_email'),
+            $this->cipher->encrypt($data['subject'], 'contact_messages:subject'),
+            $this->cipher->encrypt($data['message'], 'contact_messages:message'),
             $language,
         ]);
         return (int) $this->pdo->lastInsertId();
@@ -49,7 +53,7 @@ final class ContactRepository
             $stmt->bindValue(1, $bounded, PDO::PARAM_INT);
         }
         $stmt->execute();
-        return array_map(self::hydrate(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        return array_map($this->hydrate(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public function find(int $id): ?ContactMessage
@@ -60,7 +64,7 @@ final class ContactRepository
         $stmt = $this->pdo->prepare('SELECT ' . self::COLUMNS . ' FROM contact_messages WHERE id = ?');
         $stmt->execute([$id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return is_array($row) ? self::hydrate($row) : null;
+        return is_array($row) ? $this->hydrate($row) : null;
     }
 
     public function updateStatus(int $id, string $status): bool
@@ -106,14 +110,14 @@ final class ContactRepository
     }
 
     /** @param array<string, mixed> $row */
-    private static function hydrate(array $row): ContactMessage
+    private function hydrate(array $row): ContactMessage
     {
         return new ContactMessage(
             (int) $row['id'],
-            (string) $row['sender_name'],
-            (string) $row['sender_email'],
-            (string) $row['subject'],
-            (string) $row['message'],
+            $this->cipher->decrypt((string) $row['sender_name'], 'contact_messages:sender_name'),
+            $this->cipher->decrypt((string) $row['sender_email'], 'contact_messages:sender_email'),
+            $this->cipher->decrypt((string) $row['subject'], 'contact_messages:subject'),
+            $this->cipher->decrypt((string) $row['message'], 'contact_messages:message'),
             (string) $row['language'],
             (string) $row['status'],
             (string) $row['created_at'],

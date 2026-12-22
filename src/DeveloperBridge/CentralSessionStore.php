@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fonitas\Platform\DeveloperBridge;
 
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\Security\DataCipher;
 
 /**
  * Private server-side storage (0600, outside public/) for the Owner's central
@@ -15,9 +16,10 @@ final class CentralSessionStore
     private const MAX_BYTES = 65536;
     private const MFA_TTL_SECONDS = 300;
     private readonly string $path;
+    private readonly DataCipher $cipher;
     private int $lockDepth = 0;
 
-    public function __construct(string $root, ?string $overridePath = null)
+    public function __construct(string $root, ?string $overridePath = null, ?DataCipher $cipher = null)
     {
         $path = $overridePath ?? Environment::value('FONITAS_DEVELOPER_SESSION_FILE', $root . '/var/developer-central-session.json');
         if (!str_starts_with($path, '/') || str_contains($path, "\0")) {
@@ -34,6 +36,7 @@ final class CentralSessionStore
         if (is_link($this->path) || is_link($this->path . '.lock')) {
             throw new CentralBridgeError('storage_error', 'Developer session file cannot be a symbolic link.');
         }
+        $this->cipher = $cipher ?? DataCipher::fromEnvironment();
     }
 
     /**
@@ -100,11 +103,13 @@ final class CentralSessionStore
         $orgId = is_string($s['organization_id'] ?? null) && $s['organization_id'] !== '' ? $s['organization_id'] : null;
         $orgName = is_string($s['organization_name'] ?? null) && $s['organization_name'] !== '' ? $s['organization_name'] : null;
         try {
+            $accessToken = $this->cipher->decrypt($s['access_token'], 'central_session:access_token:' . $ownerAccountId);
+            $refreshToken = $this->cipher->decrypt($s['refresh_token'], 'central_session:refresh_token:' . $ownerAccountId);
             return new CentralSession(
                 $ownerAccountId,
                 $apiBase,
-                $s['access_token'],
-                $s['refresh_token'],
+                $accessToken,
+                $refreshToken,
                 $s['user_id'],
                 $s['email'],
                 $s['display_name'],
@@ -112,7 +117,7 @@ final class CentralSessionStore
                 $orgName,
                 $s['connected_at'],
             );
-        } catch (CentralBridgeError) {
+        } catch (CentralBridgeError|\RuntimeException) {
             return null;
         }
     }
@@ -124,8 +129,8 @@ final class CentralSessionStore
             'session' => [
                 'owner_account_id' => $session->ownerAccountId,
                 'api_base' => $session->apiBase,
-                'access_token' => $session->accessToken,
-                'refresh_token' => $session->refreshToken,
+                'access_token' => $this->cipher->encrypt($session->accessToken, 'central_session:access_token:' . $session->ownerAccountId),
+                'refresh_token' => $this->cipher->encrypt($session->refreshToken, 'central_session:refresh_token:' . $session->ownerAccountId),
                 'user_id' => $session->userId,
                 'email' => $session->email,
                 'display_name' => $session->displayName,
@@ -147,7 +152,7 @@ final class CentralSessionStore
                 'owner_account_id' => $ownerAccountId,
                 'api_base' => $apiBase,
                 'email' => $email,
-                'challenge_token' => $challengeToken,
+                'challenge_token' => $this->cipher->encrypt($challengeToken, 'central_session:challenge_token:' . $ownerAccountId),
                 'expires_at' => time() + self::MFA_TTL_SECONDS,
             ],
         ];
@@ -172,9 +177,14 @@ final class CentralSessionStore
             || $m['expires_at'] < time()) {
             return null;
         }
+        try {
+            $challenge = $this->cipher->decrypt($m['challenge_token'], 'central_session:challenge_token:' . $ownerAccountId);
+        } catch (\RuntimeException) {
+            return null;
+        }
         return [
             'email' => $m['email'],
-            'challenge_token' => $m['challenge_token'],
+            'challenge_token' => $challenge,
         ];
     }
 

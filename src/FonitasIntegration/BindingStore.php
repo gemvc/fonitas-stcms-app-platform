@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace Fonitas\Platform\FonitasIntegration;
 
 use Fonitas\Platform\Configuration\Environment;
+use Fonitas\Platform\Security\DataCipher;
 
 final class BindingStore
 {
     public const MAX_APPLICATIONS = 100;
     private const MAX_BYTES = 65536;
     private readonly string $path;
+    private readonly DataCipher $cipher;
 
-    public function __construct(string $root)
+    public function __construct(string $root, ?DataCipher $cipher = null)
     {
         $path = Environment::value('FONITAS_BINDING_FILE', $root . '/var/fonitas-binding.json');
         if (!str_starts_with($path, '/') || str_contains($path, "\0")) {
@@ -29,6 +31,7 @@ final class BindingStore
         if (is_link($this->path)) {
             throw new ContractError('Binding file cannot be a symbolic link.');
         }
+        $this->cipher = $cipher ?? DataCipher::fromEnvironment();
     }
 
     /** @return list<Binding> */
@@ -62,7 +65,8 @@ final class BindingStore
             if (!is_string($data['application_id'] ?? null) || !is_string($data['token'] ?? null)) {
                 throw new ContractError('Invalid installation binding.');
             }
-            return [new Binding($data['application_id'], $config->origin, $config->base, $data['token'])];
+            $token = $this->decryptToken($data['token'], $data['application_id'], $config->origin);
+            return [new Binding($data['application_id'], $config->origin, $config->base, $token)];
         }
         // Multi-application v2 format.
         if (($data['version'] ?? null) !== 2 || !is_array($data['applications'] ?? null)
@@ -77,7 +81,8 @@ final class BindingStore
                 throw new ContractError('Invalid installation binding.');
             }
             $seen[$entry['application_id']] = true;
-            $bindings[] = new Binding($entry['application_id'], $config->origin, $config->base, $entry['token']);
+            $token = $this->decryptToken($entry['token'], $entry['application_id'], $config->origin);
+            $bindings[] = new Binding($entry['application_id'], $config->origin, $config->base, $token);
         }
         return $bindings;
     }
@@ -125,7 +130,7 @@ final class BindingStore
             $seen[$binding->applicationId] = true;
             $applications[] = [
                 'application_id' => $binding->applicationId,
-                'token' => $binding->token,
+                'token' => $this->cipher->encrypt($binding->token, 'binding:' . $binding->applicationId . ':' . $config->origin),
             ];
         }
         $this->writePayload([
@@ -209,6 +214,15 @@ final class BindingStore
             if (is_file($temp)) {
                 @unlink($temp);
             }
+        }
+    }
+
+    private function decryptToken(string $stored, string $applicationId, string $origin): string
+    {
+        try {
+            return $this->cipher->decrypt($stored, 'binding:' . $applicationId . ':' . $origin);
+        } catch (\RuntimeException) {
+            throw new ContractError('Unable to decrypt installation binding token.');
         }
     }
 }
