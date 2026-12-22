@@ -1,0 +1,153 @@
+{% extends theme.layout|default('themes/default/layout.twig') %}
+{% set de = lang == 'de' %}
+{% block title %}{{ de ? 'Fonitas Entwickler-Support' : 'Fonitas Developer Support' }} — {{ site.brand_name }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <div class="admin-head">
+        <div>
+            <h1>{{ de ? 'Direkter Entwickler-Support an Fonitas' : 'Direct Developer-to-Fonitas Support' }}</h1>
+            <p class="muted">{{ de ? 'Aktive Organisation' : 'Active Organization' }}: <strong>{{ central.organization_name ?: (central.organization_id ?: '—') }}</strong> · {{ central.email }}</p>
+        </div>
+        <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Fonitas Workspace' : '← Fonitas Workspace' }}</a>
+    </div>
+
+    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas_support'} %}
+
+    {% if notice %}
+        {% set ok_notices = ['ticket_created', 'message_sent'] %}
+        <div class="alert {{ notice in ok_notices ? 'alert-success' : 'alert-error' }}" role="status">
+            {% if notice == 'ticket_created' %}{{ de ? 'Support-Ticket an Fonitas erstellt.' : 'Support ticket opened with Fonitas.' }}
+            {% elseif notice == 'message_sent' %}{{ de ? 'Nachricht gesendet.' : 'Reply sent to Fonitas support.' }}
+            {% elseif notice == 'csrf_invalid' %}{{ de ? 'Sicherheits-Token ungültig.' : 'Invalid security token.' }}
+            {% elseif notice == 'validation_failed' %}{{ de ? 'Bitte prüfen Sie Betreff, Kategorie und Nachricht.' : 'Please check subject, category, and message.' }}
+            {% else %}{{ de ? 'Zentrale Fonitas-Support-API derzeit nicht erreichbar.' : 'Central Fonitas Support API is currently unavailable.' }}
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {# 1. Workspace Selector & New Ticket #}
+    <section class="panel-card">
+        <h2>{{ de ? 'Fonitas Support-Workspaces' : 'Fonitas Support Workspaces' }} ({{ workspaces|length }})</h2>
+        {% if workspaces|length > 0 %}
+            <form method="get" action="/{{ lang }}/admin/fonitas/support" class="form-actions" style="margin-bottom:1rem;">
+                <select name="workspace_id">
+                    {% for ws in workspaces %}
+                        <option value="{{ ws.id }}" {% if selected_workspace_id == ws.id %}selected{% endif %}>{{ ws.name }} ({{ ws.slug }}) — {{ ws.status }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary">{{ de ? 'Workspace öffnen' : 'Open Workspace' }}</button>
+            </form>
+
+            {% if selected_workspace_id %}
+                <h3>{{ de ? 'Neues Ticket an Fonitas öffnen' : 'Open New Ticket to Fonitas' }}</h3>
+                <form method="post" action="/{{ lang }}/admin/fonitas/support/workspaces/{{ selected_workspace_id }}/tickets/create" class="form-grid">
+                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                    <label>
+                        <span>{{ de ? 'Betreff' : 'Subject' }} *</span>
+                        <input type="text" name="subject" required maxlength="255" placeholder="Publishing / Payout question">
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Kategorie' : 'Category' }} *</span>
+                        <input type="text" name="category" required maxlength="64" value="developer-support">
+                    </label>
+                    <label>
+                        <span>{{ de ? 'Priorität' : 'Priority' }} *</span>
+                        <select name="priority" required>
+                            {% for prio in priorities %}
+                                <option value="{{ prio }}" {% if prio == 'NORMAL' %}selected{% endif %}>{{ prio }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    {% if applications|length > 0 %}
+                        <label>
+                            <span>{{ de ? 'Betroffene App (optional)' : 'Related Application (optional)' }}</span>
+                            <select name="application_id">
+                                <option value="">{{ de ? '— Keine —' : '— None —' }}</option>
+                                {% for item in applications %}
+                                    <option value="{{ item.id }}">{{ item.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                    {% endif %}
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">{{ de ? 'Ticket erstellen' : 'Create Ticket' }}</button>
+                    </div>
+                </form>
+            {% endif %}
+        {% else %}
+            <p class="muted">{{ de ? 'Kein zentraler Fonitas-Support-Workspace gefunden.' : 'No central Fonitas support workspace found.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 2. Tickets List #}
+    <section class="panel-card">
+        <h2>{{ de ? 'Ihre Fonitas-Tickets' : 'Your Fonitas Support Tickets' }} ({{ tickets|length }})</h2>
+        {% if tickets|length > 0 %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Betreff' : 'Subject' }}</th>
+                            <th>{{ de ? 'Kategorie' : 'Category' }}</th>
+                            <th>{{ de ? 'Priorität' : 'Priority' }}</th>
+                            <th>Status</th>
+                            <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in tickets %}
+                            <tr>
+                                <td><strong>{{ t.subject }}</strong></td>
+                                <td><code>{{ t.category }}</code></td>
+                                <td><span class="badge">{{ t.priority }}</span></td>
+                                <td><span class="badge">{{ t.status }}</span></td>
+                                <td>
+                                    <a href="/{{ lang }}/admin/fonitas/support?workspace_id={{ selected_workspace_id }}&amp;ticket_id={{ t.id }}#thread" class="btn btn-secondary">
+                                        {{ de ? 'Verlauf öffnen' : 'Open Thread' }}
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="muted">{{ de ? 'Noch keine Tickets in diesem Workspace vorhanden.' : 'No tickets in this workspace yet.' }}</p>
+        {% endif %}
+    </section>
+
+    {# 3. Selected Ticket Thread #}
+    {% if selected_ticket_id %}
+        <section class="panel-card" id="thread">
+            <h2>{{ de ? 'Ticket-Nachrichten' : 'Ticket Conversation' }}
+                {% if selected_ticket %} — {{ selected_ticket.subject }} <span class="badge">{{ selected_ticket.status }}</span>{% endif %}
+            </h2>
+            {% if messages|length > 0 %}
+                {% for msg in messages %}
+                    <div class="panel-card" style="margin-bottom:0.75rem;">
+                        <p class="muted"><code>{{ msg.created_at }}</code> · <span class="badge">{{ msg.message_type }}</span></p>
+                        <p>{{ msg.message }}</p>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="muted">{{ de ? 'Noch keine Nachrichten in diesem Ticket.' : 'No messages on this ticket yet.' }}</p>
+            {% endif %}
+
+            <form method="post" action="/{{ lang }}/admin/fonitas/support/tickets/{{ selected_ticket_id }}/messages" class="form-grid" style="margin-top:1rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                {% if selected_workspace_id %}
+                    <input type="hidden" name="workspace_id" value="{{ selected_workspace_id }}">
+                {% endif %}
+                <label>
+                    <span>{{ de ? 'Antwort an Fonitas senden' : 'Send Reply to Fonitas Support' }} *</span>
+                    <textarea name="message" rows="4" required maxlength="10000"></textarea>
+                </label>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Nachricht senden' : 'Send Message' }}</button>
+                </div>
+            </form>
+        </section>
+    {% endif %}
+</div>
+{% endblock %}

@@ -9,6 +9,7 @@ use Fonitas\Platform\Configuration\Environment;
 use Fonitas\Platform\Contact\ContactController;
 use Fonitas\Platform\DeveloperBridge\CentralAppController;
 use Fonitas\Platform\DeveloperBridge\CentralFinanceController;
+use Fonitas\Platform\DeveloperBridge\CentralGrowthSupportController;
 use Fonitas\Platform\DeveloperBridge\DeveloperBridgeController;
 use Fonitas\Platform\Frontend\AppearanceController;
 use Fonitas\Platform\Frontend\ThemeStudioController;
@@ -51,6 +52,7 @@ if ($method !== 'GET' && $method !== 'HEAD'
         || DeveloperBridgeController::allowsPost($path)
         || CentralAppController::allowsPost($path)
         || CentralFinanceController::allowsPost($path)
+        || CentralGrowthSupportController::allowsPost($path)
     ))) {
     header('Allow: GET, HEAD');
     http_response_code(405);
