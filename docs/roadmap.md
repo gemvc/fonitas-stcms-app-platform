@@ -39,8 +39,8 @@
 ### Part 2 — Central Bottleneck Integrations (Consuming Existing `symfony_fonitas` APIs)
 5. **M5 — Developer Central Workspace Bridge (`MERGED`, PR #30):**
    - Owner-only central Fonitas sign-in (`/{lang}/admin/fonitas`) via `/api/v1/auth/login` + 2FA (`/auth/mfa/verify`), automatic `/auth/refresh` token rotation in private `0600` server storage, organization selector (`/organizations`), and central applications view (`/applications?page=1&per_page=100`).
-6. **M6 — App Creation, Binary Uploads & Pricing/Plans/Discounts:**
-   - Create/edit apps (`/applications`, `/icon`, `/cover`, `/submit`), upload version artifacts (`/versions`, `/artifacts/upload`), and configure sales offers/discounts (`/commercial/sales-matrix`, `/sales-offers/activate`, `/gallery/listings`).
+6. **M6 — App Creation, Binary Uploads & Pricing/Plans/Discounts (`IN PROGRESS / PR`):**
+   - Create/edit central apps (`/{lang}/admin/fonitas/apps/new`, `/{lang}/admin/fonitas/apps/{appId}` → `/applications`, `/icon`, `/cover`, `/submit`, `/resubmit`, `/archive`), manage versions & upload/delete binary/screenshot artifacts (`/versions`, `/artifacts/upload`), opt into/close Fonitas Gallery (`/gallery/listings`), and activate/deactivate Fonitas Sales Matrix offers/discounts (`/commercial/sales-matrix`, `/commercial/applications/{id}/sales-offers/activate`, `/commercial/sales-offers/{id}/deactivate`).
 7. **M7 — App QA Testing Requests:**
    - Submit uploaded versions for Fonitas QA testing (`/application-versions/{versionId}/submit-for-qa`) and track QA status & history (`/applications/{id}/history`, `/qa/testers`).
 8. **M8 — Store Publishing Requests (Apple App Store, Google Play, Microsoft Store):**

@@ -182,6 +182,48 @@ final class CentralApiClient
     }
 
     /**
+     * Execute an authenticated multipart/form-data POST request against the central Fonitas API.
+     * Automatically refreshes the access token once on HTTP 401.
+     *
+     * @param array<string, string> $fields
+     * @param array<string, array{filename: string, content_type: string, bytes: string}> $files
+     * @return array{data: mixed, meta: array<string, mixed>, session: CentralSession, status: int}
+     */
+    public function authenticatedMultipart(
+        CentralSession $session,
+        string $endpoint,
+        array $fields,
+        array $files,
+        ?CentralSessionStore $store = null,
+    ): array {
+        $boundary = '----FonitasBoundary' . bin2hex(random_bytes(12));
+        $rawBody = $this->buildMultipartBody($boundary, $fields, $files);
+        $active = $session;
+        $response = $this->sendAuthenticatedMultipart($active, $endpoint, $boundary, $rawBody);
+
+        if ($response->statusCode === 401) {
+            $active = $this->refresh($active);
+            $store?->save($active);
+            $response = $this->sendAuthenticatedMultipart($active, $endpoint, $boundary, $rawBody);
+        }
+
+        if ($response->statusCode === 204) {
+            return ['data' => null, 'meta' => [], 'session' => $active, 'status' => 204];
+        }
+        if ($response->statusCode < 200 || $response->statusCode >= 300) {
+            throw $this->mapError($response->statusCode, 'api');
+        }
+
+        $payload = $this->decodeJson($response);
+        return [
+            'data' => $payload['data'] ?? null,
+            'meta' => is_array($payload['meta'] ?? null) ? $payload['meta'] : [],
+            'session' => $active,
+            'status' => $response->statusCode,
+        ];
+    }
+
+    /**
      * @return array{items: list<array{id: string, display_name: string, legal_name: string, type: string, country_code: string, status: string}>, session: CentralSession}
      */
     public function listOrganizations(CentralSession $session, ?CentralSessionStore $store = null): array
@@ -247,6 +289,52 @@ final class CentralApiClient
             $headers['Content-Type'] = 'application/json';
         }
         return $this->send($method, $endpoint, $headers, $body);
+    }
+
+    private function sendAuthenticatedMultipart(CentralSession $session, string $endpoint, string $boundary, string $rawBody): HttpResponse
+    {
+        $headers = [
+            'Accept' => 'application/json',
+            'Origin' => $this->config->origin,
+            'Authorization' => 'Bearer ' . $session->accessToken,
+            'Content-Type' => 'multipart/form-data; boundary=' . $boundary,
+        ];
+        try {
+            return $this->api->request('POST', $endpoint, $headers, $rawBody);
+        } catch (ApiException) {
+            throw new CentralBridgeError('unavailable', 'Central Fonitas API is currently unreachable.', 503);
+        }
+    }
+
+    /**
+     * @param array<string, string> $fields
+     * @param array<string, array{filename: string, content_type: string, bytes: string}> $files
+     */
+    private function buildMultipartBody(string $boundary, array $fields, array $files): string
+    {
+        $eol = "\r\n";
+        $body = '';
+        foreach ($fields as $name => $value) {
+            $safeName = str_replace(['"', "\r", "\n"], '', (string) $name);
+            $body .= '--' . $boundary . $eol;
+            $body .= 'Content-Disposition: form-data; name="' . $safeName . '"' . $eol . $eol;
+            $body .= $value . $eol;
+        }
+        foreach ($files as $fieldName => $file) {
+            $safeField = str_replace(['"', "\r", "\n"], '', (string) $fieldName);
+            $safeFilename = str_replace(['"', "\r", "\n", '\\', '/'], '_', basename($file['filename']));
+            if ($safeFilename === '' || $safeFilename === '.' || $safeFilename === '..') {
+                $safeFilename = 'upload.bin';
+            }
+            $contentType = preg_match('#^[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+_-]+$#D', $file['content_type']) === 1
+                ? $file['content_type']
+                : 'application/octet-stream';
+            $body .= '--' . $boundary . $eol;
+            $body .= 'Content-Disposition: form-data; name="' . $safeField . '"; filename="' . $safeFilename . '"' . $eol;
+            $body .= 'Content-Type: ' . $contentType . $eol . $eol;
+            $body .= $file['bytes'] . $eol;
+        }
+        return $body . '--' . $boundary . '--' . $eol;
     }
 
     /**
@@ -347,6 +435,7 @@ final class CentralApiClient
             ),
             403 => new CentralBridgeError('forbidden', 'Your Fonitas account does not have permission for this action.', 403),
             404 => new CentralBridgeError('not_found', 'Requested central resource was not found.', 404),
+            409 => new CentralBridgeError('conflict', 'A conflicting central resource already exists.', 409),
             422 => new CentralBridgeError('validation_failed', 'Central API rejected the submitted values.', 422),
             429 => new CentralBridgeError('rate_limited', 'Too many requests to Fonitas. Please wait a moment and try again.', 429),
             default => new CentralBridgeError('unavailable', 'Central Fonitas API returned an unexpected error.', $status),
