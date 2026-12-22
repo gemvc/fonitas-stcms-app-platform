@@ -74,12 +74,30 @@ final class TicketRepository
         return array_map(self::hydrateTicket(...), $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
-    /** @return list<Ticket> */
-    public function listForAdmin(?string $status = null, ?string $assigneeFilter = null, ?int $viewerId = null, int $limit = 150): array
-    {
+    /**
+     * @param list<string>|null $allowedApplicationIds Null = all apps; empty array = deny all; non-empty = restrict to listed UUIDs.
+     * @return list<Ticket>
+     */
+    public function listForAdmin(
+        ?string $status = null,
+        ?string $assigneeFilter = null,
+        ?int $viewerId = null,
+        int $limit = 150,
+        ?array $allowedApplicationIds = null,
+    ): array {
+        if ($allowedApplicationIds === []) {
+            return [];
+        }
         $bounded = max(1, min(200, $limit));
         $where = [];
         $params = [];
+        if ($allowedApplicationIds !== null) {
+            $placeholders = implode(',', array_fill(0, count($allowedApplicationIds), '?'));
+            $where[] = "t.application_id IN ({$placeholders})";
+            foreach ($allowedApplicationIds as $appId) {
+                $params[] = $appId;
+            }
+        }
         if ($status !== null && in_array($status, Ticket::STATUSES, true)) {
             $where[] = 't.status = ?';
             $params[] = $status;
