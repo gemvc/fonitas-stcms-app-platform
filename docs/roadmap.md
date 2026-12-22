@@ -31,12 +31,14 @@
 4. **M4 — Theme Installer & Custom Template Builder (`MERGED`, PR #29):**
    - Safe ZIP Theme Installer (`/{lang}/admin/themes`) allowing Twig + CSS + `theme.json` only (no arbitrary PHP execution).
    - Built-in Theme Studio to clone `default`, customize colors/fonts/header/footer/CSS variables, live preview, and export ZIP.
-- **Official `fonitas-web-license` v1 Runtime Protocol (`MERGED`, PR #31):**
-  - Adopted `fonitas-web-license` v1 (`SELFHOSTED_PLATFORM`, `/api/v1/license/web/{activate,refresh,deactivate}`, `alg: Ed25519`, `typ: fonitas-web-license+jwt`, `aud: fonitas-web-platform`) verified in CI against official conformance vectors (`tests/fixtures/web-license/`).
+- **Official `fonitas-web-license` v1.0.0 Runtime Protocol & PHP SDK (`MERGED`, PR #31, #33, #34):**
+  - Adopted `fonitas-web-license` v1.0.0 (`SELFHOSTED_PLATFORM`, `/api/v1/license/web/{activate,refresh,deactivate}`, `alg: Ed25519`, `typ: fonitas-web-license+jwt`, `aud: fonitas-web-platform`) verified in CI against official conformance vectors (`tests/fixtures/web-license/`).
+  - Added dedicated `FONITAS_WEB_ISSUER` support (distinct from `API_BASE_URL`), `web_v1` support in `installer/SetupActivation.php` & `installer/BrowserSetup.php`, opaque Stripe checkout URL parity (central PR #87), and M5 `per_page=100` (PR #33).
+  - Integrated the standalone `fonitas/web-license` (`1.0.0`, `gemvc/fonitas-web-license-php`) Composer SDK directly into `WebLicenseCertificate` and `WebLicenseAuthority` (PR #34).
 
 ### Part 2 — Central Bottleneck Integrations (Consuming Existing `symfony_fonitas` APIs)
-5. **M5 — Developer Central Workspace Bridge (`IN REVIEW`, PR #30):**
-   - Owner-only central Fonitas sign-in (`/{lang}/admin/fonitas`) via `/api/v1/auth/login` + 2FA (`/auth/mfa/verify`), automatic `/auth/refresh` token rotation in private `0600` server storage, organization selector (`/organizations`), and central applications view (`/applications`).
+5. **M5 — Developer Central Workspace Bridge (`MERGED`, PR #30):**
+   - Owner-only central Fonitas sign-in (`/{lang}/admin/fonitas`) via `/api/v1/auth/login` + 2FA (`/auth/mfa/verify`), automatic `/auth/refresh` token rotation in private `0600` server storage, organization selector (`/organizations`), and central applications view (`/applications?page=1&per_page=100`).
 6. **M6 — App Creation, Binary Uploads & Pricing/Plans/Discounts:**
    - Create/edit apps (`/applications`, `/icon`, `/cover`, `/submit`), upload version artifacts (`/versions`, `/artifacts/upload`), and configure sales offers/discounts (`/commercial/sales-matrix`, `/sales-offers/activate`, `/gallery/listings`).
 7. **M7 — App QA Testing Requests:**
