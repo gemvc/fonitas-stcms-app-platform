@@ -42,6 +42,31 @@ docker compose -f compose.prod.yml --profile tools run --rm installer
 ```
 
 ### Signing In & Managing Staff
-- **Panel Staff & Developer Sign-In:** Open `https://app.example.com/en/admin/fonitas` and sign in with your central Fonitas email, password, and 2FA.
+- **Panel Staff & Developer Sign-In:** Open `https://app.example.com/en/admin/fonitas` and sign in with your central Fonitas email, password, and 2FA (see [`docs/central-panel-staff-auth.md`](central-panel-staff-auth.md)).
 - **Team Roles (`PANEL_ADMIN`, `PANEL_CONTENT`, `PANEL_FINANCE`, `PANEL_SUPPORT`):** Assign or deactivate staff anytime in the Fonitas Developer Panel under **Panel Staff (`/panel-staff`)**.
 - **End Customers:** Register and sign in locally at `https://app.example.com/en/auth/login` (100% local MySQL, zero central auth traffic per customer login).
+
+## Zero-Downtime Encryption Key Rotation (`APP_ENCRYPTION_KEY`)
+
+Sensitive database columns (`oem_purchase_grants`, `contact_messages`, `support_tickets`, `support_messages`) and private `0600` token files (`var/developer-central-session.json`, `var/panel-central-*.json`, `var/panel-staff-sessions.json`, `var/fonitas-binding.json`) are encrypted at rest with `XChaCha20-Poly1305` (`DataCipher`).
+
+To rotate keys without downtime:
+
+```bash
+# 1. In .env: move your current APP_ENCRYPTION_KEY into APP_ENCRYPTION_KEY_PREVIOUS
+#    and set a newly generated 32-byte base64 key in APP_ENCRYPTION_KEY:
+openssl rand -base64 32
+
+# 2. Reload containers so runtime reads both keys and writes with the new key
+docker compose -f compose.prod.yml up -d web worker
+
+# 3. Preview what will be rotated (no writes)
+docker compose -f compose.prod.yml exec web php bin/rotate-encryption-key.php --dry-run
+
+# 4. Re-encrypt all database rows and private token files idempotently
+docker compose -f compose.prod.yml exec web php bin/rotate-encryption-key.php
+
+# 5. Once a second run reports 0 rotated across all targets, remove APP_ENCRYPTION_KEY_PREVIOUS from .env
+#    and restart web + worker.
+```
+

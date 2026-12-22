@@ -49,8 +49,18 @@ Central Fonitas signs staff assertions using **asymmetric Ed25519** (never symme
 4. `POST /api/v1/organizations/{organizationId}/panel-staff/assertion` — Exchange authenticated Fonitas user session + `{ origin, installation_id }` for an Ed25519 `fonitas-panel-auth+jwt` assertion + public JWK.
 5. `GET /api/v1/developer-panels/oem/jwks` — Public Ed25519 JWKS endpoint (`Cache-Control: public, max-age=3600`) for offline verification.
 
-## 6. Self-Hosted Panel Login Path (Never Forget)
+## 6. Self-Hosted Panel Login Path & Enforcement (Shipped)
 
-- **End Customers:** `/{lang}/auth/login` (local MySQL `identity_users` + `LocalSession`).
-- **Central Developer / Staff Workspace:** `/{lang}/admin/fonitas` (`DeveloperBridgeController`: `/api/v1/auth/login` + optional `/api/v1/auth/mfa/verify`) → `PanelAuthClient::issueAndCache()` calls `POST /api/v1/organizations/{organizationId}/panel-staff/assertion` → cached encrypted in `PanelSessionStore` (`var/panel-staff-sessions.json`) → enforced by `PanelGuard::allows($principal, 'system'|'content'|'finance'|'support', $appId)`.
-- **Developer Frontend (Next Step):** Manage staff roles & app scopes under the organization's **Panel Staff** tab using `GET|PUT|DELETE /api/v1/organizations/{organizationId}/panel-staff*`.
+- **End Customers:** `/{lang}/auth/login` (100% local MySQL `identity_users` + `LocalSession`, zero central auth traffic).
+- **Central Developer & Panel Staff Sign-In:** `/{lang}/admin/fonitas` (`DeveloperBridgeController`: `/api/v1/auth/login` + optional `/api/v1/auth/mfa/verify`) — **no local `identity_users` account is required for central staff**.
+  - On sign-in, MFA verification, and organization switch, `PanelAuthClient::issueAndCache()` calls `POST /api/v1/organizations/{organizationId}/panel-staff/assertion`, verifies the Ed25519 signature + `iss`/`aud`/`origin`/`installation_id`/`active`, and caches the assertion encrypted (`XChaCha20-Poly1305`) in `PanelSessionStore` (`var/panel-staff-sessions.json`).
+  - Unassigned central users are rejected fail-closed (`not_assigned`).
+  - Multiple concurrent staff members each receive an isolated `0600` encrypted central session file (`var/panel-central-<slotId>.json`).
+- **Controller & UI Enforcement (`PanelAuthContext` + `PanelGuard` + `templates/admin/_tabs.twig`):**
+  - **System (`PANEL_ADMIN`):** `AdminController`, `CentralAppController`, `CentralGrowthSupportController`, `IdentityController` (`owner`), `SupportController` (`staff_*`).
+  - **Finance (`PANEL_ADMIN` | `PANEL_FINANCE`):** `CentralFinanceController` (`/{lang}/admin/finance`).
+  - **Content (`PANEL_ADMIN` | `PANEL_CONTENT`):** `CmsController`, `HelpController`, `GalleryController` (including unpublished media preview), `AppShowcaseController`, `AppearanceController`, `ThemeStudioController`, `MarketingController`.
+  - **Support (`PANEL_ADMIN` | `PANEL_SUPPORT`):** `SupportController` (`support_queue` with `TicketRepository::listForAdmin(..., $principal->allowedSupportApplicationIds())` + per-ticket `canManageSupport($ticket->applicationId)` + `LEFT JOIN` in `TicketRepository::messages()` for central-only staff replies) and `ContactController` (`ALL_APPS` / `PANEL_ADMIN`).
+  - **Role-Aware Admin Tabs (`templates/admin/_tabs.twig`):** Automatically filters navigation tabs by active role and displays an active-roles/scope badge.
+- **Developer Frontend (`gemvc/Fonitas-developer-panel` — Shipped PR #46):** Manage staff roles, `ALL_APPS` vs `SCOPED_APPS` application checkboxes, and instant Activate/Deactivate under **`/panel-staff`**.
+
