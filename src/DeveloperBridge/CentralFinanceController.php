@@ -9,6 +9,7 @@ use Fonitas\Platform\FonitasIntegration\{ContractError, RemoteConfig};
 use Fonitas\Platform\Frontend\ThemeContext;
 use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
 use Throwable;
 
@@ -21,8 +22,10 @@ final class CentralFinanceController
 {
     private const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: array<string, string>}|null */
@@ -71,8 +74,8 @@ final class CentralFinanceController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Finance dashboard unavailable', 503);
             }
         } catch (Throwable $e) {

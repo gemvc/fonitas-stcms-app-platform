@@ -6,6 +6,7 @@ namespace Fonitas\Platform\Frontend;
 
 use Fonitas\Platform\Identity\{AccountRepository, LocalSession, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
 
 /**
@@ -14,8 +15,10 @@ use Gemvc\Stcms\Core\{Application, Request, Response};
  */
 final class AppearanceController
 {
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     public static function route(string $path): ?string
@@ -50,8 +53,8 @@ final class AppearanceController
             return new Response('Method not allowed', 405, ['Allow' => 'GET, HEAD, POST']);
         }
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Appearance settings unavailable', 503);
             }
         } catch (\Throwable $e) {

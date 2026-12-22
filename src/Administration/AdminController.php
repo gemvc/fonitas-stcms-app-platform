@@ -12,6 +12,7 @@ use Fonitas\Platform\Identity\LocalSession;
 use Fonitas\Platform\Identity\Role;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
 use Gemvc\Stcms\Core\Response;
@@ -23,8 +24,12 @@ final class AdminController
 {
     private const SECTIONS = ['overview', 'settings', 'customers', 'applications'];
 
-    public function __construct(private readonly string $root)
-    {
+    private ?PDO $requestPdo = null;
+
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string}|null */
@@ -62,8 +67,9 @@ final class AdminController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            $this->requestPdo = $pdo;
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Administration unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -90,7 +96,7 @@ final class AdminController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             ]);
             return $this->html($content, 403);
         }
@@ -254,7 +260,7 @@ final class AdminController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $settings->forView($lang),
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
             'themes' => SiteSettings::THEMES,
         ] + $extra);
         return $this->html($content, $status);

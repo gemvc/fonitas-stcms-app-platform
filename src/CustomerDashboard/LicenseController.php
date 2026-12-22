@@ -6,11 +6,18 @@ namespace Fonitas\Platform\CustomerDashboard;
 use Fonitas\Platform\FonitasIntegration\{BindingStore, Identifiers, PurchaseAccessClient, PurchaseLink, RemoteConfig};
 use Fonitas\Platform\Identity\{AccountRepository, LocalSession, RateLimiter};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
+use PDO;
 
 final class LicenseController
 {
-    public function __construct(private readonly string $root) {}
+    private ?PDO $requestPdo = null;
+
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {}
 
     public static function route(string $path): ?array
     {
@@ -34,8 +41,12 @@ final class LicenseController
     {
         return new Response($app->getTemplateEngine()->render('commerce/licenses.twig', [
             'lang' => $lang, 'view' => $view, 'csrf' => $app->getCsrfToken(),
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
-            'site' => \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang),
+            'theme' => $this->requestPdo !== null
+                ? \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo)
+                : \Fonitas\Platform\Frontend\ThemeContext::defaults($this->root),
+            'site' => $this->requestPdo !== null
+                ? \Fonitas\Platform\Administration\SiteSettingsRepository::loadForView($lang, $this->requestPdo)
+                : \Fonitas\Platform\Administration\SiteSettingsRepository::defaultsForView($lang),
         ] + $data), $status, [
             'Content-Type'=>'text/html; charset=utf-8','Cache-Control'=>'private, no-store','Referrer-Policy'=>'no-referrer',
         ]);
@@ -49,8 +60,9 @@ final class LicenseController
             return new Response('Method not allowed', 405, ['Allow'=>$mutation ? 'POST' : 'GET, HEAD']);
         }
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo,$this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            $this->requestPdo = $pdo;
+            if (!(new Schema($pdo,$this->root))->isRuntimeReady()) {
                 return $this->render($app,$lang,'unavailable',[],503);
             }
             $account = (new LocalSession($app->getAuthSession(),new AccountRepository($pdo)))->current();

@@ -15,16 +15,22 @@ use Fonitas\Platform\Identity\RateLimiter;
 use Fonitas\Platform\Identity\Role;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
 use Gemvc\Stcms\Core\Response;
+use PDO;
 use Throwable;
 
 /** Customer support portal, staff ticket queue, ticket assignment/analytics, and Owner staff management. */
 final class SupportController
 {
-    public function __construct(private readonly string $root)
-    {
+    private ?PDO $requestPdo = null;
+
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: ?int}|null */
@@ -93,8 +99,9 @@ final class SupportController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            $this->requestPdo = $pdo;
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Support unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -346,7 +353,7 @@ final class SupportController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
             'tickets' => $tickets,
             'ticket' => $activeTicket?->forView(),
             'messages' => $messages,
@@ -387,7 +394,7 @@ final class SupportController
             'account' => $account->forView(),
             'is_owner' => $account->role === Role::Owner,
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
             'tickets' => $tickets,
             'ticket' => $activeTicket?->forView(),
             'messages' => $messages,
@@ -421,7 +428,7 @@ final class SupportController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
             'analytics' => $repo->analytics(),
             'staff' => $staffRepo->listStaffWithStats(),
             'eligible_customers' => $staffRepo->listEligibleCustomers(),
@@ -441,7 +448,7 @@ final class SupportController
             'notice' => 'forbidden',
             'account' => $account->forView(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
         ]);
         return $this->html($content, 403);
     }

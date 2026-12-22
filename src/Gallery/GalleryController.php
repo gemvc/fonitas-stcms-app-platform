@@ -14,16 +14,22 @@ use Fonitas\Platform\Identity\LocalSession;
 use Fonitas\Platform\Identity\Role;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
 use Gemvc\Stcms\Core\Response;
+use PDO;
 use Throwable;
 
 /** Public image gallery, CSP-safe media streaming, and Owner Admin gallery CRUD. */
 final class GalleryController
 {
-    public function __construct(private readonly string $root)
-    {
+    private ?PDO $requestPdo = null;
+
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: ?int}|null */
@@ -66,8 +72,9 @@ final class GalleryController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            $this->requestPdo = $pdo;
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Gallery unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -90,7 +97,7 @@ final class GalleryController
             $content = $app->getTemplateEngine()->render('gallery/public.twig', [
                 'lang' => $lang,
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
                 'items' => $items,
                 'filter_app' => $filterApp,
                 'applications' => $this->boundApplications(),
@@ -111,7 +118,7 @@ final class GalleryController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             ]);
             return $this->html($content, 403);
         }
@@ -252,7 +259,7 @@ final class GalleryController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
             'items' => $items,
             'editing' => $editing?->forView(),
             'applications' => $this->boundApplications(),

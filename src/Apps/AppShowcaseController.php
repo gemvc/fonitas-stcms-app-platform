@@ -11,6 +11,7 @@ use Fonitas\Platform\Gallery\{GalleryItem, GalleryRepository};
 use Fonitas\Platform\Help\{HelpArticle, HelpRepository};
 use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
 use Throwable;
 
@@ -20,8 +21,10 @@ use Throwable;
  */
 final class AppShowcaseController
 {
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: ?string}|null */
@@ -67,8 +70,8 @@ final class AppShowcaseController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Apps unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -78,7 +81,7 @@ final class AppShowcaseController
 
         $repo = new AppShowcaseRepository($pdo);
         $site = SiteSettingsRepository::loadForView($lang, $pdo);
-        $theme = ThemeContext::load($this->root);
+        $theme = ThemeContext::load($this->root, $pdo);
 
         if ($action === 'public_list') {
             $latest = $repo->latestVersionsByShowcase();

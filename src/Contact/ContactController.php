@@ -12,16 +12,20 @@ use Fonitas\Platform\Identity\RateLimiter;
 use Fonitas\Platform\Identity\Role;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
 use Gemvc\Stcms\Core\Response;
+use PDO;
 use Throwable;
 
 /** Public contact form with anti-spam honeypot & rate limiting, plus Owner Admin message inbox. */
 final class ContactController
 {
-    public function __construct(private readonly string $root)
-    {
+    public function __construct(
+        private readonly string $root,
+        private readonly ?ConnectionManagerInterface $db = null,
+    ) {
     }
 
     /** @return array{0: string, 1: string, 2: ?int}|null */
@@ -57,8 +61,8 @@ final class ContactController
         }
 
         try {
-            $pdo = MySqlConnection::open();
-            if (!(new Schema($pdo, $this->root))->isReady()) {
+            $pdo = MySqlConnection::open($this->db);
+            if (!(new Schema($pdo, $this->root))->isRuntimeReady()) {
                 return new Response('Contact unavailable', 503);
             }
         } catch (Throwable $e) {
@@ -71,7 +75,7 @@ final class ContactController
 
         if ($action === 'public') {
             if ($method !== 'POST') {
-                return $this->renderPublic($app, $lang, $site);
+                return $this->renderPublic($app, $lang, $site, $pdo);
             }
             $csrf = $_POST['csrf'] ?? null;
             if (!is_string($csrf) || !$app->verifyCsrfToken($csrf)) {
@@ -79,14 +83,14 @@ final class ContactController
             }
             // Silent honeypot trap: bots filling the hidden website field receive a normal thank-you without persistence.
             if (is_string($_POST['website'] ?? null) && trim($_POST['website']) !== '') {
-                return $this->renderPublic($app, $lang, $site, 'sent', 'success', 200);
+                return $this->renderPublic($app, $lang, $site, $pdo, 'sent', 'success', 200);
             }
             if (!(new RateLimiter($pdo))->allow('contact_form')) {
-                return $this->renderPublic($app, $lang, $site, 'rate', 'error', 429);
+                return $this->renderPublic($app, $lang, $site, $pdo, 'rate', 'error', 429);
             }
             $data = ContactMessage::validateInput($_POST);
             if ($data === null) {
-                return $this->renderPublic($app, $lang, $site, 'invalid', 'error', 422);
+                return $this->renderPublic($app, $lang, $site, $pdo, 'invalid', 'error', 422);
             }
             $newId = $repo->create($data, $lang);
             $mailQueue = new ContactMailQueue($pdo);
@@ -98,7 +102,7 @@ final class ContactController
                     $mailQueue->enqueue($newId, $ownerEmail, $lang);
                 }
             }
-            return $this->renderPublic($app, $lang, $site, 'sent', 'success', 200);
+            return $this->renderPublic($app, $lang, $site, $pdo, 'sent', 'success', 200);
         }
 
         // Owner-only inbox routes
@@ -114,7 +118,7 @@ final class ContactController
                 'notice' => 'forbidden',
                 'account' => $account->forView(),
                 'site' => $site,
-                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+                'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             ]);
             return $this->html($content, 403);
         }
@@ -130,17 +134,17 @@ final class ContactController
             if ($action === 'admin_status') {
                 $status = ContactMessage::validateStatus($_POST['status'] ?? null);
                 if ($status === null || !$repo->updateStatus((int) $messageId, $status)) {
-                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $filterStatus, 'invalid_status', 'error', 422);
+                    return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $filterStatus, 'invalid_status', 'error', 422);
                 }
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, $filterStatus, 'status_updated', 'success', 200);
+                return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $filterStatus, 'status_updated', 'success', 200);
             }
             if ($action === 'admin_delete') {
                 $deleted = $repo->delete((int) $messageId);
-                return $this->renderAdmin($app, $lang, $account, $site, $repo, $filterStatus, $deleted ? 'deleted' : 'not_found', $deleted ? 'success' : 'error', $deleted ? 200 : 404);
+                return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $filterStatus, $deleted ? 'deleted' : 'not_found', $deleted ? 'success' : 'error', $deleted ? 200 : 404);
             }
         }
 
-        return $this->renderAdmin($app, $lang, $account, $site, $repo, $filterStatus);
+        return $this->renderAdmin($app, $lang, $account, $site, $repo, $pdo, $filterStatus);
     }
 
     /** @param array<string, mixed> $site */
@@ -148,6 +152,7 @@ final class ContactController
         Application $app,
         string $lang,
         array $site,
+        PDO $pdo,
         ?string $notice = null,
         string $noticeKind = 'info',
         int $status = 200,
@@ -156,7 +161,7 @@ final class ContactController
             'lang' => $lang,
             'csrf' => $app->getCsrfToken(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             'notice' => $notice,
             'notice_kind' => $noticeKind,
         ]);
@@ -170,6 +175,7 @@ final class ContactController
         Account $account,
         array $site,
         ContactRepository $repo,
+        PDO $pdo,
         ?string $filterStatus,
         ?string $notice = null,
         string $noticeKind = 'info',
@@ -182,7 +188,7 @@ final class ContactController
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
             'site' => $site,
-            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root),
+            'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $pdo),
             'messages' => $messages,
             'counts' => $repo->statusCounts(),
             'filter_status' => $filterStatus,

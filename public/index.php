@@ -70,7 +70,7 @@ try {
     RuntimeGate::assertAllowed($root);
     if ($path === '/health/ready') {
         MailConfiguration::load();
-        $ready = in_array(PASSWORD_ARGON2ID, password_algos(), true) && AssetManifest::isReady($root) && (new Schema(MySqlConnection::open(), $root))->isReady();
+        $ready = in_array(PASSWORD_ARGON2ID, password_algos(), true) && AssetManifest::isReady($root) && (new Schema(MySqlConnection::open(), $root))->verifyIntegrity();
         header('Content-Type: application/json');
         http_response_code($ready ? 200 : 503);
         echo $ready ? '{"status":"ready"}' : '{"status":"not_ready"}';
