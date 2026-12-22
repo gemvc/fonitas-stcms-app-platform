@@ -41,8 +41,16 @@ Central Fonitas signs staff assertions using **asymmetric Ed25519** (never symme
 - **Online (Fonitas reachable):** Every 5 minutes (`now >= recheck_after`), the panel silently re-verifies staff active status and refreshes roles/scopes. Deactivating a staff member in Fonitas terminates panel access within minutes.
 - **Offline (Fonitas temporarily unreachable):** The Ed25519-signed assertion remains valid up to `exp` (**maximum 24 hours**, aligned with `RuntimeLicense` outage grace), after which access fails closed.
 
-## 5. Planned Central Endpoints (`symfony_fonitas` — `Organization`)
+## 5. Shipped Central Endpoints (`symfony_fonitas` — `Organization`)
 
-1. `GET/POST/PATCH/DELETE /api/v1/organizations/{organizationId}/panel-staff` — Manage staff assignments (`user_id`, `roles`, `support_scope`, `allowed_application_ids`, `active`).
-2. `POST /api/v1/developer-panels/oem/staff-assertion` — Exchange authenticated central session (or PKCE code in Phase 3) + installation binding for an Ed25519 `fonitas-panel-auth+jwt` assertion.
-3. `POST /api/v1/developer-panels/oem/staff-recheck` — Lightweight 5-minute online revocation & role-refresh endpoint.
+1. `GET /api/v1/organizations/{organizationId}/panel-staff` — List staff assignments (`ORG_ADMIN`).
+2. `PUT /api/v1/organizations/{organizationId}/panel-staff/{userId}` — Assign/update `roles`, `support_scope` (`ALL_APPS` | `SCOPED_APPS`), `allowed_application_ids`, and `active` (`true` / `false` for instant deactivation).
+3. `DELETE /api/v1/organizations/{organizationId}/panel-staff/{userId}` — Remove staff assignment.
+4. `POST /api/v1/organizations/{organizationId}/panel-staff/assertion` — Exchange authenticated Fonitas user session + `{ origin, installation_id }` for an Ed25519 `fonitas-panel-auth+jwt` assertion + public JWK.
+5. `GET /api/v1/developer-panels/oem/jwks` — Public Ed25519 JWKS endpoint (`Cache-Control: public, max-age=3600`) for offline verification.
+
+## 6. Self-Hosted Panel Login Path (Never Forget)
+
+- **End Customers:** `/{lang}/auth/login` (local MySQL `identity_users` + `LocalSession`).
+- **Central Developer / Staff Workspace:** `/{lang}/admin/fonitas` (`DeveloperBridgeController`: `/api/v1/auth/login` + optional `/api/v1/auth/mfa/verify`) → `PanelAuthClient::issueAndCache()` calls `POST /api/v1/organizations/{organizationId}/panel-staff/assertion` → cached encrypted in `PanelSessionStore` (`var/panel-staff-sessions.json`) → enforced by `PanelGuard::allows($principal, 'system'|'content'|'finance'|'support', $appId)`.
+- **Developer Frontend (Next Step):** Manage staff roles & app scopes under the organization's **Panel Staff** tab using `GET|PUT|DELETE /api/v1/organizations/{organizationId}/panel-staff*`.
