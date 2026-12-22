@@ -6,6 +6,8 @@ A self-hosted modular application platform powered by GEMVC and STCMS, integrate
 
 | Guide | Covers |
 | --- | --- |
+| [Product roadmap (M1–M10)](docs/roadmap.md) | Complete A-to-Z milestone status across host-side modules and central Fonitas bridge |
+| [Developer Workspace Bridge (M5–M10)](docs/developer-workspace-bridge.md) | Central Fonitas sign-in/2FA, app publishing, Web App (`WEB_APPLICATION`) offers, QA, stores, finance & support |
 | [System handbook](docs/selfhosted-handbook.md) | Architecture, roles, data ownership, platform license and buyer commerce |
 | [Backend integration](docs/selfhosted-backend-api.md) | Central REST contracts, authorization, payloads, errors and retries |
 | [Installation and release operator guide](docs/selfhosted-installation-guide.md) | Central setup, release, installer, MySQL, Apache, SMTP and cutover |
@@ -14,9 +16,12 @@ A self-hosted modular application platform powered by GEMVC and STCMS, integrate
 
 ## Current milestone
 
-SH-06A introduces [local Selfhosted runtime licensing](docs/selfhosted-runtime-license.md): exact signed 24-hour offline ceiling, production HTTP/worker gates, and private CLI enrollment/recovery. SH-06B1 adds the [signed release package](docs/signed-release-package.md). SH-06B2–3 add a [standalone browser installer](docs/browser-installer.md) for an optional authorized host compatibility check, verified download, private staging, runtime enrollment, MySQL setup and readiness (qualified end-to-end under HTTPS Apache in CI). The [controlled release preparation workflow](docs/release-distribution.md) separates unsigned builds from protected signing, and `tools/check-release-host.php` verifies hosted release availability and integrity through the shared installer transport. Production key provisioning, HTTPS artifact hosting, Apache DocumentRoot cutover and the hosted pilot remain operator steps.
+All 10 product roadmap milestones (**M1–M10**) and the official [`fonitas/web-license`](https://github.com/gemvc/fonitas-web-license-php) v1.0.0 PHP SDK are implemented and merged on `main`:
 
-Phase 4B2B1 + Multi-App: existing checkout reconciliation; read-only purchase billing, exact invoice links and subscription status; signed purchase linking and live license validity, multi-app bound application catalogue (`/shop` and `/shop/{applicationId}`), central checkout and a local retry journal; local identity and SMTP mail remain application-owned. See [architecture and MVP roadmap](docs/architecture.md), [foundation and contract review](docs/foundation-review.md), and [installation guide](docs/scaffold-installation.md), [local identity](docs/local-identity.md), and [commerce integration](docs/commerce-integration.md).
+- **Host-side Developer Platform (M1–M4):** Guided owner onboarding, unified Theme Engine (10 color + 10 GDPR-safe font palettes), per-app showcase pages & local releases, Email Template Designer & local marketing broadcaster, and safe ZIP Theme Installer / Theme Studio.
+- **Runtime Licensing & Installer (`fonitas/web-license` v1.0.0 + SH-06):** Official Ed25519 `SELFHOSTED_PLATFORM` runtime licensing with exact 24-hour offline grace (`docs/selfhosted-runtime-license.md`), [signed release package](docs/signed-release-package.md), [standalone browser installer](docs/browser-installer.md), and [controlled release workflow](docs/release-distribution.md).
+- **Central Developer Workspace Bridge (M5–M10):** Owner-only central Fonitas sign-in with 2FA & automatic token rotation (`/{lang}/admin/fonitas`), central app creation/editing/icon/cover/binary uploads & Sales Matrix offers (M6), QA testing & `WEB_APPLICATION` publishing workflow (M7), Apple/Google/Microsoft store publishing requests (M8), Owner Finance & Payouts dashboard (`/{lang}/admin/finance`, M9), and Central Marketing & Developer-to-Fonitas Support (`/{lang}/admin/fonitas/{marketing,support}`, M10). See [Developer Workspace Bridge](docs/developer-workspace-bridge.md).
+- **Buyer Commerce & Multi-App Storefront:** Bound multi-app storefront (`/shop`, `/shop/{applicationId}`), Stripe guest checkout, checkout reconciliation, read-only billing/invoices/subscription status, and local identity/SMTP mail. See [architecture](docs/architecture.md), [local identity](docs/local-identity.md), and [commerce integration](docs/commerce-integration.md).
 
 ### Local development installation (isolated fixture)
 
