@@ -15,6 +15,7 @@ final class CentralSessionStore
     private const MAX_BYTES = 65536;
     private const MFA_TTL_SECONDS = 300;
     private readonly string $path;
+    private int $lockDepth = 0;
 
     public function __construct(string $root, ?string $overridePath = null)
     {
@@ -30,8 +31,52 @@ final class CentralSessionStore
             throw new CentralBridgeError('storage_error', 'Developer session directory must exist outside public root.');
         }
         $this->path = $parent . '/' . $name;
-        if (is_link($this->path)) {
+        if (is_link($this->path) || is_link($this->path . '.lock')) {
             throw new CentralBridgeError('storage_error', 'Developer session file cannot be a symbolic link.');
+        }
+    }
+
+    /**
+     * Execute $operation under a re-entrant exclusive file lock (LOCK_EX) on a
+     * private sidecar lock file so concurrent requests cannot race on rotating
+     * central refresh tokens or session writes.
+     *
+     * @template T
+     * @param callable(): T $operation
+     * @return T
+     */
+    public function locked(callable $operation): mixed
+    {
+        if ($this->lockDepth > 0) {
+            return $operation();
+        }
+        $lockPath = $this->path . '.lock';
+        if (is_link($lockPath)) {
+            throw new CentralBridgeError('storage_error', 'Developer session lock cannot be a symbolic link.');
+        }
+        $oldUmask = umask(0077);
+        try {
+            $handle = @fopen($lockPath, 'c+b');
+        } finally {
+            umask($oldUmask);
+        }
+        if ($handle === false) {
+            throw new CentralBridgeError('storage_error', 'Unable to open developer session lock.');
+        }
+        $this->lockDepth++;
+        try {
+            $stat = fstat($handle);
+            if (!is_array($stat) || ($stat['mode'] & 0170077) !== 0100000) {
+                throw new CentralBridgeError('storage_error', 'Unsafe developer session lock permissions.');
+            }
+            if (!flock($handle, LOCK_EX)) {
+                throw new CentralBridgeError('storage_error', 'Unable to acquire developer session lock.');
+            }
+            return $operation();
+        } finally {
+            $this->lockDepth--;
+            @flock($handle, LOCK_UN);
+            fclose($handle);
         }
     }
 
@@ -89,7 +134,9 @@ final class CentralSessionStore
                 'connected_at' => $session->connectedAt,
             ],
         ];
-        $this->writeRaw($payload);
+        $this->locked(function () use ($payload): void {
+            $this->writeRaw($payload);
+        });
     }
 
     public function savePendingMfa(int $ownerAccountId, string $apiBase, string $email, #[\SensitiveParameter] string $challengeToken): void
@@ -104,7 +151,9 @@ final class CentralSessionStore
                 'expires_at' => time() + self::MFA_TTL_SECONDS,
             ],
         ];
-        $this->writeRaw($payload);
+        $this->locked(function () use ($payload): void {
+            $this->writeRaw($payload);
+        });
     }
 
     /** @return array{email: string, challenge_token: string}|null */
@@ -131,10 +180,12 @@ final class CentralSessionStore
 
     public function clear(): void
     {
-        clearstatcache(true, $this->path);
-        if (file_exists($this->path) && !is_link($this->path)) {
-            @unlink($this->path);
-        }
+        $this->locked(function (): void {
+            clearstatcache(true, $this->path);
+            if (file_exists($this->path) && !is_link($this->path)) {
+                @unlink($this->path);
+            }
+        });
     }
 
     /** @return array<string, mixed>|null */
@@ -169,15 +220,36 @@ final class CentralSessionStore
         if (!is_writable($dir) || is_link($this->path)) {
             throw new CentralBridgeError('storage_error', 'Developer session directory is not writable.');
         }
-        $json = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-        $tmp = tempnam($dir, 'devsess_');
-        if ($tmp === false) {
+        $json = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+        $tmp = tempnam($dir, '.devsess_');
+        if ($tmp === false || dirname($tmp) !== $dir) {
+            if (is_string($tmp)) {
+                @unlink($tmp);
+            }
             throw new CentralBridgeError('storage_error', 'Unable to allocate temporary session file.');
         }
-        if (@chmod($tmp, 0600) === false || file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $this->path)) {
-            @unlink($tmp);
-            throw new CentralBridgeError('storage_error', 'Unable to persist developer session.');
+        try {
+            if (@chmod($tmp, 0600) === false) {
+                throw new CentralBridgeError('storage_error', 'Unable to secure temporary session file.');
+            }
+            $handle = @fopen($tmp, 'wb');
+            if ($handle === false) {
+                throw new CentralBridgeError('storage_error', 'Unable to open temporary session file.');
+            }
+            try {
+                if (fwrite($handle, $json) !== strlen($json) || !fflush($handle) || !fsync($handle)) {
+                    throw new CentralBridgeError('storage_error', 'Unable to flush developer session.');
+                }
+            } finally {
+                fclose($handle);
+            }
+            if (!@rename($tmp, $this->path)) {
+                throw new CentralBridgeError('storage_error', 'Unable to persist developer session.');
+            }
+        } finally {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
         }
-        @chmod($this->path, 0600);
     }
 }
