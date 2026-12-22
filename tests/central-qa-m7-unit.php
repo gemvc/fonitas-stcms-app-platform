@@ -189,6 +189,75 @@ try {
         $badUuidCaught = $e->errorCode === 'validation_failed';
     }
     $check($badUuidCaught, 'assignQaTester rejects invalid tester_profile_id before HTTP call');
+
+    // 2f. Web Application (WEB_APPLICATION) offer activation & gallery listing normalization
+    $offerId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    $listingId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    $queue[] = new HttpResponse(
+        201,
+        ['content-type' => ['application/json']],
+        json_encode(['data' => ['id' => $offerId, 'listing_id' => $listingId, 'status' => 'OPEN'], 'meta' => []], JSON_THROW_ON_ERROR),
+        0.01,
+    );
+    $webActivated = $client->activateSalesOffer($session, $appId, [
+        'sku_id' => 'MONTHLY_PREMIUM',
+        'rebate_percent' => '0',
+        'web_app_mode' => '1',
+        'web_domain_limit' => '5',
+    ], $store);
+    $check($webActivated['offer_id'] === $offerId, 'Web Application offer activated');
+    $wReq = end($captured);
+    $wBody = json_decode((string) $wReq->body, true, 16, JSON_THROW_ON_ERROR);
+    $check($wBody['covered_platforms'] === ['WEB'] && $wBody['web_domain_limit'] === 5, 'web_app_mode enforces WEB-only covered_platforms and web_domain_limit');
+
+    $badWebOfferCaught = false;
+    try {
+        $client->activateSalesOffer($session, $appId, [
+            'sku_id' => 'MONTHLY_PREMIUM',
+            'rebate_percent' => '0',
+            'covered_platforms' => ['WEB', 'MACOS'],
+            'web_domain_limit' => '3',
+        ], $store);
+    } catch (CentralBridgeError $e) {
+        $badWebOfferCaught = $e->errorCode === 'web_offer_invalid';
+    }
+    $check($badWebOfferCaught, 'web_domain_limit with non-WEB platform rejected before HTTP call');
+
+    $queue[] = new HttpResponse(
+        200,
+        ['content-type' => ['application/json']],
+        json_encode(['data' => [[
+            'id' => $listingId,
+            'application_id' => $appId,
+            'organization_id' => $orgId,
+            'status' => 'OPEN',
+            'offers' => [[
+                'id' => $offerId,
+                'title' => 'Web SaaS Plan',
+                'status' => 'OPEN',
+                'discount_percent' => 0,
+                'sku_id' => 'MONTHLY_PREMIUM',
+                'license_definition' => [
+                    'pricing' => ['amount_minor' => 1990, 'currency' => 'EUR', 'billing_period' => 'MONTHLY'],
+                    'license_terms' => [
+                        'license_type' => 'INDIVIDUAL',
+                        'runtime_term' => 'SUBSCRIPTION',
+                        'covered_platforms' => ['WEB'],
+                        'web_domain_limit' => 5,
+                    ],
+                ],
+                'checkout_ready' => true,
+            ]],
+        ]], 'meta' => []], JSON_THROW_ON_ERROR),
+        0.01,
+    );
+    $listings = $client->listGalleryListings($session, $store)['items'];
+    $check(
+        $listings[0]['offers'][0]['covered_platforms'] === ['WEB']
+            && $listings[0]['offers'][0]['web_domain_limit'] === 5
+            && $listings[0]['offers'][0]['runtime_term'] === 'SUBSCRIPTION',
+        'listGalleryListings exposes covered_platforms, web_domain_limit, and runtime_term'
+    );
 } finally {
     @unlink($tmpDir . '/var/dev-session.json');
     @rmdir($tmpDir . '/var');
@@ -197,7 +266,7 @@ try {
 
 // 3. Compile updated Twig templates
 $twig = new TwigEnvironment(new FilesystemLoader(dirname(__DIR__) . '/templates'));
-foreach (['developer_bridge/admin.twig', 'developer_bridge/app_detail.twig'] as $tpl) {
+foreach (['developer_bridge/admin.twig', 'developer_bridge/app_new.twig', 'developer_bridge/app_detail.twig'] as $tpl) {
     $twig->load($tpl);
     $check(true, 'Twig template compiles: ' . $tpl);
 }

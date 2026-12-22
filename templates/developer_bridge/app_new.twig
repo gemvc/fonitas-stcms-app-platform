@@ -66,6 +66,9 @@
 
             <fieldset>
                 <legend>{{ de ? 'Unterstützte Plattformen' : 'Supported Platforms' }}</legend>
+                <p class="muted">{{ de
+                    ? 'Wählen Sie WEB aus, um eine Web-Anwendung mit domainbasierter Fonitas Web-Lizenz (WEB_APPLICATION) zu veröffentlichen.'
+                    : 'Select WEB to publish a Web Application with domain-licensed Fonitas Web Licensing (WEB_APPLICATION).' }}</p>
                 <div class="checkbox-row">
                     {% for platform in platforms %}
                         <label>

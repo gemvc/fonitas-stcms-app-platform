@@ -520,6 +520,9 @@ final class CentralAppsClient
                         'price_formatted' => $amountMinor !== null ? number_format($amountMinor / 100, 2, '.', '') . ' ' . $currency : '—',
                         'billing_period' => $billingPeriod,
                         'license_type' => is_array($terms) && is_string($terms['license_type'] ?? null) ? $terms['license_type'] : '',
+                        'runtime_term' => is_array($terms) && is_string($terms['runtime_term'] ?? null) ? $terms['runtime_term'] : '',
+                        'covered_platforms' => is_array($terms) ? $this->parsePlatforms($terms['covered_platforms'] ?? null) : [],
+                        'web_domain_limit' => is_array($terms) && is_int($terms['web_domain_limit'] ?? null) ? $terms['web_domain_limit'] : null,
                         'valid_from' => is_string($offer['valid_from'] ?? null) ? $offer['valid_from'] : null,
                         'valid_to' => is_string($offer['valid_to'] ?? null) ? $offer['valid_to'] : null,
                         'checkout_ready' => ($offer['checkout_ready'] ?? false) === true,
@@ -590,8 +593,9 @@ final class CentralAppsClient
             $payload['license_type'] = $licenseType;
         }
         $platforms = $this->parsePlatforms($input['covered_platforms'] ?? null);
-        if ($platforms !== []) {
-            $payload['covered_platforms'] = $platforms;
+        $webAppMode = !empty($input['web_app_mode']);
+        if ($webAppMode) {
+            $platforms = ['WEB'];
         }
         foreach (['seats' => 10000, 'devices_per_seat' => 100, 'web_domain_limit' => 10000] as $field => $max) {
             $raw = $input[$field] ?? null;
@@ -604,6 +608,20 @@ final class CentralAppsClient
                     $payload[$field] = $val;
                 }
             }
+        }
+        if (isset($payload['web_domain_limit'])) {
+            if ($platforms === []) {
+                $platforms = ['WEB'];
+            } elseif ($platforms !== ['WEB']) {
+                throw new CentralBridgeError(
+                    'web_offer_invalid',
+                    'Web Application offers with web_domain_limit must target only the WEB platform.',
+                    422
+                );
+            }
+        }
+        if ($platforms !== []) {
+            $payload['covered_platforms'] = $platforms;
         }
         foreach (['valid_from', 'valid_to'] as $dateField) {
             $iso = $this->normalizeIsoDateTime($input[$dateField] ?? null);
