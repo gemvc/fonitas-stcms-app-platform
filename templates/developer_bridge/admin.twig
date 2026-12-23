@@ -1,15 +1,24 @@
 {% extends 'themes/default/layout.twig' %}
 {% set de = lang == 'de' %}
-{% block title %}{{ de ? 'Fonitas Entwickler-Workspace' : 'Fonitas Developer Workspace' }} — {{ site.brand_name }}{% endblock %}
+{% set _roles = panel_principal is defined and panel_principal and panel_principal.roles is iterable
+    ? panel_principal.roles
+    : (account is defined and account and account.roles is defined and account.roles is iterable
+        ? account.roles
+        : (account is defined and account and account.role == 'owner' ? ['PANEL_ADMIN'] : [])) %}
+{% set _is_admin = 'PANEL_ADMIN' in _roles %}
+{% set _can_content = _is_admin or 'PANEL_CONTENT' in _roles %}
+{% set _can_finance = _is_admin or 'PANEL_FINANCE' in _roles %}
+{% set _can_support = _is_admin or 'PANEL_SUPPORT' in _roles %}
+{% block title %}{{ de ? 'Business-Portal Team-Anmeldung (Fonitas SSO)' : 'Business Portal Staff Sign-In (Fonitas SSO)' }} — {{ site.brand_name }}{% endblock %}
 
 {% block content %}
 <div class="admin-shell">
     <div class="admin-head">
         <div>
-            <h1>{{ de ? 'Fonitas Entwickler-Workspace' : 'Fonitas Developer Workspace' }}</h1>
+            <h1>{{ de ? 'Business-Portal Team-Anmeldung (Fonitas SSO)' : 'Business Portal Staff Sign-In (Fonitas SSO)' }}</h1>
             <p class="muted">{{ de
-                ? 'Verbinden Sie Ihr zentrales Fonitas-Entwicklerkonto, um Organisationen, App-Registrierungen, QA, Store-Publishing, Finanzen und Support direkt aus diesem Panel zu steuern.'
-                : 'Connect your central Fonitas developer account to manage organizations, app registrations, QA, store publishing, finance, and Fonitas support directly from this panel.' }}</p>
+                ? 'Melden Sie sich mit Ihrem zentralen Fonitas-Konto an, um die Ihnen zugewiesenen Bereiche dieses Business-Portals zu öffnen. Rollen und Zugriffe werden zentral über Fonitas verwaltet.'
+                : 'Sign in with your central Fonitas account to access your assigned desks on this Business Portal. Staff roles and revocation are managed centrally by Fonitas.' }}</p>
         </div>
     </div>
 
@@ -60,108 +69,145 @@
         <section class="panel-card">
             <div class="admin-head">
                 <div>
-                    <h2>{{ de ? 'Verbundenes Fonitas-Konto' : 'Connected Fonitas Account' }}</h2>
+                    <h2>{{ de ? 'Angemeldetes Fonitas-Konto' : 'Signed-In Fonitas Account' }}</h2>
                     <p class="muted">
                         <strong>{{ central.display_name }}</strong> ({{ central.email }})
                         · {{ de ? 'Verbunden seit' : 'Connected at' }}: <code>{{ central.connected_at }}</code>
                     </p>
+                    {% if _roles|length > 0 %}
+                        <p class="muted" style="margin-top:0.35rem">
+                            {{ de ? 'Zugewiesene Portal-Rollen' : 'Assigned Business Portal roles' }}:
+                            <code>{{ _roles|join(', ') }}</code>
+                            {% if 'PANEL_SUPPORT' in _roles and not _is_admin %}
+                                · <code>{{ panel_principal.support_scope ?? account.support_scope ?? 'ALL_APPS' }}</code>
+                            {% endif %}
+                        </p>
+                    {% endif %}
                 </div>
                 <form method="post" action="/{{ lang }}/admin/fonitas/disconnect">
                     <input type="hidden" name="csrf_token" value="{{ csrf }}">
-                    <button type="submit" class="btn btn-secondary">{{ de ? 'Trennen' : 'Disconnect' }}</button>
+                    <button type="submit" class="btn btn-secondary">{{ de ? 'Abmelden' : 'Sign out' }}</button>
                 </form>
             </div>
 
-            {% if organizations|length > 0 %}
-                <form method="post" action="/{{ lang }}/admin/fonitas/organization" class="form-grid">
-                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
-                    <label>
-                        <span>{{ de ? 'Aktive Organisation' : 'Active Organization' }}</span>
-                        <select name="organization_id" required>
-                            {% for org in organizations %}
-                                <option value="{{ org.id }}" {% if central.organization_id == org.id %}selected{% endif %}>
-                                    {{ org.display_name }}{% if org.country_code %} ({{ org.country_code }}){% endif %} — {{ org.status }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </label>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">{{ de ? 'Organisation wechseln' : 'Switch organization' }}</button>
-                    </div>
-                </form>
-            {% else %}
-                <p class="muted">{{ de ? 'Noch keine Organisation in diesem Fonitas-Konto gefunden.' : 'No organization found on this Fonitas account yet.' }}</p>
-            {% endif %}
-        </section>
-
-        <section class="panel-card">
-            <div class="admin-head">
-                <h2>{{ de ? 'Zentrale Anwendungen auf Fonitas' : 'Central Applications on Fonitas' }} ({{ applications|length }})</h2>
-                {% if central.organization_id %}
-                    <a href="/{{ lang }}/admin/fonitas/apps/new" class="btn btn-primary">{{ de ? '+ Neue zentrale App' : '+ Create Central App' }}</a>
+            {% if _is_admin %}
+                {% if organizations|length > 0 %}
+                    <form method="post" action="/{{ lang }}/admin/fonitas/organization" class="form-grid">
+                        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                        <label>
+                            <span>{{ de ? 'Aktive Organisation' : 'Active Organization' }}</span>
+                            <select name="organization_id" required>
+                                {% for org in organizations %}
+                                    <option value="{{ org.id }}" {% if central.organization_id == org.id %}selected{% endif %}>
+                                        {{ org.display_name }}{% if org.country_code %} ({{ org.country_code }}){% endif %} — {{ org.status }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">{{ de ? 'Organisation wechseln' : 'Switch organization' }}</button>
+                        </div>
+                    </form>
+                {% else %}
+                    <p class="muted">{{ de ? 'Noch keine Organisation in diesem Fonitas-Konto gefunden.' : 'No organization found on this Fonitas account yet.' }}</p>
                 {% endif %}
-            </div>
-            {% if applications|length > 0 %}
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>{{ de ? 'Name' : 'Name' }}</th>
-                                <th>Slug</th>
-                                <th>Status</th>
-                                <th>Application ID</th>
-                                <th>{{ de ? 'Aktion' : 'Action' }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in applications %}
-                                <tr>
-                                    <td><strong>{{ item.name }}</strong></td>
-                                    <td><code>{{ item.slug ?: '—' }}</code></td>
-                                    <td><span class="badge">{{ item.status }}</span></td>
-                                    <td><code>{{ item.id }}</code></td>
-                                    <td><a href="/{{ lang }}/admin/fonitas/apps/{{ item.id }}" class="btn btn-secondary">{{ de ? 'Verwalten' : 'Manage' }}</a></td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <p class="muted">{{ de
-                    ? 'Noch keine zentralen Anwendungen für diese Organisation vorhanden.'
-                    : 'No central applications found for this organization yet.' }}</p>
             {% endif %}
         </section>
 
-        <section class="panel-card">
-            <div class="admin-head">
-                <div>
-                    <h2>{{ de ? 'Zentrale Workspace-Module (M5–M10 aktiv)' : 'Central Workspace Modules (M5–M10 Active)' }}</h2>
+        {% if not _is_admin %}
+            <section class="panel-card">
+                <div class="admin-head">
+                    <div>
+                        <h2>{{ de ? 'Ihre Business-Portal-Bereiche' : 'Your Business Portal Desks' }}</h2>
+                        <p class="muted">{{ de
+                            ? 'Öffnen Sie direkt die Arbeitsbereiche, die für Ihre Rolle in diesem Business-Portal freigeschaltet sind.'
+                            : 'Jump directly into the desks enabled for your assigned role on this Business Portal.' }}</p>
+                    </div>
+                    <div class="form-actions">
+                        {% if _can_support %}
+                            <a href="/{{ lang }}/admin/tickets" class="btn btn-primary">{{ de ? 'Support-Tickets' : 'Support Tickets' }}</a>
+                        {% endif %}
+                        {% if _can_content %}
+                            <a href="/{{ lang }}/admin/pages" class="btn btn-secondary">{{ de ? 'Seiten (CMS)' : 'Pages (CMS)' }}</a>
+                            <a href="/{{ lang }}/admin/help" class="btn btn-secondary">{{ de ? 'Hilfe & FAQ' : 'Help & Docs' }}</a>
+                            <a href="/{{ lang }}/admin/marketing" class="btn btn-secondary">{{ de ? 'E-Mail & Marketing' : 'Email & Marketing' }}</a>
+                        {% endif %}
+                        {% if _can_finance %}
+                            <a href="/{{ lang }}/admin/finance" class="btn btn-secondary">{{ de ? 'Finanzen & Auszahlungen' : 'Finance & Payouts' }}</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+        {% else %}
+            <section class="panel-card">
+                <div class="admin-head">
+                    <h2>{{ de ? 'Zentrale Anwendungen auf Fonitas' : 'Central Applications on Fonitas' }} ({{ applications|length }})</h2>
+                    {% if central.organization_id %}
+                        <a href="/{{ lang }}/admin/fonitas/apps/new" class="btn btn-primary">{{ de ? '+ Neue zentrale App' : '+ Create Central App' }}</a>
+                    {% endif %}
+                </div>
+                {% if applications|length > 0 %}
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>{{ de ? 'Name' : 'Name' }}</th>
+                                    <th>Slug</th>
+                                    <th>Status</th>
+                                    <th>Application ID</th>
+                                    <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in applications %}
+                                    <tr>
+                                        <td><strong>{{ item.name }}</strong></td>
+                                        <td><code>{{ item.slug ?: '—' }}</code></td>
+                                        <td><span class="badge">{{ item.status }}</span></td>
+                                        <td><code>{{ item.id }}</code></td>
+                                        <td><a href="/{{ lang }}/admin/fonitas/apps/{{ item.id }}" class="btn btn-secondary">{{ de ? 'Verwalten' : 'Manage' }}</a></td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
                     <p class="muted">{{ de
-                        ? 'Alle zentralen Module sind aktiv: App-Erstellung & Verkaufsmatrix (M6), QA & Web-App-Publishing (M7), Store-Publishing (M8), Finanzen & Auszahlungen (M9) sowie Fonitas-Marketing & Support (M10).'
-                        : 'All central modules are active: App Creation & Sales Matrix (M6), QA & Web App Publishing (M7), Store Publishing (M8), Finance & Payouts (M9), and Fonitas Marketing & Support (M10).' }}</p>
+                        ? 'Noch keine zentralen Anwendungen für diese Organisation vorhanden.'
+                        : 'No central applications found for this organization yet.' }}</p>
+                {% endif %}
+            </section>
+
+            <section class="panel-card">
+                <div class="admin-head">
+                    <div>
+                        <h2>{{ de ? 'Portal-Admin-Module' : 'Portal Admin Modules' }}</h2>
+                        <p class="muted">{{ de
+                            ? 'Schnellzugriff auf Finanzen, Marketing und Support-Verwaltung für Portal-Administratoren.'
+                            : 'Quick links to finance, marketing, and support operations for Portal Administrators.' }}</p>
+                    </div>
+                    <div class="form-actions">
+                        <a href="/{{ lang }}/admin/finance" class="btn btn-secondary">{{ de ? 'Finanzen' : 'Finance' }}</a>
+                        <a href="/{{ lang }}/admin/fonitas/marketing" class="btn btn-secondary">{{ de ? 'Marketing' : 'Marketing' }}</a>
+                        <a href="/{{ lang }}/admin/fonitas/support" class="btn btn-secondary">{{ de ? 'Support' : 'Support' }}</a>
+                    </div>
                 </div>
-                <div class="form-actions">
-                    <a href="/{{ lang }}/admin/finance" class="btn btn-secondary">{{ de ? 'Finanzen' : 'Finance' }}</a>
-                    <a href="/{{ lang }}/admin/fonitas/marketing" class="btn btn-secondary">{{ de ? 'Marketing' : 'Marketing' }}</a>
-                    <a href="/{{ lang }}/admin/fonitas/support" class="btn btn-secondary">{{ de ? 'Support' : 'Support' }}</a>
-                </div>
-            </div>
-        </section>
+            </section>
+        {% endif %}
     {% elseif pending_mfa %}
         <section class="panel-card">
             <h2>{{ de ? 'Zwei-Faktor-Verifizierung (TOTP)' : 'Two-Factor Verification (TOTP)' }}</h2>
             <p class="muted">{{ de
-                ? 'Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App für'
-                : 'Enter the 6-digit code from your authenticator app for' }} <strong>{{ pending_mfa.email }}</strong>.</p>
+                ? 'Geben Sie den 6-stelligen Zahlencode aus Ihrer Authenticator-App für'
+                : 'Enter the 6-digit numeric code from your authenticator app for' }} <strong>{{ pending_mfa.email }}</strong>.</p>
             <form method="post" action="/{{ lang }}/admin/fonitas/mfa" class="form-grid">
                 <input type="hidden" name="csrf_token" value="{{ csrf }}">
                 <label>
-                    <span>{{ de ? '6-stelliger Code' : '6-digit code' }}</span>
-                    <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="123456">
+                    <span>{{ de ? '6-stelliger Authenticator-Code (nur Ziffern)' : '6-digit authenticator code (digits only)' }}</span>
+                    <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus required placeholder="000000" style="letter-spacing:0.35em;font-family:monospace;font-size:1.1rem">
                 </label>
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">{{ de ? 'Verifizieren & verbinden' : 'Verify & connect' }}</button>
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Verifizieren & anmelden' : 'Verify & sign in' }}</button>
                 </div>
             </form>
             <form method="post" action="/{{ lang }}/admin/fonitas/mfa-cancel" class="form-actions">
@@ -171,15 +217,15 @@
         </section>
     {% else %}
         <section class="panel-card">
-            <h2>{{ de ? 'Mit Fonitas Entwicklerkonto verbinden' : 'Connect Fonitas Developer Account' }}</h2>
+            <h2>{{ de ? 'Mit Fonitas SSO anmelden' : 'Sign in with Fonitas SSO' }}</h2>
             <p class="muted">{{ de
-                ? 'Ihre Zugangsdaten werden nur zur einmaligen Anmeldung an die zentrale Fonitas-API gesendet und niemals lokal gespeichert. Sitzungs-Tokens bleiben streng serverseitig (0600).'
-                : 'Your credentials are sent only to the central Fonitas API for sign-in and are never stored locally. Session tokens stay strictly server-side (0600).' }}</p>
+                ? 'Ihre Zugangsdaten werden ausschließlich zur zentralen Fonitas-SSO-Anmeldung gesendet und niemals lokal gespeichert. Sitzungs-Tokens bleiben streng serverseitig (0600).'
+                : 'Your credentials are sent only to central Fonitas SSO for authentication and are never stored locally. Session tokens stay strictly server-side (0600).' }}</p>
             <form method="post" action="/{{ lang }}/admin/fonitas/login" class="form-grid">
                 <input type="hidden" name="csrf_token" value="{{ csrf }}">
                 <label>
                     <span>{{ de ? 'Fonitas E-Mail' : 'Fonitas Email' }}</span>
-                    <input type="email" name="email" required autocomplete="username" placeholder="developer@example.com">
+                    <input type="email" name="email" required autocomplete="username" placeholder="staff@company.com">
                 </label>
                 <label>
                     <span>{{ de ? 'Passwort' : 'Password' }}</span>
@@ -190,7 +236,7 @@
                     <input type="text" name="tenant_slug" value="fonitas" pattern="[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?" required>
                 </label>
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">{{ de ? 'Mit Fonitas verbinden' : 'Connect to Fonitas' }}</button>
+                    <button type="submit" class="btn btn-primary">{{ de ? 'Mit Fonitas anmelden' : 'Sign in with Fonitas' }}</button>
                 </div>
             </form>
         </section>
