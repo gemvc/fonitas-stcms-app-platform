@@ -36,7 +36,7 @@ Why this boundary is non-negotiable:
 | Actor | Where They Sign In | What They Access | What They Do **Not** Access |
 | --- | --- | --- | --- |
 | **Organization Owner / Admin (`ORG_ADMIN`)** | `developerpannel.fonitas.com` | Developer Panel: company profile, applications, releases, gallery offers, licenses, Business Portal domains & subscriptions, **Portal Staff & Roles** | — |
-| **Invited Portal Staff (`ORG_MEMBER` + `PANEL_*` roles)** | Developer's own-domain Business Portal (`https://{domain}/{lang}/admin/fonitas`) via Fonitas SSO | Their assigned Business Portal desks (`PANEL_ADMIN`, `PANEL_CONTENT`, `PANEL_FINANCE`, `PANEL_SUPPORT` with optional app scope) | **Not** the Fonitas Developer Panel (`developerpannel.fonitas.com`) |
+| **Invited Portal Staff (`ORG_MEMBER` + `PANEL_*` roles)** | Developer's own-domain Business Portal (`https://{domain}/{lang}/admin/fonitas`) via Fonitas SSO | Their assigned Business Portal desks (`PANEL_ADMIN`, `PANEL_CONTENT`, `PANEL_FINANCE`, `PANEL_SUPPORT` with optional app scope and per-domain scope) | **Not** the Fonitas Developer Panel (`developerpannel.fonitas.com`) |
 | **Local End-Customer / Buyer** | Developer's own-domain Business Portal | Public website, `/shop`, local account, purchased licenses, support tickets, help center | Neither Fonitas Developer Panel nor central staff SSO |
 
 ---
@@ -48,3 +48,15 @@ Why this boundary is non-negotiable:
 3. **Invited staff (`ORG_MEMBER`) accept their invitation to access the developer's Business Portal—not the Fonitas Developer Panel.** Never route or prompt `ORG_MEMBER` invitees to operate inside `developerpannel.fonitas.com`.
 4. **End-customer data stays local** to each developer's Business Portal; central Fonitas only holds authoritative commerce, license entitlements, and organization/staff identity.
 5. **Keep naming consistent:** Refer to `fonitas-stcms-app-platform` in user-facing UI as **Business Portal** (not "Selfhosted"), while keeping internal API/route paths stable.
+
+---
+
+## 5. Business Portal Domains, Pricing & Portal Staff Model
+
+- **Multiple domains per organization:** An organization can register multiple `https://` Business Portal domains (`organization_selfhosted_installations`, unique per `(organization_public_id, origin)`). Each registered domain has its own independent `installation_id`, runtime license entitlement, and enrollment token.
+- **Per-domain pricing (`SelfhostedPlan`):** Each Business Portal domain includes a one-time **14-day free trial (`€0`)**, then **€12/month** (`MONTHLY`) or **€99/year** (`YEARLY`) per domain.
+- **Member identity vs. private KYC:** `GET /api/v1/organizations/{id}/members` exposes member `email` and account `display_name` for team management, while `/api/v1/auth/personal-profile` (KYC, address, identity documents, bank details) remains strictly self-managed and private to the individual Fonitas user.
+- **Org-scoped Staff Profiles & Per-Domain Access (`organization_panel_staff_assignments`):**
+  - **Roles & support scope:** `PANEL_ADMIN`, `PANEL_CONTENT`, `PANEL_FINANCE`, `PANEL_SUPPORT` (`ALL_APPS` or `SCOPED_APPS` via `allowed_application_ids`).
+  - **Per-domain scoping:** `portal_scope` supports **`ALL_DOMAINS`** (default, access to all organization Business Portals) or **`SCOPED_DOMAINS`** (`allowed_installation_ids`), enforced centrally in `PanelStaffDirectory::issueAssertion()` (returns `403` for non-allowed domains).
+  - **Org-scoped staff profile metadata:** `ORG_ADMIN` can maintain org-specific `display_name` (Full Name), `job_title`, `department`, `work_phone`, and `notes` per staff member without touching their personal Fonitas account; `display_name` is propagated into the Ed25519 SSO assertion for display inside the Business Portal.
