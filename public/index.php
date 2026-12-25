@@ -30,6 +30,18 @@ use Fonitas\Platform\Website\PublicRouter;
 use Gemvc\Stcms\Core\Bootstrap;
 
 $root = dirname(__DIR__);
+if (PHP_SAPI === 'cli-server') {
+    $reqPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    if (is_string($reqPath) && $reqPath !== '/' && !str_ends_with(strtolower($reqPath), '.php')) {
+        $realPublic = realpath(__DIR__);
+        $realFile = realpath(__DIR__ . $reqPath);
+        if ($realPublic !== false && $realFile !== false
+            && str_starts_with($realFile, $realPublic . DIRECTORY_SEPARATOR)
+            && is_file($realFile)) {
+            return false;
+        }
+    }
+}
 require $root . '/vendor/autoload.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
