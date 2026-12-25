@@ -61,6 +61,12 @@
                 {{ de
                     ? 'Dieses Business-Portal ist noch nicht mit einer Fonitas-Installation verknüpft. Setzen Sie FONITAS_INSTALLATION_ID aus developerpannel.fonitas.com/selfhosted in Ihrer .env-Datei.'
                     : 'This Business Portal is not linked to a Fonitas installation yet. Set FONITAS_INSTALLATION_ID from developerpannel.fonitas.com/selfhosted in your .env file.' }}
+            {% elseif notice == 'forbidden' %}
+                {{ de ? 'Zugriff von der zentralen Fonitas-API verweigert (403).' : 'Access denied by central Fonitas API (403).' }}
+            {% elseif notice == 'invalid_response' %}
+                {{ de ? 'Unerwartete Antwort oder fehlende Sitzungs-Cookies von der zentralen Fonitas-API.' : 'Unexpected response or missing session cookies from central Fonitas API.' }}
+            {% elseif notice == 'storage_error' %}
+                {{ de ? 'Lokaler Sitzungsspeicher (var/) ist nicht beschreibbar.' : 'Local session storage (var/) is not writable.' }}
             {% else %}
                 {{ de ? 'Die zentrale Fonitas-API ist derzeit nicht erreichbar.' : 'The central Fonitas API is currently unavailable.' }}
             {% endif %}

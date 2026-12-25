@@ -178,6 +178,7 @@ final class DeveloperBridgeController
             }
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=unavailable');
         } catch (CentralBridgeError $e) {
+            error_log('Central login error: ' . $e->errorCode . ' (HTTP ' . $e->statusCode . ')');
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=' . rawurlencode($e->errorCode));
         }
     }
@@ -206,6 +207,7 @@ final class DeveloperBridgeController
             $session = $client->verifyMfa($ownerKey, $pending['email'], $pending['challenge_token'], $code);
             return $this->completeCentralSignIn($account, $panelCtx, $store, $client, $session, $lang);
         } catch (CentralBridgeError $e) {
+            error_log('Central MFA error: ' . $e->errorCode . ' (HTTP ' . $e->statusCode . ')');
             if ($e->errorCode === 'mfa_expired') {
                 $store->clear();
             }
