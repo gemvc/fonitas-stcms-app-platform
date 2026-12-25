@@ -24,7 +24,7 @@ final readonly class CentralSession
         public ?string $organizationName,
         public string $connectedAt,
     ) {
-        if ($ownerAccountId <= 0 || trim($apiBase) === '' || trim($accessToken) === ''
+        if ($ownerAccountId < 0 || trim($apiBase) === '' || trim($accessToken) === ''
             || trim($refreshToken) === '' || !Identifiers::uuid($userId)
             || trim($email) === '' || trim($displayName) === '') {
             throw new CentralBridgeError('invalid_session', 'Invalid central developer session.');

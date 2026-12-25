@@ -245,5 +245,19 @@
             </form>
         </section>
     {% endif %}
+
+    {% if dev_debug is defined and dev_debug %}
+        <details class="panel-card sso-card" open>
+            <summary><strong>Dev Diagnostics (FONITAS_ENV=development)</strong></summary>
+            <dl class="admin-dl" style="margin-top:0.75rem;margin-bottom:0;font-size:0.86rem">
+                <dt>notice</dt><dd><code>{{ dev_debug.notice }}</code></dd>
+                <dt>API_BASE_URL</dt><dd><code>{{ dev_debug.api_base }}</code></dd>
+                <dt>APP_PUBLIC_URL</dt><dd><code>{{ dev_debug.app_public_url }}</code></dd>
+                <dt>FONITAS_INSTALLATION_ID</dt><dd><code>{{ dev_debug.installation_id }}</code></dd>
+                <dt>DB driver</dt><dd><code>{{ dev_debug.db_driver }}</code></dd>
+                <dt>States</dt><dd><code>pending_mfa={{ dev_debug.has_pending_mfa ? 'yes' : 'no' }}, central_session={{ dev_debug.has_central_session ? 'yes' : 'no' }}, panel_principal={{ dev_debug.has_panel_principal ? 'yes' : 'no' }}, local_account={{ dev_debug.has_local_account ? 'yes' : 'no' }}</code></dd>
+            </dl>
+        </details>
+    {% endif %}
 </div>
 {% endblock %}

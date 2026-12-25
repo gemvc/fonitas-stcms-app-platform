@@ -378,6 +378,21 @@ final class DeveloperBridgeController
         ?string $notice,
     ): Response {
         $viewAccount = $principal?->forView() ?? $account?->forView();
+        $devDebug = null;
+        if (\Fonitas\Platform\Configuration\Environment::value('FONITAS_ENV', 'production') === 'development') {
+            $instId = trim(\Fonitas\Platform\Configuration\Environment::value('FONITAS_INSTALLATION_ID', ''));
+            $devDebug = [
+                'notice' => $notice ?? '(none)',
+                'api_base' => \Fonitas\Platform\Configuration\Environment::value('API_BASE_URL', ''),
+                'app_public_url' => \Fonitas\Platform\Configuration\Environment::value('APP_PUBLIC_URL', ''),
+                'installation_id' => $instId !== '' ? $instId : '(missing — set FONITAS_INSTALLATION_ID in .env)',
+                'db_driver' => \Fonitas\Platform\Installation\SqlDialect::driver($pdo),
+                'has_local_account' => $account !== null,
+                'has_pending_mfa' => $pendingMfa !== null,
+                'has_central_session' => $session !== null,
+                'has_panel_principal' => $principal !== null,
+            ];
+        }
         return $this->html($app->getTemplateEngine()->render('developer_bridge/admin.twig', [
             'lang' => $lang,
             'section' => 'fonitas',
@@ -391,6 +406,7 @@ final class DeveloperBridgeController
             'organizations' => $organizations,
             'applications' => $applications,
             'notice' => $notice,
+            'dev_debug' => $devDebug,
         ]));
     }
 
