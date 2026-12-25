@@ -247,3 +247,78 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .marketing-mock-body { padding: .9rem; font-size: .9rem; }
 .marketing-mock-body h3 { margin: .35rem 0 .45rem; font-size: 1.05rem; }
 .marketing-mock-subject { margin: 0 0 .35rem; font-size: .85rem; color: var(--fn-muted); }
+
+/* Central Developer Bridge, SSO Sign-In, Finance, Marketing, Support & Theme Studio (M4–M10) */
+.admin-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+.admin-head h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); max-width: none; margin: 0 0 .35rem; }
+.admin-head h2 { margin: 0 0 .25rem; font-size: 1.25rem; }
+.muted { color: var(--fn-muted); margin: 0; }
+.panel-card { background: var(--fn-surface); border: 1px solid var(--fn-border); border-radius: 1rem; padding: clamp(1.25rem, 3vw, 1.75rem); display: grid; gap: 1rem; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+.panel-card h2 { margin: 0; font-size: 1.25rem; color: var(--fn-text); }
+.panel-card h3 { margin: 0; font-size: 1.05rem; color: var(--fn-text); }
+.sso-card { max-width: 32rem; width: 100%; margin-inline: auto; padding: clamp(1.5rem, 4vw, 2.25rem); }
+.sso-head { max-width: 32rem; width: 100%; margin-inline: auto; }
+.sso-advanced { border-top: 1px solid var(--fn-border); padding-top: .75rem; margin-top: .25rem; }
+.sso-advanced summary { font-size: .88rem; font-weight: 600; color: var(--fn-muted); list-style: none; }
+.sso-advanced summary::-webkit-details-marker { display: none; }
+.sso-advanced[open] summary { margin-bottom: .65rem; }
+.form-grid { display: grid; gap: 1rem; }
+.form-grid > label { display: grid; gap: .35rem; font-weight: 650; font-size: .92rem; color: var(--fn-text); }
+.form-grid > label > span { color: var(--fn-text); }
+.form-grid input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+.form-grid select,
+.form-grid textarea,
+.form-actions input:not([type="hidden"]),
+.form-actions select {
+    width: 100%;
+    padding: .72rem .85rem;
+    border: 1px solid var(--fn-input-border);
+    border-radius: .5rem;
+    font: inherit;
+    font-size: .95rem;
+    color: var(--fn-text);
+    background: var(--fn-bg);
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.form-grid input:focus-visible,
+.form-grid select:focus-visible,
+.form-grid textarea:focus-visible,
+.form-actions input:focus-visible,
+.form-actions select:focus-visible {
+    outline: 3px solid var(--fn-focus);
+    outline-offset: 2px;
+    border-color: var(--fn-primary);
+}
+.form-actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; margin-top: .25rem; }
+.checkbox-row { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; padding: .25rem 0; }
+.checkbox-row label { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; font-size: .9rem; cursor: pointer; }
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    padding: .7rem 1.2rem;
+    border-radius: .5rem;
+    font: inherit;
+    font-size: .94rem;
+    font-weight: 650;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: opacity .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.btn:hover { opacity: .92; }
+.btn-primary { background: var(--fn-primary); color: var(--fn-primary-fg); border-color: var(--fn-primary); }
+.btn-secondary { background: var(--fn-surface-alt); color: var(--fn-primary); border-color: var(--fn-border); }
+.btn-danger { background: #fff0f3; color: #9f1239; border-color: #fecdd3; }
+.alert { padding: .9rem 1.1rem; border-radius: .6rem; font-size: .94rem; line-height: 1.5; border: 1px solid transparent; }
+.alert-success { background: #eaf5ef; border-color: #bbf7d0; border-left: 4px solid #1b5e3c; color: #13462c; }
+.alert-error { background: #fff0f3; border-color: #fecdd3; border-left: 4px solid #9f1239; color: #7b0d2c; }
+.alert-info { background: var(--fn-surface-alt); border-color: var(--fn-border); border-left: 4px solid var(--fn-primary); color: var(--fn-text); }
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.data-table th, .data-table td { text-align: left; padding: .7rem .75rem; border-bottom: 1px solid var(--fn-border); vertical-align: middle; }
+.data-table th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--fn-muted); font-weight: 700; }
+.badge { display: inline-block; padding: .18rem .58rem; border-radius: 999px; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; background: var(--fn-surface-alt); color: var(--fn-primary); border: 1px solid var(--fn-border); }
+

@@ -13,7 +13,7 @@
 
 {% block content %}
 <div class="admin-shell">
-    <div class="admin-head">
+    <div class="admin-head{% if not central %} sso-head{% endif %}">
         <div>
             <h1>{{ de ? 'Business-Portal Team-Anmeldung (Fonitas SSO)' : 'Business Portal Staff Sign-In (Fonitas SSO)' }}</h1>
             <p class="muted">{{ de
@@ -195,7 +195,7 @@
             </section>
         {% endif %}
     {% elseif pending_mfa %}
-        <section class="panel-card">
+        <section class="panel-card sso-card">
             <h2>{{ de ? 'Zwei-Faktor-Verifizierung (TOTP)' : 'Two-Factor Verification (TOTP)' }}</h2>
             <p class="muted">{{ de
                 ? 'Geben Sie den 6-stelligen Zahlencode aus Ihrer Authenticator-App für'
@@ -216,7 +216,7 @@
             </form>
         </section>
     {% else %}
-        <section class="panel-card">
+        <section class="panel-card sso-card">
             <h2>{{ de ? 'Mit Fonitas SSO anmelden' : 'Sign in with Fonitas SSO' }}</h2>
             <p class="muted">{{ de
                 ? 'Ihre Zugangsdaten werden ausschließlich zur zentralen Fonitas-SSO-Anmeldung gesendet und niemals lokal gespeichert. Sitzungs-Tokens bleiben streng serverseitig (0600).'
@@ -229,14 +229,19 @@
                 </label>
                 <label>
                     <span>{{ de ? 'Passwort' : 'Password' }}</span>
-                    <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="current-password">
+                    <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="••••••••••••">
                 </label>
-                <label>
-                    <span>{{ de ? 'Tenant-Slug (Standard: fonitas)' : 'Tenant Slug (default: fonitas)' }}</span>
-                    <input type="text" name="tenant_slug" value="fonitas" pattern="[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?" required>
-                </label>
+                <details class="sso-advanced">
+                    <summary>{{ de ? 'Erweitert: Tenant-Slug (Standard: fonitas)' : 'Advanced: Tenant Slug (default: fonitas)' }}</summary>
+                    <div class="form-grid">
+                        <label>
+                            <span>{{ de ? 'Tenant-Slug' : 'Tenant Slug' }}</span>
+                            <input type="text" name="tenant_slug" value="fonitas" pattern="[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?" required>
+                        </label>
+                    </div>
+                </details>
                 <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">{{ de ? 'Mit Fonitas anmelden' : 'Sign in with Fonitas' }}</button>
+                    <button type="submit" class="btn btn-primary" style="width:100%">{{ de ? 'Mit Fonitas anmelden' : 'Sign in with Fonitas' }}</button>
                 </div>
             </form>
         </section>
