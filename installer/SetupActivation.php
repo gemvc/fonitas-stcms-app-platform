@@ -210,7 +210,7 @@ final class SetupActivation
         ];
 
         if ($driver === 'sqlite') {
-            $values['DB_PATH'] = $root . '/var/database.sqlite';
+            $values['DB_PATH'] = 'var/database.sqlite';
         } elseif ($driver === 'pgsql') {
             $values['DB_HOST'] = $form['db_host'];
             $values['DB_PORT'] = $form['db_port'];
@@ -241,8 +241,8 @@ final class SetupActivation
 
         $values['MAIL_FROM'] = $mailFrom;
         $values['MAILER_DSN'] = $mailerDsn;
-        $values['FONITAS_RUNTIME_LICENSE_DIR'] = $root . '/var/runtime-license';
-        $values['FONITAS_BINDING_FILE'] = $root . '/var/fonitas-binding.json';
+        $values['FONITAS_RUNTIME_LICENSE_DIR'] = 'var/runtime-license';
+        $values['FONITAS_BINDING_FILE'] = 'var/fonitas-binding.json';
 
         if (($form['installation_id'] ?? '') !== '') {
             $values['FONITAS_LICENSE_PROTOCOL'] = 'web_v1';
@@ -389,7 +389,7 @@ final class SetupActivation
             self::ensureDirectory($root . '/var/runtime-license');
 
             if ($driver === 'sqlite') {
-                $dbPath = $values['DB_PATH'];
+                $dbPath = \Fonitas\Platform\Configuration\Environment::resolvePath($root, $values['DB_PATH']);
                 if (!file_exists($dbPath)) {
                     $old = umask(0077);
                     try {

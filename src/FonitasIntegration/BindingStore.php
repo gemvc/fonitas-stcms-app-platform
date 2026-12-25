@@ -16,9 +16,11 @@ final class BindingStore
 
     public function __construct(string $root, ?DataCipher $cipher = null)
     {
-        $path = Environment::value('FONITAS_BINDING_FILE', $root . '/var/fonitas-binding.json');
-        if (!str_starts_with($path, '/') || str_contains($path, "\0")) {
-            throw new ContractError('Binding file must have an absolute private path.');
+        $rawPath = Environment::value('FONITAS_BINDING_FILE', 'var/fonitas-binding.json');
+        try {
+            $path = Environment::resolvePath($root, $rawPath !== '' ? $rawPath : 'var/fonitas-binding.json');
+        } catch (\RuntimeException) {
+            throw new ContractError('Binding file must have a valid private path.');
         }
         $parent = realpath(dirname($path));
         $public = realpath($root . '/public');

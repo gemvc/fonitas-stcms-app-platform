@@ -31,6 +31,15 @@ $assert = static function (bool $cond, string $msg) use (&$assertions): void {
 };
 
 // 1. Driver normalization & validation
+$assert(\Fonitas\Platform\Configuration\Environment::resolvePath('/srv/app', 'var/database.sqlite') === '/srv/app/var/database.sqlite', 'relative path resolves against root');
+$assert(\Fonitas\Platform\Configuration\Environment::resolvePath('/srv/app', '/etc/fonitas/db.sqlite') === '/etc/fonitas/db.sqlite', 'absolute path preserved');
+$traversalCaught = false;
+try {
+    \Fonitas\Platform\Configuration\Environment::resolvePath('/srv/app', '../etc/passwd');
+} catch (RuntimeException) {
+    $traversalCaught = true;
+}
+$assert($traversalCaught, 'relative path traversal rejected');
 $assert(DatabaseConnection::normalizeDriver('') === 'mysql', 'empty driver defaults to mysql');
 $assert(DatabaseConnection::normalizeDriver('mysql') === 'mysql', 'mysql driver');
 $assert(DatabaseConnection::normalizeDriver('MariaDB') === 'mariadb', 'mariadb driver');

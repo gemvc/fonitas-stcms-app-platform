@@ -23,7 +23,8 @@ final class RuntimeGate
             throw new LicenseFailure();
         }
         $config = RemoteConfig::load();
-        $directory = Environment::value('FONITAS_RUNTIME_LICENSE_DIR', $root . '/var/runtime-license');
+        $rawDir = Environment::value('FONITAS_RUNTIME_LICENSE_DIR', 'var/runtime-license');
+        $directory = Environment::resolvePath($root, $rawDir !== '' ? $rawDir : 'var/runtime-license');
         $installationId = Environment::value('FONITAS_INSTALLATION_ID', '');
         $protocol = Environment::value('FONITAS_LICENSE_PROTOCOL', $installationId !== '' ? RuntimeLicense::PROTOCOL_WEB_V1 : RuntimeLicense::PROTOCOL_LEGACY);
 

@@ -68,4 +68,26 @@ final class Environment
         $value = getenv($name);
         return $value !== false ? $value : (string) ($_ENV[$name] ?? $_SERVER[$name] ?? $default);
     }
+
+    /**
+     * Resolve a relative path against the project root while preserving absolute
+     * Unix (/...) or Windows (C:\...) paths. Rejects null bytes and traversal.
+     */
+    public static function resolvePath(string $root, string $path): string
+    {
+        $trimmed = trim($path);
+        if ($trimmed === '' || preg_match('/[\x00-\x1f\x7f]/', $trimmed) === 1) {
+            throw new RuntimeException('Invalid path.');
+        }
+        $normalized = str_replace('\\', '/', $trimmed);
+        foreach (explode('/', $normalized) as $segment) {
+            if ($segment === '..') {
+                throw new RuntimeException('Path traversal is not permitted.');
+            }
+        }
+        if (str_starts_with($normalized, '/') || preg_match('/\A[A-Za-z]:\//', $normalized) === 1) {
+            return $trimmed;
+        }
+        return rtrim($root, '/\\') . DIRECTORY_SEPARATOR . ltrim($normalized, './');
+    }
 }

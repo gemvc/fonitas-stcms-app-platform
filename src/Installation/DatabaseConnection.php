@@ -27,9 +27,8 @@ final class DatabaseConnection
         $mode = Environment::value('FONITAS_ENV', 'production');
 
         if ($driver === 'sqlite') {
-            $config = self::buildSqliteConfig(
-                Environment::value('DB_PATH', Environment::value('DB_NAME', '')),
-            );
+            $rawPath = trim(Environment::value('DB_PATH', Environment::value('DB_NAME', '')));
+            $config = self::buildSqliteConfig($rawPath !== '' ? $rawPath : 'var/database.sqlite');
         } elseif ($driver === 'pgsql') {
             $config = self::buildPgsqlConfig(
                 Environment::value('DB_HOST', 'localhost'),
@@ -172,15 +171,20 @@ final class DatabaseConnection
     {
         $trimmed = trim($path);
         if ($trimmed === '') {
-            throw new RuntimeException('Invalid SQLite database path.');
+            $trimmed = 'var/database.sqlite';
         }
         if ($trimmed !== ':memory:') {
-            if (preg_match('/[\x00-\x1f\x7f]/', $trimmed) === 1) {
-                throw new RuntimeException('Invalid SQLite database path.');
-            }
+            $projectRoot = dirname(__DIR__, 2);
+            $trimmed = Environment::resolvePath($projectRoot, $trimmed);
             $dir = dirname($trimmed);
             if (!is_dir($dir)) {
                 throw new RuntimeException('SQLite database directory does not exist.');
+            }
+            $realDir = realpath($dir);
+            $realPublic = realpath($projectRoot . '/public');
+            if ($realDir !== false && $realPublic !== false
+                && ($realDir === $realPublic || str_starts_with($realDir, $realPublic . DIRECTORY_SEPARATOR))) {
+                throw new RuntimeException('SQLite database must reside outside public root.');
             }
             if (!is_writable($dir) && (!is_file($trimmed) || !is_writable($trimmed))) {
                 throw new RuntimeException('SQLite database path is not writable.');
