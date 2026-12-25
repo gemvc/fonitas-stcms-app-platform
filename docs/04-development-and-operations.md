@@ -59,8 +59,9 @@ Process environment takes precedence over `.env` (kept outside `public/`, mode `
 | `DEFAULT_LANGUAGE` | `en` (or `de`; must have `pages/{lang}/index.twig`) |
 | `APP_PUBLIC_URL` | Canonical registered HTTPS origin (e.g. `https://app.example.com`, no path/query) |
 | `API_BASE_URL` | `https://api.fonitas.com/api/v1` |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `localhost` (Unix socket) or remote host + port (`3306`), dedicated schema, restricted runtime account |
-| `DB_SSL_CA` / `DB_COLLATION` | Empty for `localhost` socket; readable CA file required for remote production TCP / default `utf8mb4_0900_ai_ci` |
+| `DB_DRIVER` / `DB_PATH` | `mysql` (default), `mariadb`, `sqlite`, or `pgsql` / SQLite file path outside `public/` when `DB_DRIVER=sqlite` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `localhost` (Unix socket) or remote host + port (`3306` MySQL/MariaDB, `5432` PostgreSQL), dedicated schema, restricted runtime account (unused for `sqlite`) |
+| `DB_SSL_CA` / `DB_SSLMODE` / `DB_COLLATION` | Readable CA file for remote production MySQL/MariaDB TCP / PostgreSQL `sslmode` (`require`/`verify-full`) / MySQL collation (default `utf8mb4_0900_ai_ci`) |
 | `MAIL_FROM` / `MAILER_DSN` | Authorized sender / implicit TLS `smtps://USER:PASS@smtp.example.com:465` |
 | `FONITAS_RUNTIME_LICENSE_DIR` | Private `0700` dir writable by PHP (default `var/runtime-license`) |
 | `FONITAS_LICENSE_PROTOCOL` | `web_v1` (auto when `FONITAS_INSTALLATION_ID` is set) or `legacy` |

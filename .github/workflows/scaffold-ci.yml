@@ -29,6 +29,7 @@ jobs:
       - run: composer install --no-interaction --no-plugins --no-scripts
       - run: composer check-platform-reqs
       - run: php tests/configuration.php
+      - run: php tests/multi-db-unit.php
       - run: php tests/http-lifecycle-unit.php
       - run: php tests/data-cipher-unit.php
       - run: php tests/identity-unit.php

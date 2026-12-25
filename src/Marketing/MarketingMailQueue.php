@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Marketing;
 
+use Fonitas\Platform\Installation\SqlDialect;
 use PDO;
 
 /** Claims and finalizes queued marketing email jobs for bin/mail-worker.php. */
@@ -18,22 +19,25 @@ final class MarketingMailQueue
     /** @return array<string, mixed>|null */
     public function claim(): ?array
     {
-        $this->pdo->beginTransaction();
+        SqlDialect::beginWrite($this->pdo);
         try {
-            $row = $this->pdo->query(
+            $now = SqlDialect::utcNow();
+            $select = $this->pdo->prepare(
                 'SELECT id, campaign_id, recipient_email, unsubscribe_token, attempts
                  FROM marketing_mail_jobs
-                 WHERE sent_at IS NULL AND available_at <= CURRENT_TIMESTAMP AND attempts < ' . self::MAX_ATTEMPTS . '
-                 ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED'
-            )->fetch(PDO::FETCH_ASSOC);
+                 WHERE sent_at IS NULL AND available_at <= ? AND attempts < ' . self::MAX_ATTEMPTS . '
+                 ORDER BY id ASC LIMIT 1' . SqlDialect::forUpdate($this->pdo, true)
+            );
+            $select->execute([$now]);
+            $row = $select->fetch(PDO::FETCH_ASSOC);
             if (!is_array($row)) {
                 $this->pdo->commit();
                 return null;
             }
             $upd = $this->pdo->prepare(
-                'UPDATE marketing_mail_jobs SET attempts = attempts + 1, available_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 MINUTE) WHERE id = ?'
+                'UPDATE marketing_mail_jobs SET attempts = attempts + 1, available_at = ? WHERE id = ?'
             );
-            $upd->execute([(int) $row['id']]);
+            $upd->execute([SqlDialect::utcAfter(300), (int) $row['id']]);
             $this->pdo->commit();
             return $row;
         } catch (\Throwable $e) {

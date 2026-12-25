@@ -23,8 +23,8 @@ final class ContactRepository
     public function create(array $data, string $language): int
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO contact_messages (sender_name, sender_email, subject, message, language, status)
-             VALUES (?, ?, ?, ?, ?, "new")'
+            "INSERT INTO contact_messages (sender_name, sender_email, subject, message, language, status)
+             VALUES (?, ?, ?, ?, ?, 'new')"
         );
         $stmt->execute([
             $this->cipher->encrypt($data['sender_name'], 'contact_messages:sender_name'),
@@ -48,7 +48,7 @@ final class ContactRepository
             $stmt->bindValue(2, $bounded, PDO::PARAM_INT);
         } else {
             $stmt = $this->pdo->prepare(
-                'SELECT ' . self::COLUMNS . ' FROM contact_messages ORDER BY FIELD(status, "new", "read", "archived"), id DESC LIMIT ?'
+                'SELECT ' . self::COLUMNS . " FROM contact_messages ORDER BY CASE status WHEN 'new' THEN 1 WHEN 'read' THEN 2 WHEN 'archived' THEN 3 ELSE 4 END, id DESC LIMIT ?"
             );
             $stmt->bindValue(1, $bounded, PDO::PARAM_INT);
         }
@@ -105,7 +105,7 @@ final class ContactRepository
     /** @return list<string> */
     public function ownerEmails(): array
     {
-        $stmt = $this->pdo->query('SELECT email FROM identity_users WHERE role = "owner" AND verified_at IS NOT NULL ORDER BY id ASC LIMIT 5');
+        $stmt = $this->pdo->query("SELECT email FROM identity_users WHERE role = 'owner' AND verified_at IS NOT NULL ORDER BY id ASC LIMIT 5");
         return $stmt !== false ? array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)) : [];
     }
 

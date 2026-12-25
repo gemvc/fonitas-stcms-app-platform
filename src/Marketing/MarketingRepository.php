@@ -193,7 +193,12 @@ final class MarketingRepository
         if (!is_string($email) || $email === '') {
             return false;
         }
-        $ins = $this->pdo->prepare('INSERT IGNORE INTO marketing_unsubscribes (email) VALUES (?)');
+        $ins = $this->pdo->prepare(\Fonitas\Platform\Installation\SqlDialect::insertIgnoreSql(
+            $this->pdo,
+            'marketing_unsubscribes',
+            ['email'],
+            ['email'],
+        ));
         $ins->execute([$email]);
         return true;
     }

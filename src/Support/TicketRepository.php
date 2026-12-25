@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fonitas\Platform\Support;
 
 use Fonitas\Platform\Identity\Role;
+use Fonitas\Platform\Installation\SqlDialect;
 use Fonitas\Platform\Security\DataCipher;
 use PDO;
 use Throwable;
@@ -35,11 +36,12 @@ final class TicketRepository
      */
     public function create(int $customerId, string $language, array $data): int
     {
-        $this->pdo->beginTransaction();
+        SqlDialect::beginWrite($this->pdo);
         try {
+            $now = SqlDialect::utcNow();
             $stmt = $this->pdo->prepare(
-                'INSERT INTO support_tickets (customer_id, application_id, subject, priority, status, language, last_message_at)
-                 VALUES (?, ?, ?, ?, "open", ?, UTC_TIMESTAMP())'
+                "INSERT INTO support_tickets (customer_id, application_id, subject, priority, status, language, last_message_at)
+                 VALUES (?, ?, ?, ?, 'open', ?, ?)"
             );
             $stmt->execute([
                 $customerId,
@@ -47,12 +49,13 @@ final class TicketRepository
                 $this->cipher->encrypt($data['subject'], 'support_tickets:subject:' . $customerId),
                 $data['priority'],
                 $language,
+                $now,
             ]);
             $ticketId = (int) $this->pdo->lastInsertId();
 
             $msg = $this->pdo->prepare(
-                'INSERT INTO support_messages (ticket_id, author_id, author_role, body)
-                 VALUES (?, ?, "customer", ?)'
+                "INSERT INTO support_messages (ticket_id, author_id, author_role, body)
+                 VALUES (?, ?, 'customer', ?)"
             );
             $msg->execute([$ticketId, $customerId, $this->cipher->encrypt($data['message'], 'support_messages:body:' . $ticketId)]);
             $this->pdo->commit();
@@ -120,7 +123,7 @@ final class TicketRepository
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
-        $sql .= ' ORDER BY FIELD(t.status, "open", "answered", "closed"), FIELD(t.priority, "high", "normal", "low"), t.last_message_at DESC, t.id DESC LIMIT ?';
+        $sql .= " ORDER BY CASE t.status WHEN 'open' THEN 1 WHEN 'answered' THEN 2 WHEN 'closed' THEN 3 ELSE 4 END, CASE t.priority WHEN 'high' THEN 1 WHEN 'normal' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, t.last_message_at DESC, t.id DESC LIMIT ?";
 
         $stmt = $this->pdo->prepare($sql);
         $idx = 1;
@@ -158,11 +161,11 @@ final class TicketRepository
     public function messages(int $ticketId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT m.id, m.ticket_id, m.author_id, COALESCE(u.email, "staff") AS author_email, m.author_role, m.body, m.created_at
+            "SELECT m.id, m.ticket_id, m.author_id, COALESCE(u.email, 'staff') AS author_email, m.author_role, m.body, m.created_at
              FROM support_messages m
              LEFT JOIN identity_users u ON u.id = m.author_id
              WHERE m.ticket_id = ?
-             ORDER BY m.id ASC'
+             ORDER BY m.id ASC"
         );
         $stmt->execute([$ticketId]);
         $list = [];
@@ -184,9 +187,9 @@ final class TicketRepository
     /** Append a reply, transition status, record first staff response time, and auto-assign unassigned tickets. */
     public function addReply(int $ticketId, int $authorId, Role $authorRole, string $body): bool
     {
-        $this->pdo->beginTransaction();
+        SqlDialect::beginWrite($this->pdo);
         try {
-            $check = $this->pdo->prepare('SELECT status, assigned_to FROM support_tickets WHERE id = ? FOR UPDATE');
+            $check = $this->pdo->prepare('SELECT status, assigned_to FROM support_tickets WHERE id = ?' . SqlDialect::forUpdate($this->pdo));
             $check->execute([$ticketId]);
             $row = $check->fetch(PDO::FETCH_ASSOC);
             if (!is_array($row) || $row['status'] === 'closed') {
@@ -197,22 +200,23 @@ final class TicketRepository
                 'INSERT INTO support_messages (ticket_id, author_id, author_role, body) VALUES (?, ?, ?, ?)'
             );
             $insert->execute([$ticketId, $authorId, $authorRole->value, $this->cipher->encrypt($body, 'support_messages:body:' . $ticketId)]);
+            $now = SqlDialect::utcNow();
             $isStaff = $authorRole === Role::Owner || $authorRole === Role::Support;
             if ($isStaff) {
                 $update = $this->pdo->prepare(
-                    'UPDATE support_tickets
-                     SET status = "answered",
-                         last_message_at = UTC_TIMESTAMP(),
-                         first_response_at = COALESCE(first_response_at, UTC_TIMESTAMP()),
+                    "UPDATE support_tickets
+                     SET status = 'answered',
+                         last_message_at = ?,
+                         first_response_at = COALESCE(first_response_at, ?),
                          assigned_to = COALESCE(assigned_to, ?)
-                     WHERE id = ?'
+                     WHERE id = ?"
                 );
-                $update->execute([$authorId > 0 ? $authorId : null, $ticketId]);
+                $update->execute([$now, $now, $authorId > 0 ? $authorId : null, $ticketId]);
             } else {
                 $update = $this->pdo->prepare(
-                    'UPDATE support_tickets SET status = "open", last_message_at = UTC_TIMESTAMP() WHERE id = ?'
+                    "UPDATE support_tickets SET status = 'open', last_message_at = ? WHERE id = ?"
                 );
-                $update->execute([$ticketId]);
+                $update->execute([$now, $ticketId]);
             }
             $this->pdo->commit();
             return true;
@@ -230,8 +234,8 @@ final class TicketRepository
             return false;
         }
         if ($status === 'closed') {
-            $stmt = $this->pdo->prepare('UPDATE support_tickets SET status = "closed", closed_at = COALESCE(closed_at, UTC_TIMESTAMP()) WHERE id = ?');
-            $stmt->execute([$ticketId]);
+            $stmt = $this->pdo->prepare("UPDATE support_tickets SET status = 'closed', closed_at = COALESCE(closed_at, ?) WHERE id = ?");
+            $stmt->execute([SqlDialect::utcNow(), $ticketId]);
         } else {
             $stmt = $this->pdo->prepare('UPDATE support_tickets SET status = ?, closed_at = NULL WHERE id = ?');
             $stmt->execute([$status, $ticketId]);
@@ -273,16 +277,17 @@ final class TicketRepository
      */
     public function analytics(): array
     {
+        $diffExpr = SqlDialect::minutesDiffExpr($this->pdo, 'created_at', 'first_response_at');
         $row = $this->pdo->query(
-            'SELECT
+            "SELECT
                 COUNT(*) AS total,
-                SUM(CASE WHEN status = "open" THEN 1 ELSE 0 END) AS open_cnt,
-                SUM(CASE WHEN status = "answered" THEN 1 ELSE 0 END) AS answered_cnt,
-                SUM(CASE WHEN status = "closed" THEN 1 ELSE 0 END) AS closed_cnt,
-                SUM(CASE WHEN status = "open" AND assigned_to IS NULL THEN 1 ELSE 0 END) AS unassigned_open,
-                SUM(CASE WHEN status IN ("open", "answered") AND priority = "high" THEN 1 ELSE 0 END) AS high_priority_open,
-                ROUND(AVG(CASE WHEN first_response_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, created_at, first_response_at) END)) AS avg_resp
-             FROM support_tickets'
+                SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_cnt,
+                SUM(CASE WHEN status = 'answered' THEN 1 ELSE 0 END) AS answered_cnt,
+                SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) AS closed_cnt,
+                SUM(CASE WHEN status = 'open' AND assigned_to IS NULL THEN 1 ELSE 0 END) AS unassigned_open,
+                SUM(CASE WHEN status IN ('open', 'answered') AND priority = 'high' THEN 1 ELSE 0 END) AS high_priority_open,
+                ROUND(AVG(CASE WHEN first_response_at IS NOT NULL THEN {$diffExpr} END)) AS avg_resp
+             FROM support_tickets"
         )->fetch(PDO::FETCH_ASSOC) ?: [];
 
         $total = (int) ($row['total'] ?? 0);
@@ -305,9 +310,9 @@ final class TicketRepository
     public function staffNotificationEmails(): array
     {
         $stmt = $this->pdo->query(
-            'SELECT email FROM identity_users
-             WHERE role IN ("support", "owner") AND verified_at IS NOT NULL
-             ORDER BY FIELD(role, "support", "owner"), id ASC LIMIT 10'
+            "SELECT email FROM identity_users
+             WHERE role IN ('support', 'owner') AND verified_at IS NOT NULL
+             ORDER BY CASE role WHEN 'support' THEN 1 WHEN 'owner' THEN 2 ELSE 3 END, id ASC LIMIT 10"
         );
         return $stmt !== false ? array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)) : [];
     }

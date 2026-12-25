@@ -318,15 +318,7 @@ final class KeyRotator
 
     private function tableExists(PDO $pdo, string $table): bool
     {
-        $driver = (string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
-        if ($driver === 'sqlite') {
-            $stmt = $pdo->prepare('SELECT 1 FROM sqlite_master WHERE type = "table" AND name = ?');
-            $stmt->execute([$table]);
-            return $stmt->fetchColumn() !== false;
-        }
-        $stmt = $pdo->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?');
-        $stmt->execute([$table]);
-        return $stmt->fetchColumn() !== false;
+        return \Fonitas\Platform\Installation\SqlDialect::tableExists($pdo, $table);
     }
 
     /** @return array<string, mixed>|null */
@@ -351,9 +343,10 @@ final class KeyRotator
     private function writeJsonFileAtomic(string $path, array $payload): void
     {
         $dir = dirname($path);
+        $realDir = realpath($dir) ?: $dir;
         $json = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
-        $tmp = tempnam($dir, '.rot_');
-        if ($tmp === false || dirname($tmp) !== $dir) {
+        $tmp = tempnam($realDir, '.rot_');
+        if ($tmp === false || (realpath(dirname($tmp)) ?: dirname($tmp)) !== $realDir) {
             if (is_string($tmp)) {
                 @unlink($tmp);
             }

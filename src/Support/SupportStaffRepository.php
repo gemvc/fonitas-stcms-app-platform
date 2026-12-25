@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fonitas\Platform\Support;
 
 use Fonitas\Platform\Identity\Role;
+use Fonitas\Platform\Installation\SqlDialect;
 use PDO;
 use Throwable;
 
@@ -23,9 +24,9 @@ final class SupportStaffRepository
     public function listAssignableAgents(): array
     {
         $stmt = $this->pdo->query(
-            'SELECT id, email, role FROM identity_users
-             WHERE role IN ("support", "owner") AND verified_at IS NOT NULL
-             ORDER BY FIELD(role, "support", "owner"), email ASC'
+            "SELECT id, email, role FROM identity_users
+             WHERE role IN ('support', 'owner') AND verified_at IS NOT NULL
+             ORDER BY CASE role WHEN 'support' THEN 1 WHEN 'owner' THEN 2 ELSE 3 END, email ASC"
         );
         $list = [];
         foreach ($stmt !== false ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [] as $row) {
@@ -45,18 +46,19 @@ final class SupportStaffRepository
      */
     public function listStaffWithStats(): array
     {
+        $diffExpr = SqlDialect::minutesDiffExpr($this->pdo, 't.created_at', 't.first_response_at');
         $stmt = $this->pdo->query(
-            'SELECT u.id, u.email, u.role,
-                    (SELECT COUNT(*) FROM support_tickets t WHERE t.assigned_to = u.id AND t.status = "open") AS assigned_open,
-                    (SELECT COUNT(*) FROM support_tickets t WHERE t.assigned_to = u.id AND t.status = "answered") AS assigned_answered,
-                    (SELECT COUNT(*) FROM support_tickets t WHERE t.assigned_to = u.id AND t.status = "closed") AS assigned_closed,
-                    (SELECT COUNT(*) FROM support_messages m WHERE m.author_id = u.id AND m.author_role IN ("support", "owner")) AS total_replies,
-                    (SELECT ROUND(AVG(TIMESTAMPDIFF(MINUTE, t.created_at, t.first_response_at)))
+            "SELECT u.id, u.email, u.role,
+                    (SELECT COUNT(*) FROM support_tickets t WHERE t.assigned_to = u.id AND t.status = 'open') AS assigned_open,
+                    (SELECT COUNT(*) FROM support_tickets t WHERE t.assigned_to = u.id AND t.status = 'answered') AS assigned_answered,
+                    (SELECT COUNT(*) FROM support_tickets t WHERE t.assigned_to = u.id AND t.status = 'closed') AS assigned_closed,
+                    (SELECT COUNT(*) FROM support_messages m WHERE m.author_id = u.id AND m.author_role IN ('support', 'owner')) AS total_replies,
+                    (SELECT ROUND(AVG({$diffExpr}))
                      FROM support_tickets t
                      WHERE t.assigned_to = u.id AND t.first_response_at IS NOT NULL) AS avg_first_response_minutes
              FROM identity_users u
-             WHERE u.role IN ("support", "owner") AND u.verified_at IS NOT NULL
-             ORDER BY FIELD(u.role, "support", "owner"), u.id ASC'
+             WHERE u.role IN ('support', 'owner') AND u.verified_at IS NOT NULL
+             ORDER BY CASE u.role WHEN 'support' THEN 1 WHEN 'owner' THEN 2 ELSE 3 END, u.id ASC"
         );
         $list = [];
         foreach ($stmt !== false ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [] as $row) {
@@ -84,9 +86,9 @@ final class SupportStaffRepository
     {
         $bounded = max(1, min(200, $limit));
         $stmt = $this->pdo->prepare(
-            'SELECT id, email FROM identity_users
-             WHERE role = "customer" AND verified_at IS NOT NULL AND password_hash IS NOT NULL
-             ORDER BY email ASC LIMIT ?'
+            "SELECT id, email FROM identity_users
+             WHERE role = 'customer' AND verified_at IS NOT NULL AND password_hash IS NOT NULL
+             ORDER BY email ASC LIMIT ?"
         );
         $stmt->bindValue(1, $bounded, PDO::PARAM_INT);
         $stmt->execute();
@@ -128,8 +130,8 @@ final class SupportStaffRepository
                 return false;
             }
             $unassign = $this->pdo->prepare(
-                'UPDATE support_tickets SET assigned_to = NULL
-                 WHERE assigned_to = ? AND status IN ("open", "answered")'
+                "UPDATE support_tickets SET assigned_to = NULL
+                 WHERE assigned_to = ? AND status IN ('open', 'answered')"
             );
             $unassign->execute([$userId]);
             $this->pdo->commit();
@@ -148,7 +150,7 @@ final class SupportStaffRepository
             return false;
         }
         $stmt = $this->pdo->prepare(
-            'SELECT 1 FROM identity_users WHERE id = ? AND role IN ("support", "owner") AND verified_at IS NOT NULL'
+            "SELECT 1 FROM identity_users WHERE id = ? AND role IN ('support', 'owner') AND verified_at IS NOT NULL"
         );
         $stmt->execute([$userId]);
         return $stmt->fetchColumn() !== false;

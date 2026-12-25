@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\CustomerDashboard;
 
+use Fonitas\Platform\Installation\SqlDialect;
 use Fonitas\Platform\Security\DataCipher;
 use PDO;
 
@@ -31,7 +32,12 @@ final class PurchaseGrants
     {
         $plainToken = 'fpg_' . bin2hex(random_bytes(32));
         $storedToken = $this->cipher->encrypt($plainToken, $this->aad($customer, $application, $license));
-        $q = $this->pdo->prepare('INSERT INTO oem_purchase_grants (customer_id,application_id,license_id,grant_token) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE id=id');
+        $q = $this->pdo->prepare(SqlDialect::insertIgnoreSql(
+            $this->pdo,
+            'oem_purchase_grants',
+            ['customer_id', 'application_id', 'license_id', 'grant_token'],
+            ['customer_id', 'application_id', 'license_id'],
+        ));
         $q->execute([$customer, $application, $license, $storedToken]);
         return $this->get($customer, $application, $license) ?? throw new \RuntimeException('Grant reservation failed.');
     }

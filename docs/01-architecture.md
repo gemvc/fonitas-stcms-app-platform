@@ -18,7 +18,7 @@ Four architectural principles govern the codebase:
 | --- | --- | --- |
 | PHP | `^8.4` (8.4 & 8.5 tested in CI) | Runtime with `curl`, `pdo`, `pdo_mysql`, `session`, `sodium`, `zip` (setup/themes), Argon2id |
 | Web Server | Apache HTTP Server 2.4 (+ optional Caddy 2 in `compose.prod.yml`) | Single dynamic entry point `public/index.php`; private app root outside DocumentRoot |
-| Database | MySQL 8.4 LTS (`InnoDB`, `utf8mb4`) | One app-owned database per installation; immutable SHA-256 migrations (`001`–`024`); no SQLite fallback |
+| Database | SQLite, MySQL 8.4 LTS, MariaDB, or PostgreSQL (`DB_DRIVER`) | One app-owned database per installation; immutable SHA-256 migrations (`001`–`024`) via `Schema` + `PortableSchemaSql` |
 | `gemvc/stcms` | `2.0.0` | Twig layouts, multilingual routing, cookie-only PHP session & CSRF boundary (`STCMS_AUTH_ENABLED=false`) |
 | `fonitas/web-license` | `^1.0` (`1.0.0`) | Official Ed25519 `fonitas-web-license+jwt` runtime license verification SDK |
 | `gemvc/connection-pdo` & `connection-contracts` | `^2.1` / `^2.0` | Request-scoped PDO connection reuse and MySQL TLS CA verification |
@@ -58,7 +58,7 @@ Composer maps `Fonitas\Platform\` to `src/`:
 | --- | --- |
 | `public/index.php` | Sole HTTP front controller: method/POST allowlist, security headers, `/health/live`, env load, origin & runtime license gate, `/health/ready`, STCMS bootstrap |
 | `src/Configuration` | `Environment` (process env precedence, production locks) and canonical `SiteOrigin` |
-| `src/Installation` | `MySqlConnection` (`gemvc/connection-pdo` TLS/socket adapter) and `Schema` (advisory lock, SHA-256 migration journal, 1-query `isRuntimeReady()`) |
+| `src/Installation` | `DatabaseConnection` (`sqlite`, `mysql`, `mariadb`, `pgsql` over `gemvc/connection-pdo`), `MySqlConnection` (compat facade), `SqlDialect`, `PortableSchemaSql`, and `Schema` (advisory lock, SHA-256 journal, 1-query `isRuntimeReady()`) |
 | `src/RuntimeLicense` | `RuntimeGate`, `RuntimeLicense`, `WebLicenseAuthority`/`WebLicenseCertificate` (`fonitas/web-license` v1.0.0), `CentralAuthority` (legacy), `StateStore` |
 | `src/PanelAuth` | `PanelAuthContext`, `PanelGuard`, `PanelAuthClient`, `PanelAssertionVerifier`, `PanelSessionStore`, `PanelPrincipal`, `PanelRole`, `SupportScope` |
 | `src/Security` | `DataCipher` (`XChaCha20-Poly1305` authenticated encryption + blind indexes) and `KeyRotator` (idempotent zero-downtime key rotation) |

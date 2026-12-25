@@ -105,7 +105,7 @@ final class GalleryRepository
         return [
             'mime' => (string) $row['image_mime'],
             'etag' => (string) $row['image_etag'],
-            'data' => (string) $row['image_data'],
+            'data' => \Fonitas\Platform\Installation\SqlDialect::blobToString($row['image_data']) ?? '',
             'published' => (int) $row['is_published'] === 1,
         ];
     }

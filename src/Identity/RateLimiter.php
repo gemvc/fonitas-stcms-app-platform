@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Identity;
 
+use Fonitas\Platform\Installation\SqlDialect;
 use PDO;
 
 final class RateLimiter
@@ -16,14 +17,30 @@ final class RateLimiter
     {
         $bucket = intdiv(time(), $seconds) * $seconds;
         $hash = hash('sha256', $key);
-        $stmt = $this->pdo->prepare('INSERT INTO identity_rate_limits (scope_hash,window_start,hits)
-            VALUES (?,?,1) ON DUPLICATE KEY UPDATE hits=LEAST(hits+1, 1000000)');
+        $driver = SqlDialect::driver($this->pdo);
+        if ($driver === SqlDialect::MYSQL) {
+            $sql = 'INSERT INTO identity_rate_limits (scope_hash,window_start,hits)
+                VALUES (?,?,1) ON DUPLICATE KEY UPDATE hits=LEAST(hits+1, 1000000)';
+        } else {
+            $minExpr = $driver === SqlDialect::SQLITE
+                ? 'MIN(identity_rate_limits.hits + 1, 1000000)'
+                : 'LEAST(identity_rate_limits.hits + 1, 1000000)';
+            $sql = "INSERT INTO identity_rate_limits (scope_hash,window_start,hits)
+                VALUES (?,?,1) ON CONFLICT (scope_hash, window_start) DO UPDATE SET hits={$minExpr}";
+        }
+        $stmt = $this->pdo->prepare($sql);
         $stmt->execute([$hash, $bucket]);
         $read = $this->pdo->prepare('SELECT hits FROM identity_rate_limits WHERE scope_hash=? AND window_start=?');
         $read->execute([$hash, $bucket]);
         if (random_int(1, 100) === 1) {
-            $cleanup = $this->pdo->prepare('DELETE FROM identity_rate_limits WHERE window_start < ? LIMIT 1000');
-            $cleanup->execute([time() - 172800]);
+            $cutoff = time() - 172800;
+            if ($driver === SqlDialect::MYSQL) {
+                $cleanup = $this->pdo->prepare('DELETE FROM identity_rate_limits WHERE window_start < ? LIMIT 1000');
+                $cleanup->execute([$cutoff]);
+            } else {
+                $cleanup = $this->pdo->prepare('DELETE FROM identity_rate_limits WHERE window_start < ?');
+                $cleanup->execute([$cutoff]);
+            }
         }
         return (int) $read->fetchColumn() <= $limit;
     }

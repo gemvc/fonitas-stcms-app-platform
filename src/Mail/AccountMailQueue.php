@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Mail;
 
+use Fonitas\Platform\Installation\SqlDialect;
 use PDO;
 use Throwable;
 
@@ -22,25 +23,29 @@ final class AccountMailQueue
     public function enqueue(string $email, string $language, string $purpose): void
     {
         $statement = $this->pdo->prepare('INSERT INTO identity_mail_jobs (email,language,purpose,available_at)
-            VALUES (?,?,?,UTC_TIMESTAMP())');
-        $statement->execute([$email, $language, $purpose]);
+            VALUES (?,?,?,?)');
+        $statement->execute([$email, $language, $purpose, SqlDialect::utcNow()]);
     }
 
     public function claim(): ?array
     {
-        $this->pdo->beginTransaction();
+        SqlDialect::beginWrite($this->pdo);
         try {
+            $now = SqlDialect::utcNow();
             // Recover abandoned final attempts; no indefinitely retained failed requests.
-            $this->pdo->exec('DELETE FROM identity_mail_jobs WHERE attempts >= 3 AND available_at <= UTC_TIMESTAMP() LIMIT 100');
-            $row = $this->pdo->query('SELECT id,email,language,purpose,attempts FROM identity_mail_jobs
-                WHERE available_at <= UTC_TIMESTAMP() AND attempts < 3 ORDER BY available_at,id LIMIT 1 FOR UPDATE SKIP LOCKED')->fetch(PDO::FETCH_ASSOC);
+            $prune = $this->pdo->prepare('DELETE FROM identity_mail_jobs WHERE id IN (SELECT id FROM (SELECT id FROM identity_mail_jobs WHERE attempts >= 3 AND available_at <= ? LIMIT 100) AS expired_jobs)');
+            $prune->execute([$now]);
+            $select = $this->pdo->prepare('SELECT id,email,language,purpose,attempts FROM identity_mail_jobs
+                WHERE available_at <= ? AND attempts < 3 ORDER BY available_at,id LIMIT 1' . SqlDialect::forUpdate($this->pdo, true));
+            $select->execute([$now]);
+            $row = $select->fetch(PDO::FETCH_ASSOC);
             if ($row === false) {
                 $this->pdo->commit();
                 return null;
             }
             $statement = $this->pdo->prepare('UPDATE identity_mail_jobs SET attempts=attempts+1,
-                available_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 5 MINUTE) WHERE id=?');
-            $statement->execute([$row['id']]);
+                available_at=? WHERE id=?');
+            $statement->execute([SqlDialect::utcAfter(300), $row['id']]);
             $this->pdo->commit();
             $row['attempts'] = (int) $row['attempts'] + 1;
             return $row;
@@ -56,10 +61,11 @@ final class AccountMailQueue
     {
         if ($delivered || $job['attempts'] >= self::MAX_ATTEMPTS) {
             $stmt = $this->pdo->prepare('DELETE FROM identity_mail_jobs WHERE id=? AND attempts=?');
+            $stmt->execute([$job['id'], $job['attempts']]);
         } else {
-            $stmt = $this->pdo->prepare('UPDATE identity_mail_jobs SET available_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 MINUTE)
+            $stmt = $this->pdo->prepare('UPDATE identity_mail_jobs SET available_at=?
                 WHERE id=? AND attempts=?');
+            $stmt->execute([SqlDialect::utcAfter(60), $job['id'], $job['attempts']]);
         }
-        $stmt->execute([$job['id'], $job['attempts']]);
     }
 }

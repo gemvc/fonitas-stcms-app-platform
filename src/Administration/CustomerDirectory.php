@@ -18,18 +18,18 @@ final class CustomerDirectory
     public function summary(): array
     {
         $users = $this->pdo->query(
-            'SELECT
+            "SELECT
                 COUNT(*) AS total_users,
                 SUM(CASE WHEN verified_at IS NOT NULL THEN 1 ELSE 0 END) AS verified_users,
                 SUM(CASE WHEN verified_at IS NULL THEN 1 ELSE 0 END) AS pending_users,
-                SUM(CASE WHEN role = "support" THEN 1 ELSE 0 END) AS support_users,
-                SUM(CASE WHEN role = "owner" THEN 1 ELSE 0 END) AS owner_users
-             FROM identity_users'
+                SUM(CASE WHEN role = 'support' THEN 1 ELSE 0 END) AS support_users,
+                SUM(CASE WHEN role = 'owner' THEN 1 ELSE 0 END) AS owner_users
+             FROM identity_users"
         )->fetch(PDO::FETCH_ASSOC) ?: [];
 
         $checkouts = (int) $this->pdo->query('SELECT COUNT(*) FROM commerce_checkout_attempts')->fetchColumn();
         $grants = (int) $this->pdo->query('SELECT COUNT(*) FROM oem_purchase_grants')->fetchColumn();
-        $openTickets = (int) $this->pdo->query('SELECT COUNT(*) FROM support_tickets WHERE status = "open"')->fetchColumn();
+        $openTickets = (int) $this->pdo->query("SELECT COUNT(*) FROM support_tickets WHERE status = 'open'")->fetchColumn();
 
         return [
             'total_users' => (int) ($users['total_users'] ?? 0),

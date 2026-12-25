@@ -6,6 +6,7 @@ namespace Fonitas\Platform\Administration;
 
 use Fonitas\Platform\Cms\CmsPageRepository;
 use Fonitas\Platform\Installation\MySqlConnection;
+use Fonitas\Platform\Installation\SqlDialect;
 use PDO;
 use Throwable;
 
@@ -65,36 +66,33 @@ final class SiteSettingsRepository
     {
         $stmt = $this->pdo->query('SELECT logo_mime, logo_etag, logo_data FROM admin_site_settings WHERE id = 1');
         $row = $stmt !== false ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
-        if (!is_array($row) || !is_string($row['logo_mime']) || !is_string($row['logo_etag']) || !is_string($row['logo_data'])) {
+        if (!is_array($row) || !is_string($row['logo_mime']) || !is_string($row['logo_etag'])) {
+            return null;
+        }
+        $data = SqlDialect::blobToString($row['logo_data'] ?? null);
+        if ($data === null) {
             return null;
         }
         return [
             'mime' => $row['logo_mime'],
             'etag' => $row['logo_etag'],
-            'data' => $row['logo_data'],
+            'data' => $data,
         ];
     }
 
     /** @param array{mime: string, etag: string, data: string}|null $logo */
     public function save(SiteSettings $settings, int $ownerId, ?array $logo = null, bool $removeLogo = false): void
     {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO admin_site_settings
-                (id, brand_name, theme, support_email, hero_title_en, hero_subtitle_en,
-                 hero_title_de, hero_subtitle_de, footer_text_en, footer_text_de, updated_by)
-             VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE
-                brand_name = VALUES(brand_name),
-                theme = VALUES(theme),
-                support_email = VALUES(support_email),
-                hero_title_en = VALUES(hero_title_en),
-                hero_subtitle_en = VALUES(hero_subtitle_en),
-                hero_title_de = VALUES(hero_title_de),
-                hero_subtitle_de = VALUES(hero_subtitle_de),
-                footer_text_en = VALUES(footer_text_en),
-                footer_text_de = VALUES(footer_text_de),
-                updated_by = VALUES(updated_by)'
-        );
+        $cols = ['brand_name', 'theme', 'support_email', 'hero_title_en', 'hero_subtitle_en',
+            'hero_title_de', 'hero_subtitle_de', 'footer_text_en', 'footer_text_de', 'updated_by'];
+        $stmt = $this->pdo->prepare(SqlDialect::upsertSql(
+            $this->pdo,
+            'admin_site_settings',
+            ['id', ...$cols],
+            ['id'],
+            $cols,
+            ['1', '?', '?', '?', '?', '?', '?', '?', '?', '?', '?'],
+        ));
         $stmt->execute([
             $settings->brandName,
             $settings->theme,

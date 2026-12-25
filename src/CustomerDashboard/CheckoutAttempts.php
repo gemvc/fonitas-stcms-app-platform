@@ -5,6 +5,7 @@ namespace Fonitas\Platform\CustomerDashboard;
 
 use Fonitas\Platform\FonitasIntegration\CheckoutReceipt;
 use Fonitas\Platform\Identity\Account;
+use Fonitas\Platform\Installation\SqlDialect;
 use PDO;
 
 /** A local retry journal, never a ledger, purchase record or license store. */
@@ -14,8 +15,12 @@ final class CheckoutAttempts
 
     public function reserve(Account $account, string $application, string $offer): array
     {
-        $insert = $this->pdo->prepare('INSERT INTO commerce_checkout_attempts (customer_id,application_id,offer_id,buyer_email,idempotency_key)
-            VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id');
+        $insert = $this->pdo->prepare(SqlDialect::insertIgnoreSql(
+            $this->pdo,
+            'commerce_checkout_attempts',
+            ['customer_id', 'application_id', 'offer_id', 'buyer_email', 'idempotency_key'],
+            ['customer_id', 'application_id', 'offer_id'],
+        ));
         $insert->execute([$account->id,$application,$offer,$account->email,bin2hex(random_bytes(32))]);
         return $this->find($account,$application,$offer) ?? throw new \RuntimeException('Checkout reservation failed.');
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Frontend;
 
+use Fonitas\Platform\Installation\SqlDialect;
 use PDO;
 
 final class AppearanceRepository
@@ -30,16 +31,14 @@ final class AppearanceRepository
 
     public function save(AppearanceSettings $settings): void
     {
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO site_appearance (id, template_slug, color_palette, font_palette, brand_name, tagline)
-             VALUES (1, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE
-               template_slug = VALUES(template_slug),
-               color_palette = VALUES(color_palette),
-               font_palette = VALUES(font_palette),
-               brand_name = VALUES(brand_name),
-               tagline = VALUES(tagline)'
-        );
+        $stmt = $this->pdo->prepare(SqlDialect::upsertSql(
+            $this->pdo,
+            'site_appearance',
+            ['id', 'template_slug', 'color_palette', 'font_palette', 'brand_name', 'tagline'],
+            ['id'],
+            ['template_slug', 'color_palette', 'font_palette', 'brand_name', 'tagline'],
+            ['1', '?', '?', '?', '?', '?'],
+        ));
         $stmt->execute([
             $settings->template,
             $settings->colorPalette,

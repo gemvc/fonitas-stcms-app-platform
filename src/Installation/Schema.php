@@ -51,8 +51,17 @@ final class Schema
         self::$runtimeReadyCache = [];
     }
 
+    private function driver(): string
+    {
+        return SqlDialect::driver($this->pdo);
+    }
+
     private function migration(string $version): string
     {
+        $driver = $this->driver();
+        if ($driver !== SqlDialect::MYSQL) {
+            return PortableSchemaSql::forVersion($driver, $version);
+        }
         $sql = file_get_contents($this->root . '/database/migrations/' . $version . '.sql');
         if ($sql === false || $sql === '') {
             throw new RuntimeException('Migration missing.');
@@ -162,27 +171,19 @@ final class Schema
     {
         unset(self::$runtimeReadyCache[spl_object_id($this->pdo)]);
 
-        $lockName = 'fonitas:' . substr(hash('sha256', (string) $this->pdo->query('SELECT DATABASE()')->fetchColumn()), 0, 48);
-        $lock = $this->pdo->prepare('SELECT GET_LOCK(?, 10)');
-        $lock->execute([$lockName]);
-        if ((int) $lock->fetchColumn() !== 1) {
-            throw new RuntimeException('Could not acquire installation lock.');
-        }
+        $driver = $this->driver();
+        $lockHandle = $this->acquireInstallLock($driver);
 
         try {
-            $this->pdo->exec('CREATE TABLE IF NOT EXISTS platform_schema_migrations (
-                version VARCHAR(100) NOT NULL PRIMARY KEY,
-                checksum CHAR(64) NOT NULL,
-                installed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci');
+            $this->pdo->exec(PortableSchemaSql::migrationsTableSql($driver));
             $applied = $this->appliedCount();
             foreach (array_slice(self::VERSIONS, $applied) as $version) {
                 $sql = $this->migration($version);
-                // MySQL DDL commits implicitly. Each file contains one idempotent DDL statement.
-                $this->pdo->exec($sql);
+                $this->executeMigrationSql($driver, $sql);
                 $this->pdo->beginTransaction();
                 if ($version === '001_foundation') {
-                    $this->pdo->exec('INSERT INTO platform_installation (id) VALUES (1) ON DUPLICATE KEY UPDATE id = 1');
+                    $this->pdo->exec(SqlDialect::insertIgnoreSql($this->pdo, 'platform_installation', ['id'], ['id']) === ''
+                        ? '' : str_replace('(?)', '(1)', SqlDialect::insertIgnoreSql($this->pdo, 'platform_installation', ['id'], ['id'])));
                 }
                 $statement = $this->pdo->prepare('INSERT INTO platform_schema_migrations (version, checksum) VALUES (?, ?)');
                 $statement->execute([$version, hash('sha256', $sql)]);
@@ -194,8 +195,79 @@ final class Schema
             }
             throw $e;
         } finally {
+            $this->releaseInstallLock($driver, $lockHandle);
+        }
+    }
+
+    private function executeMigrationSql(string $driver, string $sql): void
+    {
+        if ($driver === SqlDialect::MYSQL) {
+            $this->pdo->exec($sql);
+            return;
+        }
+        foreach (explode(';', $sql) as $statement) {
+            $trimmed = trim($statement);
+            if ($trimmed !== '') {
+                $this->pdo->exec($trimmed);
+            }
+        }
+    }
+
+    /** @return mixed */
+    private function acquireInstallLock(string $driver): mixed
+    {
+        if ($driver === SqlDialect::MYSQL) {
+            $lockName = 'fonitas:' . substr(hash('sha256', (string) $this->pdo->query('SELECT DATABASE()')->fetchColumn()), 0, 48);
+            $lock = $this->pdo->prepare('SELECT GET_LOCK(?, 10)');
+            $lock->execute([$lockName]);
+            if ((int) $lock->fetchColumn() !== 1) {
+                throw new RuntimeException('Could not acquire installation lock.');
+            }
+            return $lockName;
+        }
+        if ($driver === SqlDialect::PGSQL) {
+            $dbName = (string) $this->pdo->query('SELECT current_database()')->fetchColumn();
+            $lockKey = 'fonitas:' . $dbName;
+            $lock = $this->pdo->prepare('SELECT pg_try_advisory_lock(hashtext(?))');
+            $lock->execute([$lockKey]);
+            if (!$lock->fetchColumn()) {
+                throw new RuntimeException('Could not acquire installation lock.');
+            }
+            return $lockKey;
+        }
+        // SQLite: serialize via flock on a sibling lock file when file-backed; :memory: is connection-local.
+        $dbList = $this->pdo->query('PRAGMA database_list')->fetchAll(PDO::FETCH_ASSOC);
+        $file = '';
+        foreach ($dbList as $row) {
+            if (($row['name'] ?? '') === 'main' && is_string($row['file'] ?? null)) {
+                $file = $row['file'];
+                break;
+            }
+        }
+        if ($file === '') {
+            return null;
+        }
+        $handle = @fopen($file . '.migrate.lock', 'c');
+        if ($handle === false || !flock($handle, LOCK_EX)) {
+            if (is_resource($handle)) {
+                fclose($handle);
+            }
+            throw new RuntimeException('Could not acquire SQLite installation lock.');
+        }
+        return $handle;
+    }
+
+    private function releaseInstallLock(string $driver, mixed $lockHandle): void
+    {
+        if ($driver === SqlDialect::MYSQL && is_string($lockHandle)) {
             $release = $this->pdo->prepare('SELECT RELEASE_LOCK(?)');
-            $release->execute([$lockName]);
+            $release->execute([$lockHandle]);
+        } elseif ($driver === SqlDialect::PGSQL && is_string($lockHandle)) {
+            $release = $this->pdo->prepare('SELECT pg_advisory_unlock(hashtext(?))');
+            $release->execute([$lockHandle]);
+        } elseif ($driver === SqlDialect::SQLITE && is_resource($lockHandle)) {
+            flock($lockHandle, LOCK_UN);
+            fclose($lockHandle);
         }
     }
 }

@@ -128,10 +128,7 @@ $seedFullSchema = static function (CountingPdo $pdo, string $root, ?int $limitMi
     $slice = $limitMigrations === null ? $versions : array_slice($versions, 0, $limitMigrations);
     $stmt = $pdo->prepare('INSERT INTO platform_schema_migrations (version, checksum) VALUES (?, ?)');
     foreach ($slice as $v) {
-        $sql = file_get_contents($root . '/database/migrations/' . $v . '.sql');
-        if (!is_string($sql)) {
-            throw new RuntimeException('Missing migration file: ' . $v);
-        }
+        $sql = \Fonitas\Platform\Installation\PortableSchemaSql::forVersion('sqlite', $v);
         $stmt->execute([$v, hash('sha256', $sql)]);
     }
 
