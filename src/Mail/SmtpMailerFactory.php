@@ -7,6 +7,7 @@ namespace Fonitas\Platform\Mail;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport;
+use Symfony\Component\Mailer\Transport\NullTransport;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 
 /**
@@ -20,6 +21,9 @@ final class SmtpMailerFactory
 
     public static function create(MailConfiguration $config): MailerInterface
     {
+        if ($config->dsn === 'null://null') {
+            return new Mailer(new NullTransport());
+        }
         $transport = Transport::fromDsn($config->dsn);
         if (!$transport instanceof SmtpTransport) {
             throw new \RuntimeException('Expected SMTP transport.');

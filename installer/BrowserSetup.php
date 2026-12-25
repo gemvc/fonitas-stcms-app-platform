@@ -10,7 +10,8 @@ final class BrowserSetup
     public static function settings(array $config): array
     {
         if (array_keys($config) !== ['origin', 'release_base', 'version', 'commit', 'public_key', 'setup_hash']
-            || !self::httpsUrl($config['origin'], true) || !self::httpsUrl($config['release_base'], false)
+            || (!self::httpsUrl($config['origin'], true) && !self::isLocalOrigin($config['origin']))
+            || !self::httpsUrl($config['release_base'], false)
             || !is_string($config['version']) || !preg_match('/\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?\z/', $config['version'])
             || !is_string($config['commit']) || !preg_match('/\A[0-9a-f]{40}\z/', $config['commit'])
             || !is_string($config['public_key']) || !preg_match('/\A[0-9a-f]{64}\z/', $config['public_key'])
@@ -18,6 +19,26 @@ final class BrowserSetup
             throw new \RuntimeException('Invalid installer configuration.');
         }
         return $config;
+    }
+
+    /** Loopback HTTP origins are permitted exclusively for local developer trial installs (XAMPP/MAMP/Mac). */
+    public static function isLocalOrigin(mixed $url): bool
+    {
+        if (!is_string($url) || strlen($url) > 128 || !filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'http'
+            || !in_array($parts['host'] ?? '', ['localhost', '127.0.0.1'], true)
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
+            || ($parts['path'] ?? '') !== '') {
+            return false;
+        }
+        $port = $parts['port'] ?? 80;
+        if ($port < 1 || $port > 65535) {
+            return false;
+        }
+        return $url === 'http://' . $parts['host'] . ($port === 80 ? '' : ':' . $port);
     }
 
     private static function httpsUrl(mixed $url, bool $origin): bool
@@ -42,6 +63,10 @@ final class BrowserSetup
 
     public static function hostAllowed(array $config, array $server): bool
     {
+        if (self::isLocalOrigin($config['origin'])) {
+            return strtolower((string) ($server['HTTP_HOST'] ?? '')) === substr($config['origin'], 7)
+                && ($server['QUERY_STRING'] ?? '') === '';
+        }
         return ($server['HTTPS'] ?? '') === 'on'
             && strtolower((string) ($server['HTTP_HOST'] ?? '')) === substr($config['origin'], 8)
             && ($server['QUERY_STRING'] ?? '') === '';
@@ -68,10 +93,13 @@ final class BrowserSetup
         if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 90000 || !in_array(PASSWORD_ARGON2ID, password_algos(), true)) {
             throw new \RuntimeException('PHP 8.4 or 8.5 with Argon2id is required.');
         }
-        foreach (['curl', 'sodium', 'zip', 'pdo_mysql', 'session'] as $extension) {
+        foreach (['curl', 'sodium', 'zip', 'pdo', 'session'] as $extension) {
             if (!extension_loaded($extension)) {
                 throw new \RuntimeException('Required PHP extension missing.');
             }
+        }
+        if (!extension_loaded('pdo_sqlite') && !extension_loaded('pdo_mysql') && !extension_loaded('pdo_pgsql')) {
+            throw new \RuntimeException('At least one PDO database driver (pdo_sqlite, pdo_mysql, or pdo_pgsql) is required.');
         }
     }
 
@@ -328,22 +356,29 @@ final class BrowserSetup
                 . '<button type="submit">Download and verify release</button></form>'
                 . '<h2>2. Activate verified release</h2><form method="post" action="/install.php" autocomplete="off">'
                 . '<input type="hidden" name="action" value="activate">'
-                . '<p>Use a new empty MySQL 8.4 database, separate restricted runtime and migration users, and your Fonitas enrollment key.</p>';
+                . '<p>Choose SQLite (zero-config, ideal for local trial), MySQL 8.4, MariaDB, or PostgreSQL. For SQLite, leave server host/credentials blank.</p>'
+                . '<p><label>Database engine <select name="db_driver">'
+                . '<option value="sqlite">SQLite (zero-config file database)</option>'
+                . '<option value="mysql" selected>MySQL 8.4</option>'
+                . '<option value="mariadb">MariaDB</option>'
+                . '<option value="pgsql">PostgreSQL</option>'
+                . '</select></label></p>';
             foreach ([
                 ['setup_token', 'Setup authorization', 'password', '', true],
-                ['installation_id', 'Fonitas installation UUID (for web_v1 license; leave empty for legacy)', 'text', '', false],
+                ['installation_id', 'Fonitas installation UUID (for web_v1 license; leave empty for legacy or local trial)', 'text', '', false],
                 ['web_issuer', 'Fonitas web license issuer origin (optional, e.g. https://web-license.fonitas.com)', 'text', '', false],
-                ['enrollment_key', 'One-time enrollment key (leave empty for recovery)', 'password', '', false],
-                ['db_host', 'MySQL host', 'text', 'localhost', true],
-                ['db_port', 'MySQL port', 'text', '3306', true],
-                ['db_name', 'Database name', 'text', '', true],
-                ['db_user', 'Runtime username', 'text', '', true],
-                ['db_password', 'Runtime password', 'password', '', true],
-                ['migration_user', 'Migration username', 'text', '', true],
-                ['migration_password', 'Migration password', 'password', '', true],
-                ['db_ssl_ca', 'Trusted CA path (remote DB only)', 'text', '', false],
-                ['mail_from', 'Local mail sender email', 'email', '', true],
-                ['mailer_dsn', 'SMTPS connection DSN', 'password', '', true],
+                ['enrollment_key', 'One-time enrollment key (leave empty for recovery or local trial)', 'password', '', false],
+                ['db_host', 'Database host (MySQL/MariaDB/PostgreSQL only)', 'text', 'localhost', false],
+                ['db_port', 'Database port (3306 MySQL/MariaDB, 5432 PostgreSQL)', 'text', '3306', false],
+                ['db_name', 'Database name (MySQL/MariaDB/PostgreSQL only)', 'text', '', false],
+                ['db_user', 'Runtime username (MySQL/MariaDB/PostgreSQL only)', 'text', '', false],
+                ['db_password', 'Runtime password (MySQL/MariaDB/PostgreSQL only)', 'password', '', false],
+                ['migration_user', 'Migration username (MySQL/MariaDB/PostgreSQL only)', 'text', '', false],
+                ['migration_password', 'Migration password (MySQL/MariaDB/PostgreSQL only)', 'password', '', false],
+                ['db_ssl_ca', 'Trusted CA path (remote MySQL/MariaDB only)', 'text', '', false],
+                ['db_sslmode', 'PostgreSQL SSL mode (optional, e.g. require, verify-full)', 'text', '', false],
+                ['mail_from', 'Local mail sender email (optional on localhost trial)', 'email', '', false],
+                ['mailer_dsn', 'SMTPS connection DSN (optional on localhost trial; defaults to null://null)', 'password', '', false],
             ] as [$name, $label, $type, $value, $required]) {
                 echo '<p><label>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . ' <input name="' . $name
                     . '" type="' . $type . '" value="' . $value . '" maxlength="2048"'
@@ -385,8 +420,9 @@ final class BrowserSetup
             $private = self::privateDirectory($config, (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), $script);
             if (($_POST['action'] ?? '') === 'activate') {
                 $public = SetupActivation::activate($config, $private, $_POST);
-                self::page(200, 'License and database verified. Setup is closed. Configure the HTTPS Apache DocumentRoot to ' . $public
-                    . ', then check /health/ready and remove the bootstrap from public access.');
+                self::page(200, 'License and database verified. Setup is closed. Point your web server DocumentRoot to ' . $public
+                    . ', verify /health/ready, remove install.php from public access, and sign in with your Fonitas account at '
+                    . $config['origin'] . '/en/admin/fonitas.');
                 return;
             }
             self::stage($config, $private);

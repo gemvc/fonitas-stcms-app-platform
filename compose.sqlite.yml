@@ -1,0 +1,90 @@
+# Ultra-simple production Fonitas Business Portal on any VPS using SQLite + Caddy 2 auto-HTTPS.
+# Zero external database container required — all data lives in the private var-data volume.
+#
+# Quick start:
+#   1. cp .env.docker.example .env && chmod 600 .env && $EDITOR .env
+#   2. docker compose -f compose.sqlite.yml up -d
+#   3. docker compose -f compose.sqlite.yml --profile tools run --rm installer
+#   4. Open https://${APP_DOMAIN}/en/admin/fonitas and sign in with your Fonitas account.
+
+services:
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN (e.g. app.example.com) in .env}
+    volumes:
+      - ./docker/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_started
+    networks:
+      - edge
+      - internal
+
+  web:
+    image: ${FONITAS_IMAGE:-ghcr.io/gemvc/fonitas-business-portal:latest}
+    build:
+      context: .
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.4}
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-docker.io/library}
+    restart: unless-stopped
+    environment: &sqlite_environment
+      FONITAS_ENV: production
+      APP_ENV: production
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-en}
+      API_BASE_URL: ${API_BASE_URL:-https://api.fonitas.com/api/v1}
+      STCMS_AUTH_ENABLED: "false"
+      STCMS_SESSION_COOKIE_SECURE: "true"
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:?Set APP_PUBLIC_URL (e.g. https://app.example.com) in .env}
+      DB_DRIVER: sqlite
+      DB_PATH: /var/www/fonitas/var/database.sqlite
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
+      MAILER_DSN: ${MAILER_DSN:?Set MAILER_DSN (smtps://...) in .env}
+      FONITAS_RUNTIME_LICENSE_DIR: /var/www/fonitas/var/runtime-license
+      FONITAS_LICENSE_PROTOCOL: ${FONITAS_LICENSE_PROTOCOL:-web_v1}
+      FONITAS_INSTALLATION_ID: ${FONITAS_INSTALLATION_ID:?Set FONITAS_INSTALLATION_ID from Fonitas Developer Panel}
+      FONITAS_WEB_ISSUER: ${FONITAS_WEB_ISSUER:-https://web-license.fonitas.com}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Generate 32-byte base64 APP_ENCRYPTION_KEY in .env}
+      APP_ENCRYPTION_KEY_PREVIOUS: ${APP_ENCRYPTION_KEY_PREVIOUS:-}
+    volumes:
+      - var-data:/var/www/fonitas/var
+    networks:
+      - internal
+
+  worker:
+    image: ${FONITAS_IMAGE:-ghcr.io/gemvc/fonitas-business-portal:latest}
+    restart: unless-stopped
+    environment: *sqlite_environment
+    command: ["sh", "-c", "while true; do php bin/mail-worker.php; sleep 5; done"]
+    volumes:
+      - var-data:/var/www/fonitas/var
+    networks:
+      - internal
+
+  installer:
+    profiles: [tools]
+    image: ${FONITAS_IMAGE:-ghcr.io/gemvc/fonitas-business-portal:latest}
+    environment: *sqlite_environment
+    command: ["sh", "-c", "mkdir -p /var/www/fonitas/var/runtime-license && chmod 0700 /var/www/fonitas/var/runtime-license && touch /var/www/fonitas/var/database.sqlite && chmod 0600 /var/www/fonitas/var/database.sqlite && php bin/install.php"]
+    volumes:
+      - var-data:/var/www/fonitas/var
+    networks:
+      - internal
+
+volumes:
+  caddy-data:
+  caddy-config:
+  var-data:
+
+networks:
+  edge:
+  internal:
+    internal: true

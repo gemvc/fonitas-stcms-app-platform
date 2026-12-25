@@ -1,9 +1,9 @@
-# Production-ready self-hosted Fonitas platform with automatic HTTPS (Caddy 2),
-# PHP 8.4 + Apache, MySQL 8.4, and background mail worker.
+# Production-ready self-hosted Fonitas Business Portal with automatic HTTPS (Caddy 2),
+# PHP 8.4 + Apache, MySQL 8.4 (private Unix socket), and background mail worker.
 #
-# Quick start:
-#   1. cp .env.docker.example .env && $EDITOR .env
-#   2. docker compose -f compose.prod.yml up -d --build
+# Quick start (no local build required when using published GHCR image):
+#   1. cp .env.docker.example .env && chmod 600 .env && $EDITOR .env
+#   2. docker compose -f compose.prod.yml up -d
 #   3. docker compose -f compose.prod.yml --profile tools run --rm installer
 #   4. Open https://${APP_DOMAIN}/en/admin/fonitas and sign in with your Fonitas account.
 
@@ -31,6 +31,7 @@ services:
   db:
     image: ${MYSQL_IMAGE:-mysql:8.4}
     restart: unless-stopped
+    command: ["--socket=/run/mysqld/mysqld.sock"]
     environment:
       MYSQL_DATABASE: ${DB_NAME:-fonitas}
       MYSQL_USER: ${DB_USER:-fonitas_runtime}
@@ -38,8 +39,9 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     volumes:
       - mysql-data:/var/lib/mysql
+      - mysql-socket:/run/mysqld
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping --socket=/run/mysqld/mysqld.sock -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -47,7 +49,7 @@ services:
       - internal
 
   web:
-    image: fonitas-platform:prod-${PHP_VERSION:-8.4}
+    image: ${FONITAS_IMAGE:-ghcr.io/gemvc/fonitas-business-portal:latest}
     build:
       context: .
       args:
@@ -62,11 +64,13 @@ services:
       STCMS_AUTH_ENABLED: "false"
       STCMS_SESSION_COOKIE_SECURE: "true"
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:?Set APP_PUBLIC_URL (e.g. https://app.example.com) in .env}
-      DB_HOST: db
-      DB_PORT: "3306"
+      DB_DRIVER: ${DB_DRIVER:-mysql}
+      DB_HOST: ${DB_HOST:-localhost}
+      DB_PORT: ${DB_PORT:-3306}
       DB_NAME: ${DB_NAME:-fonitas}
       DB_USER: ${DB_USER:-fonitas_runtime}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_SSL_CA: ${DB_SSL_CA:-}
       MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
       MAILER_DSN: ${MAILER_DSN:?Set MAILER_DSN (smtps://...) in .env}
       FONITAS_RUNTIME_LICENSE_DIR: /var/www/fonitas/var/runtime-license
@@ -77,6 +81,7 @@ services:
       APP_ENCRYPTION_KEY_PREVIOUS: ${APP_ENCRYPTION_KEY_PREVIOUS:-}
     volumes:
       - var-data:/var/www/fonitas/var
+      - mysql-socket:/run/mysqld:ro
     depends_on:
       db:
         condition: service_healthy
@@ -84,12 +89,13 @@ services:
       - internal
 
   worker:
-    image: fonitas-platform:prod-${PHP_VERSION:-8.4}
+    image: ${FONITAS_IMAGE:-ghcr.io/gemvc/fonitas-business-portal:latest}
     restart: unless-stopped
     environment: *prod_environment
     command: ["sh", "-c", "while true; do php bin/mail-worker.php; sleep 5; done"]
     volumes:
       - var-data:/var/www/fonitas/var
+      - mysql-socket:/run/mysqld:ro
     depends_on:
       db:
         condition: service_healthy
@@ -98,11 +104,12 @@ services:
 
   installer:
     profiles: [tools]
-    image: fonitas-platform:prod-${PHP_VERSION:-8.4}
+    image: ${FONITAS_IMAGE:-ghcr.io/gemvc/fonitas-business-portal:latest}
     environment: *prod_environment
     command: ["sh", "-c", "mkdir -p /var/www/fonitas/var/runtime-license && chmod 0700 /var/www/fonitas/var/runtime-license && php bin/install.php"]
     volumes:
       - var-data:/var/www/fonitas/var
+      - mysql-socket:/run/mysqld:ro
     depends_on:
       db:
         condition: service_healthy
@@ -113,6 +120,7 @@ volumes:
   caddy-data:
   caddy-config:
   mysql-data:
+  mysql-socket:
   var-data:
 
 networks:

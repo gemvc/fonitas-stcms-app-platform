@@ -12,9 +12,9 @@ FROM ${IMAGE_REGISTRY}/composer:2 AS composer_binary
 FROM ${IMAGE_REGISTRY}/php:${PHP_VERSION}-apache
 WORKDIR /var/www/fonitas
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends unzip \
+    && apt-get install -y --no-install-recommends unzip libpq-dev libzip-dev \
     && rm -rf /var/lib/apt/lists/* \
-    && docker-php-ext-install pdo_mysql \
+    && docker-php-ext-install pdo_mysql pdo_pgsql zip \
     && a2enmod rewrite headers \
     && printf 'ServerName localhost\n' > /etc/apache2/conf-available/fonitas-name.conf \
     && a2enconf fonitas-name

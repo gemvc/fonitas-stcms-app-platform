@@ -27,8 +27,14 @@ final class Environment
         }
 
         // Do not enable STCMS's upstream login bridge or development error pages.
+        $isLocalDevHttp = self::value('FONITAS_ENV', 'production') === 'development'
+            && preg_match('#\Ahttp://(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?\z#', rtrim(self::value('APP_PUBLIC_URL', ''), '/')) === 1;
+        $expectedCookieSecure = $isLocalDevHttp ? self::value('STCMS_SESSION_COOKIE_SECURE', 'false') : 'true';
+        if (!in_array($expectedCookieSecure, ['true', 'false'], true)) {
+            throw new RuntimeException('Unsupported scaffold configuration.');
+        }
         foreach (['APP_ENV' => 'production', 'STCMS_AUTH_ENABLED' => 'false',
-            'STCMS_SESSION_COOKIE_SECURE' => 'true'] as $name => $expected) {
+            'STCMS_SESSION_COOKIE_SECURE' => $expectedCookieSecure] as $name => $expected) {
             if (self::value($name, $expected) !== $expected) {
                 throw new RuntimeException('Unsupported scaffold configuration.');
             }
