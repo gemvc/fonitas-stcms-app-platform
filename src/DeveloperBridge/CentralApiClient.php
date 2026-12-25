@@ -109,6 +109,15 @@ final class CentralApiClient
         ]);
 
         if ($response->statusCode !== 200) {
+            if ($response->statusCode === 401) {
+                $errBody = json_decode($response->body, true);
+                $centralCode = is_array($errBody) && is_array($errBody['error'] ?? null)
+                    ? (string) ($errBody['error']['code'] ?? '')
+                    : '';
+                if ($centralCode === 'INVALID_MFA_TOKEN') {
+                    throw new CentralBridgeError('mfa_expired', 'MFA challenge expired. Please sign in again.', 401);
+                }
+            }
             throw $this->mapError($response->statusCode, 'mfa');
         }
 

@@ -58,7 +58,9 @@
             {% elseif notice == 'not_assigned' %}
                 {{ de ? 'Ihr Fonitas-Konto ist für dieses Panel nicht als aktives Teammitglied zugewiesen.' : 'Your Fonitas account is not assigned as an active staff member for this panel.' }}
             {% elseif notice == 'config_error' %}
-                {{ de ? 'Zentrale API-Konfiguration ungültig.' : 'Central API configuration is invalid.' }}
+                {{ de
+                    ? 'Dieses Business-Portal ist noch nicht mit einer Fonitas-Installation verknüpft. Setzen Sie FONITAS_INSTALLATION_ID aus developerpannel.fonitas.com/selfhosted in Ihrer .env-Datei.'
+                    : 'This Business Portal is not linked to a Fonitas installation yet. Set FONITAS_INSTALLATION_ID from developerpannel.fonitas.com/selfhosted in your .env file.' }}
             {% else %}
                 {{ de ? 'Die zentrale Fonitas-API ist derzeit nicht erreichbar.' : 'The central Fonitas API is currently unavailable.' }}
             {% endif %}
@@ -231,15 +233,6 @@
                     <span>{{ de ? 'Passwort' : 'Password' }}</span>
                     <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="••••••••••••">
                 </label>
-                <details class="sso-advanced">
-                    <summary>{{ de ? 'Erweitert: Tenant-Slug (Standard: fonitas)' : 'Advanced: Tenant Slug (default: fonitas)' }}</summary>
-                    <div class="form-grid">
-                        <label>
-                            <span>{{ de ? 'Tenant-Slug' : 'Tenant Slug' }}</span>
-                            <input type="text" name="tenant_slug" value="fonitas" pattern="[a-z0-9][a-z0-9-]{0,62}[a-z0-9]?" required>
-                        </label>
-                    </div>
-                </details>
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary" style="width:100%">{{ de ? 'Mit Fonitas anmelden' : 'Sign in with Fonitas' }}</button>
                 </div>

@@ -26,7 +26,7 @@
         <a href="/{{ lang }}/admin/messages" {% if section == 'messages' %}aria-current="page"{% endif %}>{{ de ? 'Kontaktanfragen' : 'Messages' }}</a>
     {% endif %}
     {% if _is_admin %}
-        <a href="/{{ lang }}/admin/staff" {% if section == 'staff' %}aria-current="page"{% endif %}>{{ de ? 'Support-Personal' : 'Support staff' }}</a>
+        <a href="https://developerpannel.fonitas.com/panel-staff" target="_blank" rel="noopener noreferrer">{{ de ? 'Portal-Team & Rollen ↗' : 'Portal Staff & Roles ↗' }}</a>
         <a href="/{{ lang }}/admin/customers" {% if section == 'customers' %}aria-current="page"{% endif %}>{{ de ? 'Kunden' : 'Customers' }}</a>
         <a href="/{{ lang }}/admin/applications" {% if section == 'applications' %}aria-current="page"{% endif %}>{{ de ? 'Anwendungen' : 'Applications' }}</a>
     {% endif %}

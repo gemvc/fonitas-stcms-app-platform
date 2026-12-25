@@ -206,6 +206,9 @@ final class DeveloperBridgeController
             $session = $client->verifyMfa($ownerKey, $pending['email'], $pending['challenge_token'], $code);
             return $this->completeCentralSignIn($account, $panelCtx, $store, $client, $session, $lang);
         } catch (CentralBridgeError $e) {
+            if ($e->errorCode === 'mfa_expired') {
+                $store->clear();
+            }
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=' . rawurlencode($e->errorCode));
         }
     }
