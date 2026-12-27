@@ -187,20 +187,28 @@ final class PanelAuthContext
         $centralPrincipal = null;
         $slotId = $this->slotId($ts);
         if ($slotId !== null) {
-            $client = $this->buildClient();
-            if ($client !== null) {
-                $centralSession = null;
-                $centralStore = null;
-                try {
-                    $config = RemoteConfig::load();
-                    $centralStore = $this->centralSessionStore($localAccount, $slotId);
-                    $centralSession = $centralStore->load($this->ownerKey($localAccount), $config->base);
-                } catch (ContractError|CentralBridgeError) {
-                    // Offline or unconfigured central session still allows verified 24h Ed25519 grace.
-                }
-                $centralPrincipal = $client->resolve($slotId, $centralSession, $centralStore, $ts);
-                if ($centralPrincipal === null) {
-                    $this->clearSlot($localAccount);
+            $hasCachedAssertion = false;
+            try {
+                $hasCachedAssertion = $this->store()->load($slotId) !== null;
+            } catch (RuntimeException) {
+                $hasCachedAssertion = false;
+            }
+            if ($hasCachedAssertion) {
+                $client = $this->buildClient();
+                if ($client !== null) {
+                    $centralSession = null;
+                    $centralStore = null;
+                    try {
+                        $config = RemoteConfig::load();
+                        $centralStore = $this->centralSessionStore($localAccount, $slotId);
+                        $centralSession = $centralStore->load($this->ownerKey($localAccount), $config->base);
+                    } catch (ContractError|CentralBridgeError) {
+                        // Offline or unconfigured central session still allows verified 24h Ed25519 grace.
+                    }
+                    $centralPrincipal = $client->resolve($slotId, $centralSession, $centralStore, $ts);
+                    if ($centralPrincipal === null) {
+                        $this->clearSlot($localAccount);
+                    }
                 }
             }
         }

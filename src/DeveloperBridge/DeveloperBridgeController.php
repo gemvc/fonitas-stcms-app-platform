@@ -292,11 +292,15 @@ final class DeveloperBridgeController
         string $lang,
     ): Response {
         $orgs = [];
+        $diagNotes = [];
         try {
             $orgResult = $client->listOrganizations($session, $store);
             $session = $orgResult['session'];
             $orgs = $orgResult['items'];
-        } catch (CentralBridgeError) {
+            $diagNotes[] = 'orgs=' . count($orgs);
+        } catch (CentralBridgeError $e) {
+            error_log('Central listOrganizations error: ' . $e->errorCode . ' (HTTP ' . $e->statusCode . ')');
+            $diagNotes[] = 'listOrganizations:' . $e->errorCode . '(HTTP ' . $e->statusCode . ')';
             // Keep session for local owner even if org list is temporarily unavailable.
         }
 
@@ -316,12 +320,21 @@ final class DeveloperBridgeController
                     $store->save($session);
                     $panelCtx->signInSlot($slotId, true);
                     return $this->redirect('/' . $lang . '/admin/fonitas?notice=connected');
-                } catch (CentralBridgeError|\RuntimeException) {
+                } catch (CentralBridgeError $e) {
+                    error_log('Panel staff assertion failed for org ' . $org['id'] . ': ' . $e->errorCode . ' (HTTP ' . $e->statusCode . ') ' . $e->getMessage());
+                    $diagNotes[] = 'org=' . $org['id'] . ':' . $e->errorCode . '(HTTP ' . $e->statusCode . ') ' . $e->getMessage();
+                    continue;
+                } catch (\RuntimeException $e) {
+                    error_log('Panel staff assertion verification failed for org ' . $org['id'] . ': ' . $e->getMessage());
+                    $diagNotes[] = 'org=' . $org['id'] . ':verify:' . $e->getMessage();
                     continue;
                 }
             }
             $store->clear();
             $panelCtx->clearSlot(null);
+            if (\Fonitas\Platform\Configuration\Environment::value('FONITAS_ENV', 'production') === 'development') {
+                $_SESSION['_dev_sso_diag'] = implode(' | ', $diagNotes);
+            }
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=not_assigned');
         }
 
@@ -391,6 +404,7 @@ final class DeveloperBridgeController
                 'has_pending_mfa' => $pendingMfa !== null,
                 'has_central_session' => $session !== null,
                 'has_panel_principal' => $principal !== null,
+                'last_diag' => is_string($_SESSION['_dev_sso_diag'] ?? null) ? $_SESSION['_dev_sso_diag'] : '(none)',
             ];
         }
         return $this->html($app->getTemplateEngine()->render('developer_bridge/admin.twig', [

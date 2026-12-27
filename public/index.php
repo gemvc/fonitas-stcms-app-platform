@@ -97,7 +97,20 @@ try {
     }
     $bootstrap = new Bootstrap($root);
     $router = new PublicRouter($root, $bootstrap->getSupportedLanguages());
-    $bootstrap->createApplication($router)->run();
+    // Environment::load() only permits STCMS_SESSION_COOKIE_SECURE=false on
+    // loopback HTTP in FONITAS_ENV=development. STCMS's Application constructor
+    // also checks $_ENV['APP_ENV']==='development' before disabling cookie_secure,
+    // while Bootstrap::$config['APP_ENV'] stays 'production' for TemplateEngine.
+    if (($_ENV['STCMS_SESSION_COOKIE_SECURE'] ?? 'true') === 'false'
+        && Environment::value('FONITAS_ENV', 'production') === 'development') {
+        $_ENV['APP_ENV'] = 'development';
+    }
+    try {
+        $app = $bootstrap->createApplication($router);
+    } finally {
+        $_ENV['APP_ENV'] = 'production';
+    }
+    $app->run();
 } catch (Throwable $error) {
     error_log('Fonitas bootstrap/readiness failed: ' . get_class($error));
     http_response_code(503);

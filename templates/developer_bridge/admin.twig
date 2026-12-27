@@ -256,6 +256,7 @@
                 <dt>FONITAS_INSTALLATION_ID</dt><dd><code>{{ dev_debug.installation_id }}</code></dd>
                 <dt>DB driver</dt><dd><code>{{ dev_debug.db_driver }}</code></dd>
                 <dt>States</dt><dd><code>pending_mfa={{ dev_debug.has_pending_mfa ? 'yes' : 'no' }}, central_session={{ dev_debug.has_central_session ? 'yes' : 'no' }}, panel_principal={{ dev_debug.has_panel_principal ? 'yes' : 'no' }}, local_account={{ dev_debug.has_local_account ? 'yes' : 'no' }}</code></dd>
+                <dt>Last SSO diag</dt><dd><code>{{ dev_debug.last_diag }}</code></dd>
             </dl>
         </details>
     {% endif %}
