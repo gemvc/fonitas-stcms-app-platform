@@ -6,13 +6,12 @@
 <div class="admin-shell">
     <div class="admin-head">
         <div>
-            <h1>{{ de ? 'Direkter Entwickler-Support an Fonitas' : 'Direct Developer-to-Fonitas Support' }}</h1>
+            <h1>{{ de ? 'Fonitas Support' : 'Fonitas Support' }}</h1>
             <p class="muted">{{ de ? 'Aktive Organisation' : 'Active Organization' }}: <strong>{{ central.organization_name ?: (central.organization_id ?: '—') }}</strong> · {{ central.email }}</p>
         </div>
         <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Fonitas Workspace' : '← Fonitas Workspace' }}</a>
     </div>
 
-    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas_support'} %}
 
     {% if notice %}
         {% set ok_notices = ['ticket_created', 'message_sent'] %}

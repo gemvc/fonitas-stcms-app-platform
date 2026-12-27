@@ -31,7 +31,7 @@ final class OnboardingChecklist
     public function forOwner(SiteSettings $settings, int $boundAppCount, string $lang): array
     {
         $brandCustomized = $settings->brandName !== self::DEFAULT_BRAND
-            || $settings->hasLogo
+            || $settings->logoEtag !== null
             || ($settings->supportEmail !== null && $settings->supportEmail !== '');
 
         $smtpConfigured = self::envNonEmpty('MAIL_HOST') && self::envNonEmpty('MAIL_FROM_ADDRESS');

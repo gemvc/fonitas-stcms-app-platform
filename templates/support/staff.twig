@@ -14,15 +14,12 @@
 {% block title %}{{ de ? 'Support-Personal & Statistiken' : 'Support staff & analytics' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
-            <p class="admin-subtitle">{{ account.email }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/admin/tickets">{{ de ? 'Zum Support-Posteingang' : 'Open ticket queue' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title: de ? 'Support-Team' : 'Support staff',
+        purpose: de ? 'Support-Mitarbeiter und ihre Ticket-Leistung.' : 'Support staff and their ticket workload.',
+        preview_href: '/' ~ lang ~ '/admin/tickets',
+        preview_label: de ? 'Zum Support-Posteingang' : 'Open ticket queue'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>

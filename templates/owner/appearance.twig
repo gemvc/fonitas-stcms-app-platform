@@ -1,4 +1,5 @@
 {% extends 'dashboard/layout.twig' %}
+{% set section = 'appearance' %}
 {% set de = lang == 'de' %}
 {% set labels = de ? {
     title: 'Design & Theme anpassen',
@@ -32,8 +33,13 @@
 {% block title %}{{ labels.title }} · {{ theme.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
 <section class="appearance-panel" aria-labelledby="appearance-title">
-    <h1 id="appearance-title">{{ labels.title }}</h1>
-    <p>{{ labels.intro }}</p>
+    {% include 'dashboard/_page_header.twig' with {
+        title_id: 'appearance-title',
+        title: de ? 'Design & Theme' : 'Theme & design',
+        purpose: labels.intro,
+        preview_href: '/' ~ lang ~ '/',
+        preview_label: labels.view_site
+    } %}
     {% if notice %}
         <p class="identity-notice" role="status">{{ labels[notice] }}</p>
     {% endif %}

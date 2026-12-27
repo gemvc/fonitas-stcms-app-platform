@@ -255,11 +255,27 @@ final class TicketRepository
         return $this->findById($ticketId) !== null;
     }
 
-    /** @return array{all: int, open: int, answered: int, closed: int} */
-    public function statusCounts(): array
+    /**
+     * @param list<string>|null $allowedApplicationIds Null = all apps; empty array = deny all; non-empty = restrict to listed UUIDs.
+     * @return array{all: int, open: int, answered: int, closed: int}
+     */
+    public function statusCounts(?array $allowedApplicationIds = null): array
     {
         $counts = ['all' => 0, 'open' => 0, 'answered' => 0, 'closed' => 0];
-        foreach ($this->pdo->query('SELECT status, COUNT(*) AS cnt FROM support_tickets GROUP BY status')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if ($allowedApplicationIds === []) {
+            return $counts;
+        }
+
+        if ($allowedApplicationIds === null) {
+            $rows = $this->pdo->query('SELECT status, COUNT(*) AS cnt FROM support_tickets GROUP BY status')->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            $placeholders = implode(',', array_fill(0, count($allowedApplicationIds), '?'));
+            $stmt = $this->pdo->prepare("SELECT status, COUNT(*) AS cnt FROM support_tickets WHERE application_id IN ({$placeholders}) GROUP BY status");
+            $stmt->execute($allowedApplicationIds);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        foreach ($rows as $row) {
             $s = (string) $row['status'];
             $n = (int) $row['cnt'];
             if (isset($counts[$s])) {

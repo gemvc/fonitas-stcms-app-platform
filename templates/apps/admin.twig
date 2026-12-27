@@ -1,47 +1,85 @@
 {% extends 'dashboard/layout.twig' %}
 {% set de = lang == 'de' %}
 {% set notices = de ? {
-    saved: 'App-Seite wurde gespeichert.',
-    deleted: 'App-Seite und zugehörige Releases wurden gelöscht.',
-    release_saved: 'Neues Release wurde veröffentlicht.',
-    release_deleted: 'Release wurde gelöscht.',
+    saved: 'App wurde gespeichert.',
+    deleted: 'App und zugehörige Versionen wurden gelöscht.',
     invalid_app: 'Bitte prüfen Sie die Eingaben (Slug, Name, Slogan, Beschreibung und gültige App-UUID).',
     duplicate_slug: 'Dieser URL-Slug wird bereits verwendet.',
-    invalid_release: 'Bitte prüfen Sie Version, Datum (JJJJ-MM-TT), Download-URL (http/https), SHA-256 (64 Hex) und Changelog.',
     not_found: 'Eintrag nicht gefunden.'
 } : {
-    saved: 'App showcase page has been saved.',
-    deleted: 'App showcase and its releases have been deleted.',
-    release_saved: 'New release has been published.',
-    release_deleted: 'Release has been deleted.',
+    saved: 'App has been saved.',
+    deleted: 'App and its versions have been deleted.',
     invalid_app: 'Please check your input (slug, name, tagline, description, and optional UUID).',
     duplicate_slug: 'This URL slug is already in use.',
-    invalid_release: 'Please check version, date (YYYY-MM-DD), download URL (http/https), SHA-256 (64 hex), and release notes.',
     not_found: 'Entry not found.'
 } %}
-{% block title %}{{ de ? 'App-Seiten & Releases' : 'App pages & releases' }} · {{ site.brand_name }}{% endblock %}
+{% block title %}{{ de ? 'Meine Apps' : 'My apps' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="apps-admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="apps-admin-title">{{ de ? 'App-Seiten & Releases' : 'App pages & releases' }}</h1>
-            <p class="admin-subtitle">{{ de ? 'Produktbeschreibungen, Plattformen, Installationsanleitungen und Changelog direkt auf Ihrem eigenen Host.' : 'Host product descriptions, supported platforms, installation guides, and changelogs directly on your own server.' }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/apps">{{ de ? 'Öffentliche App-Übersicht' : 'View public apps' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title_id: 'apps-admin-title',
+        title: de ? 'Meine Apps' : 'My apps',
+        purpose: de ? 'Definieren Sie Ihre Apps, Versionen und Installationsdateien auf diesem Host.' : 'Define your apps, versions, and installer files on this host.',
+        preview_href: '/' ~ lang ~ '/apps',
+        preview_label: de ? 'Öffentliche App-Übersicht' : 'View public apps'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
     {% endif %}
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Vorhandene Apps' : 'Existing apps' }}</h2>
+        {% if showcases|length > 0 %}
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'App' : 'App' }}</th>
+                            <th>{{ de ? 'Status' : 'Status' }}</th>
+                            <th>{{ de ? 'Letzte Version' : 'Latest version' }}</th>
+                            <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sc in showcases %}
+                            <tr>
+                                <td>
+                                    <strong>{{ sc.name }}</strong>
+                                    <div class="admin-muted">/apps/{{ sc.slug }}</div>
+                                </td>
+                                <td>
+                                    <span class="admin-badge {{ sc.is_published ? 'admin-badge-ok' : 'admin-badge-pending' }}">
+                                        {{ sc.is_published ? (de ? 'Aktiv' : 'Published') : (de ? 'Entwurf' : 'Draft') }}
+                                    </span>
+                                </td>
+                                <td>{{ sc.latest_version ?: '—' }}</td>
+                                <td class="admin-row-actions">
+                                    <a class="admin-btn-link" href="/{{ lang }}/apps/{{ sc.slug }}">{{ de ? 'Öffnen' : 'View' }}</a>
+                                    <a class="admin-btn-link" href="/{{ lang }}/admin/apps/{{ sc.id }}">{{ de ? 'Versionen' : 'Versions' }}</a>
+                                    <a class="admin-btn-link" href="/{{ lang }}/admin/apps?edit={{ sc.id }}">{{ de ? 'Bearbeiten' : 'Edit' }}</a>
+                                    <form method="post" action="/{{ lang }}/admin/apps/delete">
+                                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                                        <input type="hidden" name="showcase_id" value="{{ sc.id }}">
+                                        <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="admin-hint">{{ de ? 'Noch keine App angelegt. Erstellen Sie unten die erste App.' : 'No apps yet. Create the first app below.' }}</p>
+        {% endif %}
+    </div>
 
     <form class="admin-form" method="post" action="/{{ lang }}/admin/apps">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         {% if editing %}<input type="hidden" name="showcase_id" value="{{ editing.id }}">{% endif %}
 
         <div class="admin-card">
-            <h2>{{ editing ? (de ? 'App-Seite bearbeiten' : 'Edit app page') : (de ? 'Neue App-Seite erstellen' : 'Create new app page') }}</h2>
+            <h2>{{ editing ? (de ? 'App bearbeiten' : 'Edit app') : (de ? 'Neue App anlegen' : 'Create a new app') }}</h2>
             <div class="admin-field-row">
                 <div class="admin-field">
                     <label for="app_name">{{ de ? 'App-Name' : 'Application name' }}</label>
@@ -131,124 +169,10 @@
             </label>
 
             <div class="admin-actions">
-                <button type="submit" class="admin-btn-primary">{{ editing ? (de ? 'Änderungen speichern' : 'Save changes') : (de ? 'App-Seite speichern' : 'Create app page') }}</button>
+                <button type="submit" class="admin-btn-primary">{{ editing ? (de ? 'Änderungen speichern' : 'Save changes') : (de ? 'App speichern' : 'Save app') }}</button>
                 {% if editing %}<a class="admin-btn-link" href="/{{ lang }}/admin/apps">{{ de ? 'Abbrechen' : 'Cancel' }}</a>{% endif %}
             </div>
         </div>
     </form>
-
-    {% if showcases|length > 0 %}
-        <div class="admin-card">
-            <h2>{{ de ? 'Neues Release / Changelog hinzufügen' : 'Publish a new release / changelog' }}</h2>
-            <form class="admin-form" method="post" action="/{{ lang }}/admin/apps/release">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <div class="admin-field-row">
-                    <div class="admin-field">
-                        <label for="rel_showcase">{{ de ? 'Anwendung' : 'Application' }}</label>
-                        <select id="rel_showcase" name="showcase_id" required>
-                            {% for sc in showcases %}
-                                <option value="{{ sc.id }}">{{ sc.name }} (/apps/{{ sc.slug }})</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="admin-field">
-                        <label for="rel_version">{{ de ? 'Version (z. B. 1.2.0)' : 'Version (e.g. 1.2.0)' }}</label>
-                        <input id="rel_version" name="version" type="text" maxlength="40" required>
-                    </div>
-                    <div class="admin-field">
-                        <label for="rel_date">{{ de ? 'Datum (JJJJ-MM-TT)' : 'Release date (YYYY-MM-DD)' }}</label>
-                        <input id="rel_date" name="release_date" type="date" required>
-                    </div>
-                    <div class="admin-field">
-                        <label for="rel_platform">{{ de ? 'Plattform' : 'Platform' }}</label>
-                        <select id="rel_platform" name="platform">
-                            {% for p in release_platforms %}
-                                <option value="{{ p }}">{{ p|upper }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
-                <div class="admin-field-row">
-                    <div class="admin-field">
-                        <label for="rel_url">{{ de ? 'Download-URL (optional, https://...)' : 'Download URL (optional, https://...)' }}</label>
-                        <input id="rel_url" name="download_url" type="url" maxlength="500">
-                    </div>
-                    <div class="admin-field">
-                        <label for="rel_sha">{{ de ? 'SHA-256 Prüfsumme (optional, 64 Hex)' : 'SHA-256 checksum (optional, 64 hex)' }}</label>
-                        <input id="rel_sha" name="sha256" type="text" maxlength="64">
-                    </div>
-                </div>
-                <div class="admin-field-row">
-                    <div class="admin-field">
-                        <label for="notes_en">{{ de ? 'Änderungen / Release Notes (EN)' : 'Release notes (EN)' }}</label>
-                        <textarea id="notes_en" name="notes_en" rows="3" maxlength="8000" required></textarea>
-                    </div>
-                    <div class="admin-field">
-                        <label for="notes_de">{{ de ? 'Änderungen / Release Notes (DE, optional)' : 'Release notes (DE, optional)' }}</label>
-                        <textarea id="notes_de" name="notes_de" rows="3" maxlength="8000"></textarea>
-                    </div>
-                </div>
-                <div class="admin-actions">
-                    <button type="submit" class="admin-btn-primary">{{ de ? 'Release veröffentlichen' : 'Publish release' }}</button>
-                </div>
-            </form>
-        </div>
-
-        <div class="admin-card">
-            <h2>{{ de ? 'Vorhandene App-Seiten' : 'Existing app pages' }}</h2>
-            {% for sc in showcases %}
-                <article class="apps-admin-item">
-                    <div class="apps-admin-head">
-                        <div>
-                            <h3>{{ sc.name }} <small class="admin-muted">/apps/{{ sc.slug }}</small></h3>
-                            <p class="admin-muted">{{ sc.tagline }}</p>
-                        </div>
-                        <div class="admin-row-actions">
-                            <span class="admin-badge {{ sc.is_published ? 'admin-badge-ok' : 'admin-badge-pending' }}">
-                                {{ sc.is_published ? (de ? 'Aktiv' : 'Published') : (de ? 'Entwurf' : 'Draft') }}
-                            </span>
-                            <a class="admin-btn-link" href="/{{ lang }}/apps/{{ sc.slug }}">{{ de ? 'Öffnen' : 'View' }}</a>
-                            <a class="admin-btn-link" href="/{{ lang }}/admin/apps?edit={{ sc.id }}">{{ de ? 'Bearbeiten' : 'Edit' }}</a>
-                            <form method="post" action="/{{ lang }}/admin/apps/delete">
-                                <input type="hidden" name="csrf" value="{{ csrf }}">
-                                <input type="hidden" name="showcase_id" value="{{ sc.id }}">
-                                <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Löschen' : 'Delete' }}</button>
-                            </form>
-                        </div>
-                    </div>
-                    {% if sc.releases|length > 0 %}
-                        <div class="admin-table-wrap">
-                            <table class="admin-table">
-                                <thead>
-                                    <tr>
-                                        <th>{{ de ? 'Version' : 'Version' }}</th>
-                                        <th>{{ de ? 'Datum' : 'Date' }}</th>
-                                        <th>{{ de ? 'Plattform' : 'Platform' }}</th>
-                                        <th>{{ de ? 'Aktion' : 'Action' }}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for rel in sc.releases %}
-                                        <tr>
-                                            <td><strong>v{{ rel.version }}</strong></td>
-                                            <td>{{ rel.release_date }}</td>
-                                            <td>{{ rel.platform|upper }}</td>
-                                            <td>
-                                                <form method="post" action="/{{ lang }}/admin/apps/release/delete">
-                                                    <input type="hidden" name="csrf" value="{{ csrf }}">
-                                                    <input type="hidden" name="release_id" value="{{ rel.id }}">
-                                                    <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Entfernen' : 'Remove' }}</button>
-                                                </form>
-                                            </td>
-                                        </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    {% endif %}
-                </article>
-            {% endfor %}
-        </div>
-    {% endif %}
 </section>
 {% endblock %}

@@ -18,21 +18,18 @@
 {% block title %}{{ de ? 'Seiten (CMS)' : 'Custom pages (CMS)' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
-            <p class="admin-subtitle">{{ account.email }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/">{{ de ? 'Website ansehen' : 'View website' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title: de ? 'Seiten' : 'Pages',
+        purpose: de ? 'Eigene Website-Seiten wie Über uns, Impressum und Datenschutz.' : 'Custom website pages such as About, Terms, and Privacy.',
+        preview_href: '/' ~ lang ~ '/',
+        preview_label: de ? 'Website ansehen' : 'View website'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
     {% endif %}
 
-    <div class="admin-card">
+    <div class="admin-card admin-card-form">
         <h2>{{ editing ? (de ? 'Seite bearbeiten' : 'Edit page') : (de ? 'Neue Seite erstellen (z.B. About, Terms, Privacy, Impressum)' : 'Create custom page (e.g. About, Terms, Privacy, Impressum)') }}</h2>
         <form class="admin-form" method="post" action="/{{ lang }}/admin/pages/{{ editing ? (editing.id ~ '/edit') : 'create' }}">
             <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -77,7 +74,7 @@
         </form>
     </div>
 
-    <div class="admin-card">
+    <div class="admin-card admin-card-list">
         <h2>{{ de ? 'Eigene Seiten' : 'Custom pages' }} ({{ pages|length }})</h2>
         {% if pages|length > 0 %}
             <div class="admin-table-wrap">
@@ -114,7 +111,7 @@
                 </table>
             </div>
         {% else %}
-            <p>{{ de ? 'Noch keine eigenen Seiten erstellt.' : 'No custom pages created yet.' }}</p>
+            <p class="dash-empty">{{ de ? 'Noch keine eigenen Seiten. Erstellen Sie unten die erste Seite.' : 'No custom pages yet. Create the first page below.' }}</p>
         {% endif %}
     </div>
 </section>

@@ -29,18 +29,15 @@
 {% block title %}{{ de ? 'E-Mail-Designer & Marketing' : 'Email designer & marketing' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="marketing-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="marketing-title">{{ de ? 'E-Mail-Designer & Marketing' : 'Email designer & marketing' }}</h1>
-            <p class="admin-subtitle">{{ de ? 'Gestalten Sie Danke-E-Mails, Sonderangebote und Produkt-Updates und versenden Sie sie direkt über Ihren eigenen Server.' : 'Design branded thank-you emails, hot offers, and release announcements and send them directly from your own host.' }}</p>
-        </div>
-        <form method="post" action="/{{ lang }}/admin/marketing/seed">
-            <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button type="submit" class="admin-btn-link">{{ de ? 'Starter-Vorlagen laden' : 'Load starter templates' }}</button>
-        </form>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title_id: 'marketing-title',
+        title: de ? 'E-Mail & Marketing' : 'Email & marketing',
+        purpose: de ? 'Vorlagen gestalten und an Kunden senden.' : 'Design templates and send them to customers.'
+    } %}
+    <form method="post" action="/{{ lang }}/admin/marketing/seed">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="admin-btn-link">{{ de ? 'Starter-Vorlagen laden' : 'Load starter templates' }}</button>
+    </form>
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>

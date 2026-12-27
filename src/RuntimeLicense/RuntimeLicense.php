@@ -36,6 +36,26 @@ final readonly class RuntimeLicense
         return $this->protocol;
     }
 
+    /**
+     * Read-only cached certificate claims for dashboard display.
+     * Does not refresh, heartbeat, or contact the license authority.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function snapshot(int $now): ?array
+    {
+        try {
+            $state = $this->store->read();
+        } catch (LicenseFailure) {
+            return null;
+        }
+        if ($state === null || !$this->matches($state, $now) || ($state['deactivating'] ?? false) === true) {
+            return null;
+        }
+
+        return $this->cached($state, $now);
+    }
+
     /** Production use supplies wall-clock time; tests supply deterministic times. */
     public function check(int $now, bool $force = false): bool
     {

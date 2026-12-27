@@ -1,6 +1,6 @@
 # fonitas-stcms-app-platform
 
-The installable **Fonitas Business Portal** — a modular PHP application platform built on **GEMVC** and **STCMS** for developers to host their own white-label website, app showcase, storefront, customer portal, support desk, help center, gallery, and email marketing on cPanel/Apache hosting or a Linux VPS.
+The installable **Fonitas Business Portal** (`0.3.0`) — a modular PHP application platform built on **GEMVC** and **STCMS** for developers to host their own white-label website, app showcase, storefront, customer portal, support desk, help center, gallery, and email marketing on cPanel/Apache hosting or a Linux VPS.
 
 ## Documentation
 
@@ -10,7 +10,7 @@ The installable **Fonitas Business Portal** — a modular PHP application platfo
 | [01 — Architecture, Modules & Frontend](docs/01-architecture.md) | Stack, data ownership, 4 authorization layers, `src/` module map, local identity, at-rest encryption, Theme Engine & Theme Studio |
 | [02 — Central Backend Integrations](docs/02-backend-integrations.md) | Central REST contracts, `fonitas/web-license` v1.0.0 runtime licensing, Panel Staff Ed25519 SSO/RBAC, OEM buyer commerce, and Developer Bridge (M5–M10) |
 | [03 — Installation & Deployment](docs/03-installation-and-deployment.md) | Local Docker trial, VPS production (`compose.prod.yml` + Caddy auto-HTTPS), cPanel/Apache `install.php`, MySQL grants, and signed releases |
-| [04 — Development & Operations](docs/04-development-and-operations.md) | Local route map, all 24 migrations (`001`–`024`), environment variables, CLI & key-rotation procedures, CI tests, and troubleshooting |
+| [04 — Development & Operations](docs/04-development-and-operations.md) | Local route map, all 25 migrations (`001`–`025`), environment variables, CLI & key-rotation procedures, CI tests, and troubleshooting |
 
 ## Quick Start (Local Development Fixture)
 

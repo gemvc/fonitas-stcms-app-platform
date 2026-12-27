@@ -7,11 +7,12 @@ namespace Fonitas\Platform\Administration;
 use Fonitas\Platform\FonitasIntegration\BindingStore;
 use Fonitas\Platform\FonitasIntegration\RemoteConfig;
 use Fonitas\Platform\Identity\Account;
-use Fonitas\Platform\Identity\AccountRepository;
-use Fonitas\Platform\Identity\LocalSession;
-use Fonitas\Platform\Identity\Role;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Fonitas\Platform\PanelAuth\PanelPrincipal;
+use Fonitas\Platform\RuntimeLicense\RuntimeGate;
+use Fonitas\Platform\Support\SupportStaffRepository;
+use Fonitas\Platform\Support\TicketRepository;
 use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\Application;
 use Gemvc\Stcms\Core\Request;
@@ -82,7 +83,8 @@ final class AdminController
             return $this->serveBrandLogo($settingsRepo);
         }
 
-        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, 'system');
+        $capability = $action === 'overview' ? 'home' : 'system';
+        $auth = \Fonitas\Platform\PanelAuth\PanelAuthContext::authorize($this->root, $app, $pdo, $capability);
         if ($auth['principal'] === null && $auth['account'] === null) {
             return \Fonitas\Platform\PanelAuth\PanelAuthContext::staffLoginRedirect($lang);
         }
@@ -91,6 +93,7 @@ final class AdminController
             return \Fonitas\Platform\PanelAuth\PanelAuthContext::forbiddenResponse($app, $lang, $this->root, $pdo, $site, $auth['account'], $auth['principal']);
         }
         $account = $auth['account'] ?? $auth['principal']->toCompatAccount();
+        $principal = $auth['principal'];
 
         $directory = new CustomerDirectory($pdo);
 
@@ -100,14 +103,14 @@ final class AdminController
                 return new Response('Invalid CSRF token', 403);
             }
             if ($action === 'settings') {
-                return $this->saveSettings($app, $lang, $account, $settingsRepo);
+                return $this->saveSettings($app, $lang, $account, $settingsRepo, $principal);
             }
             if ($action === 'customers_revoke') {
-                return $this->revokeCustomer($app, $lang, $account, $settingsRepo, $directory, $pdo);
+                return $this->revokeCustomer($app, $lang, $account, $settingsRepo, $directory, $pdo, $principal);
             }
         }
 
-        return $this->renderSection($app, $lang, $action, $account, $settingsRepo, $directory, $pdo);
+        return $this->renderSection($app, $lang, $action, $account, $principal, $settingsRepo, $directory, $pdo);
     }
 
     private function serveBrandLogo(SiteSettingsRepository $settingsRepo): Response
@@ -137,12 +140,12 @@ final class AdminController
         ]);
     }
 
-    private function saveSettings(Application $app, string $lang, Account $account, SiteSettingsRepository $settingsRepo): Response
+    private function saveSettings(Application $app, string $lang, Account $account, SiteSettingsRepository $settingsRepo, PanelPrincipal $principal): Response
     {
         $parsed = SiteSettings::fromInput($_POST);
         if ($parsed === null) {
             $current = $settingsRepo->load();
-            return $this->render($app, $lang, 'settings', $account, $current, [
+            return $this->render($app, $lang, 'settings', $account, $principal, $current, [
                 'notice' => 'invalid_settings',
                 'notice_kind' => 'error',
             ], 422);
@@ -159,14 +162,14 @@ final class AdminController
                 : false;
             $logo = is_string($bytes) ? \Fonitas\Platform\Gallery\GalleryItem::validateImageBytes($bytes) : null;
             if ($logo === null) {
-                return $this->render($app, $lang, 'settings', $account, $settingsRepo->load(), [
+                return $this->render($app, $lang, 'settings', $account, $principal, $settingsRepo->load(), [
                     'notice' => 'invalid_logo',
                     'notice_kind' => 'error',
                 ], 422);
             }
         }
         $settingsRepo->save($parsed, $account->id, $logo, $removeLogo);
-        return $this->render($app, $lang, 'settings', $account, $settingsRepo->load(), [
+        return $this->render($app, $lang, 'settings', $account, $principal, $settingsRepo->load(), [
             'notice' => 'settings_saved',
             'notice_kind' => 'success',
         ]);
@@ -179,6 +182,7 @@ final class AdminController
         SiteSettingsRepository $settingsRepo,
         CustomerDirectory $directory,
         PDO $pdo,
+        PanelPrincipal $principal,
     ): Response {
         $rawId = $_POST['customer_id'] ?? null;
         $customerId = is_string($rawId) && ctype_digit($rawId) ? (int) $rawId : 0;
@@ -188,6 +192,7 @@ final class AdminController
             $lang,
             'customers',
             $account,
+            $principal,
             $settingsRepo,
             $directory,
             $pdo,
@@ -202,6 +207,7 @@ final class AdminController
         string $lang,
         string $section,
         Account $account,
+        PanelPrincipal $principal,
         SiteSettingsRepository $settingsRepo,
         CustomerDirectory $directory,
         PDO $pdo,
@@ -218,9 +224,12 @@ final class AdminController
         ];
 
         if ($safeSection === 'overview') {
+            $extra['home'] = $this->overviewHome($principal, $directory, $pdo, $boundApps, $lang);
             $extra['summary'] = $directory->summary();
             $extra['bound_count'] = count($boundApps);
-            $extra['onboarding'] = (new OnboardingChecklist($pdo))->forOwner($settings, count($boundApps), $lang);
+            if ($principal->isAdmin()) {
+                $extra['onboarding'] = (new OnboardingChecklist($pdo))->forOwner($settings, count($boundApps), $lang);
+            }
         } elseif ($safeSection === 'customers') {
             $extra['customers'] = $directory->listAccounts(100);
         } elseif ($safeSection === 'applications') {
@@ -236,7 +245,93 @@ final class AdminController
             $extra['applications'] = $apps;
         }
 
-        return $this->render($app, $lang, $safeSection, $account, $settings, $extra, $status);
+        return $this->render($app, $lang, $safeSection, $account, $principal, $settings, $extra, $status);
+    }
+
+    /**
+     * @param list<string> $boundApps
+     * @return array<string, mixed>
+     */
+    private function overviewHome(
+        PanelPrincipal $principal,
+        CustomerDirectory $directory,
+        PDO $pdo,
+        array $boundApps,
+        string $lang,
+    ): array {
+        $visibility = OverviewHome::visibility($principal);
+        $stats = [];
+        try {
+            $stats = $directory->applicationStats();
+        } catch (Throwable) {
+            $stats = [];
+        }
+
+        $apps = [];
+        if ($visibility['show_apps']) {
+            foreach ($boundApps as $appId) {
+                $apps[] = [
+                    'application_id' => $appId,
+                    'checkouts' => $stats[$appId]['checkouts'] ?? 0,
+                    'grants' => $stats[$appId]['grants'] ?? 0,
+                ];
+            }
+        }
+
+        $staff = [];
+        if ($visibility['show_staff']) {
+            try {
+                $staff = array_slice((new SupportStaffRepository($pdo))->listAssignableAgents(), 0, 8);
+            } catch (Throwable) {
+                $staff = [];
+            }
+        }
+
+        $members = [];
+        if ($visibility['show_members']) {
+            try {
+                $members = $directory->listMembers(8);
+            } catch (Throwable) {
+                $members = [];
+            }
+        }
+
+        $tickets = ['all' => 0, 'open' => 0, 'answered' => 0, 'closed' => 0];
+        if ($visibility['show_tickets']) {
+            try {
+                $tickets = (new TicketRepository($pdo))->statusCounts($principal->allowedSupportApplicationIds());
+            } catch (Throwable) {
+                $tickets = ['all' => 0, 'open' => 0, 'answered' => 0, 'closed' => 0];
+            }
+        }
+
+        $summary = [
+            'verified_users' => 0,
+            'total_users' => 0,
+            'support_users' => 0,
+            'checkout_attempts' => 0,
+            'purchase_grants' => 0,
+            'open_tickets' => 0,
+        ];
+        try {
+            $summary = $directory->summary();
+        } catch (Throwable) {
+        }
+
+        return [
+            'visibility' => $visibility,
+            'license' => RuntimeGate::panelStatus($this->root),
+            'apps' => $apps,
+            'staff' => $staff,
+            'members' => $members,
+            'tickets' => $tickets,
+            'sales' => [
+                'checkouts' => $summary['checkout_attempts'],
+                'grants' => $summary['purchase_grants'],
+            ],
+            'actions' => OverviewHome::actions($principal, $lang),
+            'summary' => $summary,
+        ];
     }
 
     /** @param array<string, mixed> $extra */
@@ -245,6 +340,7 @@ final class AdminController
         string $lang,
         string $section,
         Account $account,
+        PanelPrincipal $principal,
         SiteSettings $settings,
         array $extra = [],
         int $status = 200,
@@ -254,6 +350,7 @@ final class AdminController
             'section' => $section,
             'csrf' => $app->getCsrfToken(),
             'account' => $account->forView(),
+            'panel_principal' => $principal->forView(),
             'site' => $settings->forView($lang),
             'theme' => \Fonitas\Platform\Frontend\ThemeContext::load($this->root, $this->requestPdo),
             'themes' => SiteSettings::THEMES,

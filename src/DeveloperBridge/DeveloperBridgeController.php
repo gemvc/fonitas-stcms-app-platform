@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Fonitas\Platform\DeveloperBridge;
 
 use Fonitas\Platform\Administration\SiteSettingsRepository;
-use Fonitas\Platform\FonitasIntegration\{ContractError, Identifiers, RemoteConfig};
+use Fonitas\Platform\FonitasIntegration\{ContractError, RemoteConfig};
 use Fonitas\Platform\Frontend\ThemeContext;
 use Fonitas\Platform\Identity\{Account, AccountRepository, LocalSession, RateLimiter, Role};
 use Fonitas\Platform\Installation\{MySqlConnection, Schema};
 use Fonitas\Platform\PanelAuth\{PanelAuthContext, PanelPrincipal};
+use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use Gemvc\Database\Connection\Contracts\ConnectionManagerInterface;
 use Gemvc\Stcms\Core\{Application, Request, Response};
 use Throwable;
@@ -109,26 +110,26 @@ final class DeveloperBridgeController
         $organizations = [];
         $applications = [];
 
-        if ($session !== null && ($principal === null || $principal->canManageSystem())) {
+        if ($session !== null) {
             try {
-                $orgResult = $client->listOrganizations($session, $store);
-                $session = $orgResult['session'];
-                $organizations = $orgResult['items'];
-
-                if ($session->organizationId === null && count($organizations) === 1) {
-                    $session = $session->withOrganization($organizations[0]['id'], $organizations[0]['display_name']);
-                    $store->save($session);
+                if ($principal === null || $principal->canManageSystem()) {
+                    $orgResult = $client->listOrganizations($session, $store);
+                    $session = $orgResult['session'];
+                    $organizations = $orgResult['items'];
                 }
+                $session = InstallationOrganization::pinSession($this->root, $session, $store, $principal, $organizations);
 
-                $appResult = $client->listApplications($session, $store);
-                $session = $appResult['session'];
-                $applications = $appResult['items'];
-                if ($session->organizationId !== null) {
-                    $selectedOrg = $session->organizationId;
-                    $applications = array_values(array_filter(
-                        $applications,
-                        static fn (array $item): bool => $item['organization_id'] === '' || $item['organization_id'] === $selectedOrg,
-                    ));
+                if ($principal === null || $principal->canManageSystem()) {
+                    $appResult = $client->listApplications($session, $store);
+                    $session = $appResult['session'];
+                    $applications = $appResult['items'];
+                    if ($session->organizationId !== null) {
+                        $selectedOrg = $session->organizationId;
+                        $applications = array_values(array_filter(
+                            $applications,
+                            static fn (array $item): bool => $item['organization_id'] === '' || $item['organization_id'] === $selectedOrg,
+                        ));
+                    }
                 }
             } catch (CentralBridgeError $e) {
                 if ($e->errorCode === 'session_expired') {
@@ -236,28 +237,7 @@ final class DeveloperBridgeController
         if ($session === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=session_expired');
         }
-        $orgId = is_string($post['organization_id'] ?? null) ? trim($post['organization_id']) : '';
-        if (!Identifiers::uuid($orgId)) {
-            return $this->redirect('/' . $lang . '/admin/fonitas?notice=validation_failed');
-        }
-        try {
-            $orgs = $client->listOrganizations($session, $store);
-            $session = $orgs['session'];
-            foreach ($orgs['items'] as $org) {
-                if ($org['id'] === $orgId) {
-                    $updated = $session->withOrganization($org['id'], $org['display_name']);
-                    $store->save($updated);
-                    $this->tryIssueStaffAssertion($account, $panelCtx, $store, $client, $updated, $org['id']);
-                    return $this->redirect('/' . $lang . '/admin/fonitas?notice=org_updated');
-                }
-            }
-            return $this->redirect('/' . $lang . '/admin/fonitas?notice=not_found');
-        } catch (CentralBridgeError $e) {
-            if ($e->errorCode === 'session_expired') {
-                $store->clear();
-            }
-            return $this->redirect('/' . $lang . '/admin/fonitas?notice=' . rawurlencode($e->errorCode));
-        }
+        return $this->redirect('/' . $lang . '/admin/fonitas?notice=org_pinned');
     }
 
     private function handleDisconnect(
@@ -313,13 +293,24 @@ final class DeveloperBridgeController
                 return $this->redirect('/' . $lang . '/admin/fonitas?notice=config_error');
             }
             $slotId = $panelCtx->ensureSlotId();
-            foreach ($orgs as $org) {
+            $licensedOrgId = RuntimeGate::installationOrganizationId($this->root);
+            $candidates = $orgs;
+            if ($licensedOrgId !== null) {
+                $candidates = array_values(array_filter(
+                    $orgs,
+                    static fn (array $org): bool => $org['id'] === $licensedOrgId,
+                ));
+                if ($candidates === []) {
+                    $candidates = [['id' => $licensedOrgId, 'display_name' => '']];
+                }
+            }
+            foreach ($candidates as $org) {
                 try {
                     $issued = $panelClient->issueAndCache($slotId, $session, $org['id'], $store);
                     $session = $issued['session']->withOrganization($org['id'], $org['display_name']);
                     $store->save($session);
                     $panelCtx->signInSlot($slotId, true);
-                    return $this->redirect('/' . $lang . '/admin/fonitas?notice=connected');
+                    return $this->redirect($this->staffHome($panelCtx, $account, $lang));
                 } catch (CentralBridgeError $e) {
                     error_log('Panel staff assertion failed for org ' . $org['id'] . ': ' . $e->errorCode . ' (HTTP ' . $e->statusCode . ') ' . $e->getMessage());
                     $diagNotes[] = 'org=' . $org['id'] . ':' . $e->errorCode . '(HTTP ' . $e->statusCode . ') ' . $e->getMessage();
@@ -338,15 +329,19 @@ final class DeveloperBridgeController
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=not_assigned');
         }
 
-        // Local Owner: preserve existing workspace bridge and also cache Ed25519 assertion if configured.
-        if (count($orgs) >= 1) {
-            $session = $session->withOrganization($orgs[0]['id'], $orgs[0]['display_name']);
-        }
+        // Local Owner: pin this portal to the licensed installation organization.
+        $session = InstallationOrganization::pinSession($this->root, $session, $store, $panelCtx->resolve($account), $orgs);
         $store->save($session);
         if ($session->organizationId !== null) {
             $this->tryIssueStaffAssertion($account, $panelCtx, $store, $client, $session, $session->organizationId);
         }
-        return $this->redirect('/' . $lang . '/admin/fonitas?notice=connected');
+        return $this->redirect($this->staffHome($panelCtx, $account, $lang));
+    }
+
+    private function staffHome(PanelAuthContext $panelCtx, ?Account $account, string $lang): string
+    {
+        $principal = $panelCtx->resolve($account);
+        return $principal?->homePath($lang) ?? ('/' . $lang . '/admin/fonitas');
     }
 
     private function tryIssueStaffAssertion(

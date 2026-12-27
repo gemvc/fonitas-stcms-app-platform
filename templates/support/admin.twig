@@ -24,17 +24,10 @@
 {% block title %}{{ de ? 'Support-Tickets' : 'Support tickets' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="admin-title">{{ is_owner ? (de ? 'Inhaber-Verwaltung' : 'Owner administration') : (de ? 'Support-Bereich' : 'Support desk') }}</h1>
-            <p class="admin-subtitle">{{ account.email }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/account">{{ de ? 'Zurück zu Mein Konto' : 'Back to My account' }}</a>
-    </div>
-
-    {% if is_owner %}
-        {% include 'admin/_tabs.twig' %}
-    {% endif %}
+    {% include 'dashboard/_page_header.twig' with {
+        title: de ? 'Support-Posteingang' : 'Support inbox',
+        purpose: de ? 'Kundentickets lesen, zuweisen und beantworten.' : 'Read, assign, and reply to customer tickets.'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>

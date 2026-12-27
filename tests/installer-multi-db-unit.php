@@ -147,7 +147,7 @@ try {
     $mailer = SmtpMailerFactory::create($mailCfg);
     $assert($mailer instanceof \Symfony\Component\Mailer\MailerInterface, 'SmtpMailerFactory builds NullTransport mailer');
 
-    // Verify all 24 migrations are ready on the newly created SQLite database
+    // Verify all 25 migrations are ready on the newly created SQLite database
     $pdo = DatabaseConnection::openSqlite($stageRoot . '/var/database.sqlite');
     $assert((new Schema($pdo, $stageRoot))->isReady(), 'SQLite database passes Schema::isReady()');
 

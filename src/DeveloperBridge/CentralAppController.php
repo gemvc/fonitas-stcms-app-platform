@@ -139,6 +139,7 @@ final class CentralAppController
         if ($session === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=session_expired');
         }
+        $session = InstallationOrganization::pinSession($this->root, $session, $store, $auth['principal']);
 
         if ($postOnly) {
             $post = $request->getPost();

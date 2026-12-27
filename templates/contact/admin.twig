@@ -15,15 +15,12 @@
 {% block title %}{{ de ? 'Kontaktanfragen' : 'Contact messages' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
-            <p class="admin-subtitle">{{ account.email }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/contact">{{ de ? 'Kontaktformular ansehen' : 'View public contact form' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title: de ? 'Kontaktanfragen' : 'Messages',
+        purpose: de ? 'Nachrichten aus dem öffentlichen Kontaktformular.' : 'Messages from the public contact form.',
+        preview_href: '/' ~ lang ~ '/contact',
+        preview_label: de ? 'Kontaktformular ansehen' : 'View public contact form'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>

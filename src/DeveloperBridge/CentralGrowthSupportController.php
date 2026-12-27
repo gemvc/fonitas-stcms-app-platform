@@ -112,6 +112,7 @@ final class CentralGrowthSupportController
         if ($session === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=session_expired');
         }
+        $session = InstallationOrganization::pinSession($this->root, $session, $store, $auth['principal']);
 
         $isSupport = in_array($action, ['support_dashboard', 'ticket_create', 'ticket_message'], true);
         $baseUrl = '/' . $lang . '/admin/fonitas/' . ($isSupport ? 'support' : 'marketing');

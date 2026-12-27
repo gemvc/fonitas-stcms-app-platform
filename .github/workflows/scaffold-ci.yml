@@ -40,6 +40,7 @@ jobs:
       - run: php tests/multi-app.php
       - run: php tests/frontend-theme.php
       - run: php tests/admin-unit.php
+      - run: php tests/overview-unit.php
       - run: php tests/gallery-unit.php
       - run: php tests/support-unit.php
       - run: php tests/help-contact-cms-unit.php
@@ -47,6 +48,7 @@ jobs:
       - run: php tests/marketing-unit.php
       - run: php tests/theme-studio-unit.php
       - run: php tests/developer-bridge-unit.php
+      - run: php tests/installation-organization-unit.php
       - run: php tests/central-app-m6-unit.php
       - run: php tests/central-qa-m7-unit.php
       - run: php tests/central-publishing-m8-unit.php

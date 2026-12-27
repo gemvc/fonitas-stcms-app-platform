@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-use Fonitas\Platform\Apps\{AppRelease, AppShowcase, AppShowcaseController};
+use Fonitas\Platform\Apps\{AppRelease, AppReleaseFile, AppShowcase, AppShowcaseController};
 
 $assert = static function (bool $cond, string $label): void {
     if (!$cond) {
@@ -81,9 +81,30 @@ $assert(AppShowcaseController::route('/en/admin/apps') === ['en', 'admin_manage'
 $assert(AppShowcaseController::route('/de/admin/apps/delete') === ['de', 'admin_delete', null], 'DE admin apps delete');
 $assert(AppShowcaseController::route('/en/admin/apps/release') === ['en', 'admin_release', null], 'EN admin release');
 $assert(AppShowcaseController::route('/en/admin/apps/release/delete') === ['en', 'admin_release_delete', null], 'EN admin release delete');
+$assert(AppShowcaseController::route('/en/admin/apps/12') === ['en', 'admin_detail', '12'], 'EN admin app detail');
+$assert(AppShowcaseController::route('/de/admin/apps/7') === ['de', 'admin_detail', '7'], 'DE admin app detail');
+$assert(AppShowcaseController::route('/en/apps/my-studio-app/releases/5/download') === ['en', 'public_download', 'my-studio-app/5'], 'EN hosted release download');
 $assert(AppShowcaseController::route('/en/apps/INVALID_UPPER') === null, 'Uppercase slug rejected');
+$assert(AppShowcaseController::route('/en/admin/apps/0') === null, 'Zero app id rejected');
 $assert(AppShowcaseController::allowsPost('/en/admin/apps') === true, 'POST allowed on admin/apps');
 $assert(AppShowcaseController::allowsPost('/en/admin/apps/release') === true, 'POST allowed on admin/apps/release');
 $assert(AppShowcaseController::allowsPost('/en/apps/my-studio-app') === false, 'POST denied on public app page');
+$assert(AppShowcaseController::allowsPost('/en/apps/my-studio-app/releases/5/download') === false, 'POST denied on hosted download');
+
+$urlOnly = AppRelease::fromInput(['download_url' => 'https://downloads.example.com/app.zip', 'sha256' => ''] + $baseRel, 1);
+$assert($urlOnly !== null && $urlOnly->downloadUrl !== null && $urlOnly->storageKey === null, 'Release accepts an external download URL');
+$fileRelease = AppRelease::fromInput(['download_url' => '', 'sha256' => ''] + $baseRel, 1);
+$assert($fileRelease !== null, 'Release metadata is valid without a URL when a file will be attached');
+
+$tmp = tempnam(sys_get_temp_dir(), 'fonitas-rel-');
+$assert(is_string($tmp), 'Temp installer path created');
+file_put_contents($tmp, 'installer-bytes');
+$okFile = AppReleaseFile::inspect('MyApp-1.0.0.dmg', 15, $tmp);
+$assert($okFile !== null && $okFile['sha256'] === hash('sha256', 'installer-bytes'), 'SHA-256 is derived from uploaded bytes');
+$assert($okFile['file_name'] === 'MyApp-1.0.0.dmg', 'Original installer name preserved');
+$assert(AppReleaseFile::inspect('payload.php', 15, $tmp) === null, 'Disallowed installer type rejected');
+$assert(AppReleaseFile::inspect('MyApp-1.0.0.dmg', AppReleaseFile::MAX_BYTES + 1, $tmp) === null, 'Oversized installer rejected');
+$assert(AppReleaseFile::inspect('notes.txt', 15, $tmp) === null, 'Text file rejected as installer');
+@unlink($tmp);
 
 echo "App showcase & releases unit tests passed.\n";

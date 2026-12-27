@@ -32,6 +32,7 @@ final class PanelGuard
         }
         return match ($capability) {
             'admin', 'system' => $principal->canManageSystem(),
+            'home' => true,
             'content' => $principal->canManageContent(),
             'finance' => $principal->canManageFinance(),
             'support' => $principal->canManageSupport($applicationId),

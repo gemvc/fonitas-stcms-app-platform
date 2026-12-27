@@ -6,7 +6,7 @@
 <div class="admin-shell">
     <div class="admin-head">
         <div>
-            <h1>{{ de ? 'Fonitas Finanzen, Umsatz & Auszahlungen' : 'Fonitas Finance, Sales Analytics & Payouts' }}</h1>
+            <h1>{{ de ? 'Finanzen' : 'Finance' }}</h1>
             <p class="muted">
                 {{ de ? 'Aktive Organisation' : 'Active Organization' }}: <strong>{{ central.organization_name ?: (central.organization_id ?: '—') }}</strong>
                 · {{ central.email }}
@@ -15,7 +15,6 @@
         <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Fonitas Workspace' : '← Fonitas Workspace' }}</a>
     </div>
 
-    {% include 'admin/_tabs.twig' with {lang: lang, section: 'finance'} %}
 
     {% if notice %}
         {% set ok_notices = ['calculation_created', 'refund_recorded', 'settlement_calculated', 'statement_generated', 'payment_requested', 'payment_retried'] %}

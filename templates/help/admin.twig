@@ -18,21 +18,18 @@
 {% block title %}{{ de ? 'Hilfe & FAQ verwalten' : 'Manage Help & Docs' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
-            <p class="admin-subtitle">{{ account.email }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/help">{{ de ? 'Hilfecenter ansehen' : 'View public Help center' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title: de ? 'Hilfe & FAQ' : 'Help & Docs',
+        purpose: de ? 'Hilfeartikel und FAQs für Ihre Kunden.' : 'Help articles and FAQs for your customers.',
+        preview_href: '/' ~ lang ~ '/help',
+        preview_label: de ? 'Hilfecenter ansehen' : 'View public Help center'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
     {% endif %}
 
-    <div class="admin-card">
+    <div class="admin-card admin-card-form">
         <h2>{{ editing ? (de ? 'Hilfeartikel bearbeiten' : 'Edit help article') : (de ? 'Neuen Hilfeartikel erstellen' : 'Create help article') }}</h2>
         <form class="admin-form" method="post" action="/{{ lang }}/admin/help/{{ editing ? (editing.id ~ '/edit') : 'create' }}">
             <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -88,7 +85,7 @@
         </form>
     </div>
 
-    <div class="admin-card">
+    <div class="admin-card admin-card-list">
         <h2>{{ de ? 'Vorhandene Artikel' : 'Help articles' }} ({{ articles|length }})</h2>
         {% if articles|length > 0 %}
             <div class="admin-table-wrap">
@@ -127,7 +124,7 @@
                 </table>
             </div>
         {% else %}
-            <p>{{ de ? 'Noch keine Hilfeartikel vorhanden.' : 'No help articles yet.' }}</p>
+            <p class="dash-empty">{{ de ? 'Noch keine Hilfeartikel. Erstellen Sie unten den ersten Artikel.' : 'No help articles yet. Create the first article below.' }}</p>
         {% endif %}
     </div>
 </section>

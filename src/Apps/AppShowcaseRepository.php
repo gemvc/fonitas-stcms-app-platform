@@ -46,6 +46,14 @@ final class AppShowcaseRepository
         return is_array($row) ? AppShowcase::fromRow($row) : null;
     }
 
+    public function findRelease(int $releaseId): ?AppRelease
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM app_releases WHERE id = ? LIMIT 1');
+        $stmt->execute([$releaseId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? AppRelease::fromRow($row) : null;
+    }
+
     public function slugExists(string $slug, int $excludeId = 0): bool
     {
         $stmt = $this->pdo->prepare('SELECT id FROM app_showcases WHERE slug = ? AND id <> ? LIMIT 1');
@@ -141,8 +149,8 @@ final class AppShowcaseRepository
     public function addRelease(AppRelease $release): int
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO app_releases (showcase_id, version, release_date, platform, download_url, sha256, notes_en, notes_de, is_published)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO app_releases (showcase_id, version, release_date, platform, download_url, sha256, file_name, file_size, file_mime, storage_key, notes_en, notes_de, is_published)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $release->showcaseId,
@@ -151,6 +159,10 @@ final class AppShowcaseRepository
             $release->platform,
             $release->downloadUrl,
             $release->sha256,
+            $release->fileName,
+            $release->fileSize,
+            $release->fileMime,
+            $release->storageKey,
             $release->notesEn,
             $release->notesDe,
             $release->isPublished ? 1 : 0,

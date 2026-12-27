@@ -7,8 +7,8 @@ namespace Fonitas\Platform\Installation;
 use RuntimeException;
 
 /**
- * Immutable, deterministic DDL for SQLite and PostgreSQL matching the 24
- * MySQL migrations (001–024) 1-to-1. MySQL/MariaDB continue to execute
+ * Immutable, deterministic DDL for SQLite and PostgreSQL matching the 25
+ * MySQL migrations (001–025) 1-to-1. MySQL/MariaDB continue to execute
  * database/migrations/*.sql directly so existing SHA-256 checksums never drift.
  */
 final class PortableSchemaSql
@@ -370,6 +370,11 @@ final class PortableSchemaSql
 
             '024_encrypt_sensitive_columns' => 'SELECT 1',
 
+            '025_app_release_files' => 'ALTER TABLE app_releases ADD COLUMN file_name TEXT NULL DEFAULT NULL;
+            ALTER TABLE app_releases ADD COLUMN file_size INTEGER NULL DEFAULT NULL;
+            ALTER TABLE app_releases ADD COLUMN file_mime TEXT NULL DEFAULT NULL;
+            ALTER TABLE app_releases ADD COLUMN storage_key TEXT NULL DEFAULT NULL',
+
             default => throw new RuntimeException('Unknown migration version: ' . $version),
         };
     }
@@ -693,6 +698,11 @@ final class PortableSchemaSql
             )",
 
             '024_encrypt_sensitive_columns' => 'SELECT 1',
+
+            '025_app_release_files' => 'ALTER TABLE app_releases ADD COLUMN IF NOT EXISTS file_name VARCHAR(180) NULL DEFAULT NULL;
+            ALTER TABLE app_releases ADD COLUMN IF NOT EXISTS file_size BIGINT NULL DEFAULT NULL;
+            ALTER TABLE app_releases ADD COLUMN IF NOT EXISTS file_mime VARCHAR(120) NULL DEFAULT NULL;
+            ALTER TABLE app_releases ADD COLUMN IF NOT EXISTS storage_key VARCHAR(80) NULL DEFAULT NULL',
 
             default => throw new RuntimeException('Unknown migration version: ' . $version),
         };

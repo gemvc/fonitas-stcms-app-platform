@@ -13,26 +13,25 @@
 
 {% block content %}
 <div class="admin-shell">
-    <div class="admin-head{% if not central %} sso-head{% endif %}">
+    <div class="admin-head{% if not central %} sso-head{% endif %}{% if pending_mfa %} sso-mfa-head{% endif %}">
         <div>
-            <h1>{{ de ? 'Business-Portal Team-Anmeldung (Fonitas SSO)' : 'Business Portal Staff Sign-In (Fonitas SSO)' }}</h1>
-            <p class="muted">{{ de
-                ? 'Melden Sie sich mit Ihrem zentralen Fonitas-Konto an, um die Ihnen zugewiesenen Bereiche dieses Business-Portals zu öffnen. Rollen und Zugriffe werden zentral über Fonitas verwaltet.'
-                : 'Sign in with your central Fonitas account to access your assigned desks on this Business Portal. Staff roles and revocation are managed centrally by Fonitas.' }}</p>
+            <h1>{{ central ? (de ? 'Profil' : 'Profile') : (de ? 'Business-Portal Team-Anmeldung (Fonitas SSO)' : 'Business Portal Staff Sign-In (Fonitas SSO)') }}</h1>
+            <p class="muted">{{ central
+                ? (de ? 'Ihr Fonitas-Konto, Ihre Rollen und die aktive Organisation.' : 'Your Fonitas account, roles, and active organization.')
+                : (de
+                    ? 'Melden Sie sich mit Ihrem zentralen Fonitas-Konto an, um die Ihnen zugewiesenen Bereiche dieses Business-Portals zu öffnen. Rollen und Zugriffe werden zentral über Fonitas verwaltet.'
+                    : 'Sign in with your central Fonitas account to access your assigned desks on this Business Portal. Staff roles and revocation are managed centrally by Fonitas.') }}</p>
         </div>
     </div>
 
-    {% if account %}
-        {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
-    {% endif %}
 
     {% if notice %}
-        {% set is_ok = notice in ['connected', 'org_updated', 'disconnected', 'mfa_cancelled'] %}
-        <div class="alert {{ is_ok ? 'alert-success' : (notice == 'mfa_required' ? 'alert-info' : 'alert-error') }}" role="status">
+        {% set is_ok = notice in ['connected', 'org_updated', 'org_pinned', 'disconnected', 'mfa_cancelled'] %}
+        <div class="alert {{ is_ok ? 'alert-success' : (notice == 'mfa_required' ? 'alert-info' : 'alert-error') }}{% if pending_mfa or notice == 'mfa_required' %} sso-alert{% endif %}" role="status">
             {% if notice == 'connected' %}
                 {{ de ? 'Zentrales Fonitas-Konto erfolgreich verbunden.' : 'Central Fonitas developer account connected.' }}
-            {% elseif notice == 'org_updated' %}
-                {{ de ? 'Aktive Organisation aktualisiert.' : 'Active organization updated.' }}
+            {% elseif notice == 'org_updated' or notice == 'org_pinned' %}
+                {{ de ? 'Dieses Business-Portal bleibt an die Organisation dieser Installation gebunden.' : 'This Business Portal stays bound to the organization of this installation.' }}
             {% elseif notice == 'disconnected' %}
                 {{ de ? 'Verbindung zum zentralen Fonitas-Konto getrennt.' : 'Disconnected from central Fonitas account.' }}
             {% elseif notice == 'mfa_required' %}
@@ -82,6 +81,10 @@
                         <strong>{{ central.display_name }}</strong> ({{ central.email }})
                         · {{ de ? 'Verbunden seit' : 'Connected at' }}: <code>{{ central.connected_at }}</code>
                     </p>
+                    {% if panel_principal and panel_principal.expires_at_unix is defined %}
+                        {% set remaining = max(0, panel_principal.expires_at_unix - 'now'|date('U')) %}
+                        <p class="muted">{{ de ? 'Sitzung gültig noch' : 'Session expires in' }} {{ '%02d'|format((remaining / 3600)|round(0, 'floor')) }}:{{ '%02d'|format(((remaining % 3600) / 60)|round(0, 'floor')) }}</p>
+                    {% endif %}
                     {% if _roles|length > 0 %}
                         <p class="muted" style="margin-top:0.35rem">
                             {{ de ? 'Zugewiesene Portal-Rollen' : 'Assigned Business Portal roles' }}:
@@ -91,35 +94,12 @@
                             {% endif %}
                         </p>
                     {% endif %}
+                    <p class="muted" style="margin-top:0.35rem">
+                        {{ de ? 'Organisation dieser Installation' : 'Organization for this installation' }}:
+                        <strong>{{ central.organization_name ?: (central.organization_id ?: (de ? 'Nicht gesetzt' : 'Not set')) }}</strong>
+                    </p>
                 </div>
-                <form method="post" action="/{{ lang }}/admin/fonitas/disconnect">
-                    <input type="hidden" name="csrf_token" value="{{ csrf }}">
-                    <button type="submit" class="btn btn-secondary">{{ de ? 'Abmelden' : 'Sign out' }}</button>
-                </form>
             </div>
-
-            {% if _is_admin %}
-                {% if organizations|length > 0 %}
-                    <form method="post" action="/{{ lang }}/admin/fonitas/organization" class="form-grid">
-                        <input type="hidden" name="csrf_token" value="{{ csrf }}">
-                        <label>
-                            <span>{{ de ? 'Aktive Organisation' : 'Active Organization' }}</span>
-                            <select name="organization_id" required>
-                                {% for org in organizations %}
-                                    <option value="{{ org.id }}" {% if central.organization_id == org.id %}selected{% endif %}>
-                                        {{ org.display_name }}{% if org.country_code %} ({{ org.country_code }}){% endif %} — {{ org.status }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </label>
-                        <div class="form-actions">
-                            <button type="submit" class="btn btn-primary">{{ de ? 'Organisation wechseln' : 'Switch organization' }}</button>
-                        </div>
-                    </form>
-                {% else %}
-                    <p class="muted">{{ de ? 'Noch keine Organisation in diesem Fonitas-Konto gefunden.' : 'No organization found on this Fonitas account yet.' }}</p>
-                {% endif %}
-            {% endif %}
         </section>
 
         {% if not _is_admin %}
@@ -203,24 +183,29 @@
             </section>
         {% endif %}
     {% elseif pending_mfa %}
-        <section class="panel-card sso-card">
+        <section class="panel-card sso-card sso-mfa-card">
             <h2>{{ de ? 'Zwei-Faktor-Verifizierung (TOTP)' : 'Two-Factor Verification (TOTP)' }}</h2>
             <p class="muted">{{ de
                 ? 'Geben Sie den 6-stelligen Zahlencode aus Ihrer Authenticator-App für'
                 : 'Enter the 6-digit numeric code from your authenticator app for' }} <strong>{{ pending_mfa.email }}</strong>.</p>
-            <form method="post" action="/{{ lang }}/admin/fonitas/mfa" class="form-grid">
+            <form method="post" action="/{{ lang }}/admin/fonitas/mfa" class="form-grid sso-mfa-form" data-otp-form>
                 <input type="hidden" name="csrf_token" value="{{ csrf }}">
-                <label>
-                    <span>{{ de ? '6-stelliger Authenticator-Code (nur Ziffern)' : '6-digit authenticator code (digits only)' }}</span>
-                    <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus required placeholder="000000" style="letter-spacing:0.35em;font-family:monospace;font-size:1.1rem">
-                </label>
-                <div class="form-actions">
+                <div class="otp-field">
+                    <span class="otp-label" id="otp-label">{{ de ? '6-stelliger Authenticator-Code' : '6-digit authenticator code' }}</span>
+                    <input class="otp-fallback" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required placeholder="000000" aria-labelledby="otp-label">
+                    <div class="otp-boxes" data-otp-boxes hidden>
+                        {% for i in 1..6 %}
+                            <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="{{ i == 1 ? 'one-time-code' : 'off' }}" aria-label="{{ de ? 'Ziffer ' ~ i : 'Digit ' ~ i }}" {% if i == 1 %}autofocus{% endif %}>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="sso-mfa-actions">
                     <button type="submit" class="btn btn-primary">{{ de ? 'Verifizieren & anmelden' : 'Verify & sign in' }}</button>
+                    <button type="submit" class="btn btn-secondary" form="mfa-cancel-form">{{ de ? 'Abbrechen' : 'Cancel' }}</button>
                 </div>
             </form>
-            <form method="post" action="/{{ lang }}/admin/fonitas/mfa-cancel" class="form-actions">
+            <form id="mfa-cancel-form" method="post" action="/{{ lang }}/admin/fonitas/mfa-cancel" hidden>
                 <input type="hidden" name="csrf_token" value="{{ csrf }}">
-                <button type="submit" class="btn btn-secondary">{{ de ? 'Abbrechen' : 'Cancel' }}</button>
             </form>
         </section>
     {% else %}
@@ -247,7 +232,7 @@
     {% endif %}
 
     {% if dev_debug is defined and dev_debug %}
-        <details class="panel-card sso-card" open>
+        <details class="panel-card sso-card">
             <summary><strong>Dev Diagnostics (FONITAS_ENV=development)</strong></summary>
             <dl class="admin-dl" style="margin-top:0.75rem;margin-bottom:0;font-size:0.86rem">
                 <dt>notice</dt><dd><code>{{ dev_debug.notice }}</code></dd>

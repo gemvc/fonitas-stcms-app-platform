@@ -391,7 +391,7 @@ final class SupportController
     ): Response {
         $tickets = array_map(
             static fn (Ticket $t): array => $t->forView(),
-            $repo->listForAdmin($filterStatus, $filterAssignee, $account->id, $principal->allowedSupportApplicationIds())
+            $repo->listForAdmin($filterStatus, $filterAssignee, $account->id, 150, $principal->allowedSupportApplicationIds())
         );
         $messages = $activeTicket !== null
             ? array_map(static fn (TicketMessage $m): array => $m->forView(), $repo->messages($activeTicket->id))

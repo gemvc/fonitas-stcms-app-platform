@@ -36,6 +36,7 @@ $check(DeveloperBridgeController::route('/fr/admin/fonitas') === null, 'unsuppor
 $check(DeveloperBridgeController::allowsPost('/en/admin/fonitas') === false, 'dashboard rejects POST');
 $check(DeveloperBridgeController::allowsPost('/en/admin/fonitas/login') === true, 'login allows POST');
 $check(DeveloperBridgeController::allowsPost('/de/admin/fonitas/disconnect') === true, 'disconnect allows POST');
+$check(DeveloperBridgeController::allowsPost('/en/admin/fonitas/organization') === true, 'organization route remains available as a no-op');
 
 // 2. CentralSession immutability & zero token leakage in forView()
 $userId = '11111111-1111-4111-8111-111111111111';
@@ -390,5 +391,31 @@ try {
     @rmdir($tmpDir . '/public');
     @rmdir($tmpDir);
 }
+
+$twig = new Twig\Environment(new Twig\Loader\FilesystemLoader(dirname(__DIR__) . '/templates'));
+$twig->addFunction(new Twig\TwigFunction('vite_assets', static fn (): string => '', ['is_safe' => ['html']]));
+$profileHtml = $twig->render('developer_bridge/admin.twig', [
+    'lang' => 'en',
+    'section' => 'fonitas',
+    'csrf' => 'token',
+    'account' => ['email' => 'admin@example.com', 'role' => 'owner', 'roles' => ['PANEL_ADMIN']],
+    'panel_principal' => ['email' => 'admin@example.com', 'roles' => ['PANEL_ADMIN'], 'expires_at_unix' => time() + 3600],
+    'site' => ['brand_name' => 'Acme', 'footer_text' => ''],
+    'theme' => ['brand_name' => 'Acme'],
+    'central' => [
+        'display_name' => 'Lead Admin',
+        'email' => 'admin@example.com',
+        'connected_at' => '2026-12-27T19:27:31Z',
+        'organization_id' => $orgId,
+        'organization_name' => 'Acme Studio',
+    ],
+    'pending_mfa' => null,
+    'organizations' => [['id' => $orgId, 'display_name' => 'Acme Studio', 'country_code' => 'DE', 'status' => 'ACTIVE']],
+    'applications' => [],
+    'notice' => null,
+]);
+$check(!str_contains($profileHtml, 'Switch organization') && !str_contains($profileHtml, '/admin/fonitas/organization'), 'Profile no longer offers organization switching');
+$check(str_contains($profileHtml, 'Organization for this installation') && str_contains($profileHtml, 'Acme Studio'), 'Profile shows the pinned organization as read-only text');
+$check(substr_count($profileHtml, 'Sign out') === 1, 'Profile keeps a single Sign out control in the profile menu');
 
 echo "OK: developer-bridge-unit ({$pass} assertions)\n";

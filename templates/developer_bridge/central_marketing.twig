@@ -6,13 +6,12 @@
 <div class="admin-shell">
     <div class="admin-head">
         <div>
-            <h1>{{ de ? 'Fonitas Marketing, Rabattcodes & Influencer' : 'Fonitas Marketing, Promotions & Influencer Attributions' }}</h1>
+            <h1>{{ de ? 'Fonitas Marketing' : 'Fonitas Marketing' }}</h1>
             <p class="muted">{{ de ? 'Aktive Organisation' : 'Active Organization' }}: <strong>{{ central.organization_name ?: (central.organization_id ?: '—') }}</strong> · {{ central.email }}</p>
         </div>
         <a href="/{{ lang }}/admin/fonitas" class="btn btn-secondary">{{ de ? '← Fonitas Workspace' : '← Fonitas Workspace' }}</a>
     </div>
 
-    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas_marketing'} %}
 
     {% if notice %}
         {% set ok_notices = ['request_created', 'request_submitted', 'campaign_created', 'channel_added', 'promotion_added', 'discount_code_added'] %}

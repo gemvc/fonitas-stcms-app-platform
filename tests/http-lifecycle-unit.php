@@ -150,7 +150,7 @@ $seedFullSchema = static function (CountingPdo $pdo, string $root, ?int $limitMi
         'cms_pages' => 'id,slug,title_en,body_en,title_de,body_de,show_in_footer,sort_order,is_published,updated_by,created_at,updated_at',
         'site_appearance' => 'id,template_slug,color_palette,font_palette,brand_name,tagline',
         'app_showcases' => 'id,slug,application_id,name,tagline_en,tagline_de,description_en,description_de,platforms,requirements_en,requirements_de,install_guide_en,install_guide_de,sort_order,is_published,created_by,created_at,updated_at',
-        'app_releases' => 'id,showcase_id,version,release_date,platform,download_url,sha256,notes_en,notes_de,is_published,created_at',
+        'app_releases' => 'id,showcase_id,version,release_date,platform,download_url,sha256,file_name,file_size,file_mime,storage_key,notes_en,notes_de,is_published,created_at',
         'marketing_email_templates' => 'id,slug,name,category,subject_en,subject_de,headline_en,headline_de,body_en,body_de,cta_label_en,cta_label_de,cta_url,accent_color,updated_by,created_at,updated_at',
         'marketing_campaigns' => 'id,template_id,title,language,subject,headline,body,cta_label,cta_url,accent_color,status,total_recipients,sent_count,failed_count,created_by,created_at',
         'marketing_mail_jobs' => 'id,campaign_id,recipient_email,unsubscribe_token,attempts,available_at,sent_at,last_error',
@@ -239,7 +239,7 @@ $assert($tamperThrew, 'Checksum mismatch throws Incompatible migration history i
 Schema::resetRuntimeCache();
 $pdoWrongLatest = new CountingPdo();
 $seedFullSchema($pdoWrongLatest, $root);
-$pdoWrongLatest->exec("UPDATE platform_schema_migrations SET version = '999_unknown' WHERE version = '024_encrypt_sensitive_columns'");
+$pdoWrongLatest->exec("UPDATE platform_schema_migrations SET version = '999_unknown' WHERE version = '025_app_release_files'");
 $assert((new Schema($pdoWrongLatest, $root))->isRuntimeReady() === false, 'Unknown latest version fails isRuntimeReady()');
 
 // 6. Readiness invalidation during upgrades (simulating pending migration or resetRuntimeCache).
@@ -249,7 +249,7 @@ $seedFullSchema($pdoUpgrade, $root);
 $schemaUpgrade = new Schema($pdoUpgrade, $root);
 $assert($schemaUpgrade->isRuntimeReady() === true, 'Pre-upgrade state is ready');
 // Simulate upgrade transition: cache reset + latest migration removed/pending
-$pdoUpgrade->exec("DELETE FROM platform_schema_migrations WHERE version = '024_encrypt_sensitive_columns'");
+$pdoUpgrade->exec("DELETE FROM platform_schema_migrations WHERE version = '025_app_release_files'");
 Schema::resetRuntimeCache();
 $assert($schemaUpgrade->isRuntimeReady() === false, 'Readiness invalidated immediately when migration is pending');
 

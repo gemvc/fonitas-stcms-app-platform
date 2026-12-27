@@ -133,7 +133,8 @@ The panel also has a **legacy OEM self-hosted build** (`npm run build:self-hoste
 
 - Multilingual public website and CMS
 - Theme Studio (layout, color palette, font palette)
-- App showcase and local releases
+- My Apps: local app pages, versions, and installer hosting on the developer’s own server
+- Role-filtered admin overview after staff login
 - `/shop` storefront (prices come from Fonitas, never from the browser)
 - Local customer accounts (email-first, Argon2id)
 - Customer portal: purchases, licenses, billing views
@@ -298,6 +299,7 @@ Identity, Organization, Application, Contract, Publishing, QA, Commercial, Legal
 | Database | SQLite, MySQL 8.4, MariaDB, or PostgreSQL (`DB_DRIVER`) |
 | Mail | Local SMTP via `bin/mail-worker.php` |
 | Hosting | cPanel/Apache, VPS Docker + Caddy, or local Docker trial |
+| Version | `VERSION` (currently `0.3.0`) |
 | Local trial | `docker compose up -d --build web` then installer profile → `http://localhost:8080/` |
 
 **User-facing name:** **Business Portal**. Internal API/docs may still say “selfhosted”; keep those route names stable.

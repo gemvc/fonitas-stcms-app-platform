@@ -79,7 +79,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON fonitas_app_example.* TO 'example_runtim
 GRANT ALL PRIVILEGES ON fonitas_app_example.* TO 'example_migrator'@'localhost';
 ```
 
-After first-install migrations (`001`–`024`) complete and before public cutover, narrow runtime grants to the exact 22 runtime tables (no access to `platform_setup_reservation`, no DDL):
+After first-install migrations (`001`–`025`) complete and before public cutover, narrow runtime grants to the exact 22 runtime tables (no access to `platform_setup_reservation`, no DDL):
 
 ```sql
 GRANT SELECT ON fonitas_app_example.platform_installation TO 'example_runtime'@'localhost';
@@ -124,7 +124,7 @@ unset setup_token
 Upload `install.php` to the dedicated HTTPS bootstrap DocumentRoot (`HTTPS=on`, no forwarded-header trust) and open `https://app.example.com/install.php`:
 1. **(Optional) Check host requirements:** Verifies PHP extensions/functions, DocumentRoot isolation, and private `0700` sibling (`fonitas-setup-<first-24-hex-of-sha256(origin)>`) without consuming an enrollment key.
 2. **Stage 1 — Download & verify release:** Downloads `manifest.json`, `manifest.sig`, and `fonitas-selfhosted.zip` over direct HTTPS (no redirects), verifies Ed25519 signature, version, commit, and SHA-256, and extracts privately.
-3. **Stage 2 — Activate verified release:** Enter setup token, choose database engine (**SQLite**, **MySQL 8.4**, **MariaDB**, or **PostgreSQL**), enter central enrollment key (plus optional `installation_id` & `web_issuer` for `web_v1`; optional on loopback local trials), server DB credentials (not required for SQLite; migration credentials are never written to disk), and `mail_from`/`mailer_dsn` (defaults to `null://null` on loopback local trials). Writes mode `0600` `.env`, enrolls runtime license, reserves DB, applies migrations `001`–`024`, verifies readiness, marks setup complete, and prints the exact staged `public/` path and `/en/admin/fonitas` SSO sign-in URL.
+3. **Stage 2 — Activate verified release:** Enter setup token, choose database engine (**SQLite**, **MySQL 8.4**, **MariaDB**, or **PostgreSQL**), enter central enrollment key (plus optional `installation_id` & `web_issuer` for `web_v1`; optional on loopback local trials), server DB credentials (not required for SQLite; migration credentials are never written to disk), and `mail_from`/`mailer_dsn` (defaults to `null://null` on loopback local trials). Writes mode `0600` `.env`, enrolls runtime license, reserves DB, applies migrations `001`–`025`, verifies readiness, marks setup complete, and prints the exact staged `public/` path and `/en/admin/fonitas` SSO sign-in URL.
 
 ### 5. Apache DocumentRoot Cutover & Post-Install Provisioning
 Point the HTTPS virtual host's `DocumentRoot` to the staged `<release>/public/` directory (adapting `docker/apache.conf`), deny access to the parent project directory, dotfiles, and non-`index.php` PHP files, then remove public access to `install.php`:
@@ -149,7 +149,7 @@ DocumentRoot /srv/sites/example-app/fonitas-setup-EXAMPLE/release-EXAMPLE/public
 </Directory>
 ```
 
-Verify `/health/live`, `/health/ready` (`200 {"status":"ready"}`), `/en/`, and `/de/`, then:
+Set PHP `upload_max_filesize=200M`, `post_max_size=210M`, and `memory_limit=256M` so My Apps installer uploads succeed. Then verify `/health/live`, `/health/ready` (`200 {"status":"ready"}`), `/en/`, and `/de/`, and:
 - Add `APP_ENCRYPTION_KEY` (32-byte base64) to `.env` for at-rest encryption.
 - Schedule `php bin/mail-worker.php` via cron (e.g. every minute) under the PHP service user.
 - Sign in as Portal Staff at `/{lang}/admin/fonitas` (or optionally promote a verified local owner via `php bin/grant-owner.php owner@example.com`).

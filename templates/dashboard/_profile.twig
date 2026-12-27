@@ -1,0 +1,72 @@
+{% import 'dashboard/_icon.twig' as icons %}
+{% set de = lang == 'de' %}
+{% set profile = panel_principal is defined and panel_principal ? panel_principal : (account is defined ? account : null) %}
+{% if profile and profile.email is defined and profile.email %}
+    {% set _roles = profile.roles is defined and profile.roles is iterable
+        ? profile.roles
+        : (profile.role is defined and profile.role == 'owner' ? ['PANEL_ADMIN'] : (profile.role is defined and profile.role == 'support' ? ['PANEL_SUPPORT'] : [])) %}
+    {% set _is_admin = 'PANEL_ADMIN' in _roles %}
+    {% set _can_content = _is_admin or 'PANEL_CONTENT' in _roles %}
+    {% set role_labels = {
+        PANEL_ADMIN: de ? 'Admin' : 'Admin',
+        PANEL_CONTENT: de ? 'Inhalt' : 'Content',
+        PANEL_FINANCE: de ? 'Finanzen' : 'Finance',
+        PANEL_SUPPORT: de ? 'Support' : 'Support'
+    } %}
+    {% set role_icons = {
+        PANEL_ADMIN: 'crown',
+        PANEL_CONTENT: 'file',
+        PANEL_FINANCE: 'wallet',
+        PANEL_SUPPORT: 'headset'
+    } %}
+    <div class="dash-profile" data-profile>
+        <button class="dash-profile-button" type="button" data-profile-open aria-haspopup="menu" aria-expanded="false" aria-controls="dash-profile-menu">
+            <span class="dash-profile-avatar" aria-hidden="true">{{ profile.email|slice(0, 1)|upper }}</span>
+            <span class="dash-profile-label">{{ profile.display_name|default(profile.email) }}</span>
+        </button>
+        <div class="dash-profile-menu" id="dash-profile-menu" data-profile-menu hidden role="menu">
+            <div class="dash-profile-meta">
+                <strong>{{ profile.display_name|default(profile.email) }}</strong>
+                <span>{{ profile.email }}</span>
+                {% if _roles|length > 0 %}
+                    <div class="dash-role-icons" aria-label="{{ de ? 'Rollen' : 'Roles' }}">
+                        {% for role in _roles %}
+                            {% if role_icons[role] is defined %}
+                                <span class="dash-role-icon dash-role-{{ role|lower|replace({'panel_': ''}) }}" title="{{ role_labels[role] }}">
+                                    {{ icons.icon(role_icons[role]) }}
+                                    <span class="visually-hidden">{{ role_labels[role] }}</span>
+                                </span>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+            <a role="menuitem" href="/{{ lang }}/admin/fonitas">{{ de ? 'Profil' : 'Profile' }}</a>
+            {% if _is_admin %}
+                <a role="menuitem" href="/{{ lang }}/admin/settings">{{ de ? 'Einstellungen' : 'Settings' }}</a>
+            {% endif %}
+            {% if _can_content %}
+                <a role="menuitem" href="/{{ lang }}/account/owner/appearance">{{ de ? 'Design & Theme' : 'Theme & design' }}</a>
+            {% endif %}
+            <a role="menuitem" href="/{{ lang }}/">{{ de ? 'Website ansehen' : 'View website' }}</a>
+            <a role="menuitem" href="/{{ lang }}/help">{{ de ? 'Hilfe' : 'Help' }}</a>
+            <div class="dash-profile-foot">
+                {% if csrf is defined and csrf %}
+                    <form method="post" action="/{{ lang }}/admin/fonitas/disconnect">
+                        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                        <button role="menuitem" type="submit">{{ de ? 'Abmelden' : 'Sign out' }}</button>
+                    </form>
+                {% endif %}
+                {% if profile.expires_at_unix is defined and profile.expires_at_unix %}
+                    {% set remaining = max(0, profile.expires_at_unix - 'now'|date('U')) %}
+                    {% set hours = (remaining / 3600)|round(0, 'floor') %}
+                    {% set minutes = ((remaining % 3600) / 60)|round(0, 'floor') %}
+                    <small>
+                        {{ de ? 'Sitzung gültig noch' : 'Session expires in' }}
+                        {{ '%02d'|format(hours) }}:{{ '%02d'|format(minutes) }}
+                    </small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endif %}

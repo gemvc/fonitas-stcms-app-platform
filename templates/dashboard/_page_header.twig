@@ -1,0 +1,11 @@
+<header class="dash-page-header">
+    <div>
+        <h1 id="{{ title_id|default('admin-title') }}">{{ title }}</h1>
+        {% if purpose is defined and purpose %}
+            <p class="dash-page-purpose">{{ purpose }}</p>
+        {% endif %}
+    </div>
+    {% if preview_href is defined and preview_href %}
+        <a class="dash-page-preview" href="{{ preview_href }}">{{ preview_label }}</a>
+    {% endif %}
+</header>

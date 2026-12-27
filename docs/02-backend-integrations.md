@@ -55,7 +55,7 @@ End-customers sign in locally at `/{lang}/auth/login`. Organization owners and i
 | `PANEL_SUPPORT` (`ALL_APPS`) | `SupportController` (all tickets) and `ContactController` (contact inbox) |
 | `PANEL_SUPPORT` (`SCOPED_APPS`) | `SupportController` strictly filtered to `allowed_application_ids` |
 
-Navigation tabs (`templates/admin/_tabs.twig`) filter automatically by active role and display an active role/scope badge.
+Dashboard navigation (`templates/dashboard/_sidebar.twig`) filters automatically by active role. After login, staff land on the role-filtered overview at `/{lang}/admin`.
 
 ### Ed25519 Assertion Contract (`fonitas-panel-auth+jwt`)
 - **Central Endpoints:** `POST /api/v1/organizations/{organizationId}/panel-staff/assertion` (body `{origin, installation_id}`) and public `GET /api/v1/developer-panels/oem/jwks`. Staff management (`GET/PUT/DELETE /organizations/{id}/panel-staff*`) is operated from `Fonitas-developer-panel` at `/panel-staff` (including per-domain `ALL_DOMAINS`/`SCOPED_DOMAINS` scoping enforced centrally).
@@ -84,7 +84,7 @@ All mutating routes require STCMS CSRF; login/MFA routes are rate-limited (`cent
 
 | Milestone & Controller | Local Routes (`/{lang}/...`) | Central APIs (`/api/v1/...`) |
 | --- | --- | --- |
-| **M5** `DeveloperBridgeController` | `GET /admin/fonitas`; `POST /admin/fonitas/{login,mfa,mfa-cancel,organization,disconnect}` | `POST /auth/{login,mfa/verify,logout}`, `GET /organizations?page=1&per_page=100`, `GET /applications?page=1&per_page=100` |
+| **M5** `DeveloperBridgeController` | `GET /admin/fonitas`; `POST /admin/fonitas/{login,mfa,mfa-cancel,organization,disconnect}` | `POST /auth/{login,mfa/verify,logout}`, `GET /organizations?page=1&per_page=100`, `GET /applications?page=1&per_page=100`. Session organization is pinned to the licensed installation; `POST .../organization` does not switch orgs. |
 | **M6** `CentralAppController` | `GET /admin/fonitas/apps/{new,{appId}}`; `POST .../apps/create`, `.../{update,icon,cover,submit,resubmit,archive}`, `.../versions/create`, `.../artifacts/{upload,{id}/delete}`, `.../gallery/{opt-in,{id}/close}`, `.../offers/{activate,{id}/deactivate}` | `/applications*`, `/application-versions/{id}/artifacts*`, `/gallery/listings*`, `/commercial/sales-matrix`, `/commercial/applications/{id}/sales-offers/activate`, `/commercial/sales-offers/{id}/deactivate` |
 | **M7** `CentralAppController` (QA & Web Apps) | `POST .../versions/{vId}/submit-for-qa`, `.../qa/{tester,assign}` | `POST /application-versions/{vId}/submit-for-qa`, `POST /qa/{testers,assignments}`, `GET /applications/{id}/history` (plus `WEB_APPLICATION` checklist & `fonitas/web-license` config snippet for `WEB` offers) |
 | **M8** `CentralAppController` (Stores) | `POST .../publishing/create`, `.../publishing/{reqId}/{validate,submit}` | `GET /applications/{id}/contracts`, `POST /applications/{id}/publishing-requests`, `POST /publishing-requests/{id}/{checklist/validate,submit}` (`APPLE`, `GOOGLE`, `MICROSOFT`) |

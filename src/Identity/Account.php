@@ -16,6 +16,7 @@ final readonly class Account
         public int $authVersion,
         public ?array $panelRoles = null,
         public ?string $supportScope = null,
+        public ?int $panelExpiresAt = null,
     ) {
     }
 
@@ -28,6 +29,10 @@ final readonly class Account
         }
         if ($this->supportScope !== null) {
             $view['support_scope'] = $this->supportScope;
+        }
+        if ($this->panelExpiresAt !== null) {
+            $view['expires_at'] = gmdate('Y-m-d H:i', $this->panelExpiresAt) . ' UTC';
+            $view['expires_at_unix'] = $this->panelExpiresAt;
         }
         return $view;
     }

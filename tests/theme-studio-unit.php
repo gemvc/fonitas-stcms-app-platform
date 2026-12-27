@@ -139,7 +139,12 @@ foreach ($dashboardTemplates as $tpl) {
 $identitySrc = file_get_contents($repoRoot . '/templates/identity/form.twig');
 $assert(is_string($identitySrc) && str_contains($identitySrc, "{% extends 'themes/default/layout.twig' %}") && !str_contains($identitySrc, 'extends theme.layout'), 'Customer identity template stays on the website layout');
 $dashboardLayout = file_get_contents($repoRoot . '/templates/dashboard/layout.twig');
-$assert(is_string($dashboardLayout) && str_contains($dashboardLayout, 'dashboard-header') && !str_contains($dashboardLayout, 'theme.custom_css_url'), 'Dashboard layout is independent of website theme CSS');
+$assert(is_string($dashboardLayout) && str_contains($dashboardLayout, 'dash-sidebar') && !str_contains($dashboardLayout, 'theme.custom_css_url'), 'Dashboard layout is independent of website theme CSS');
+$assert(is_file($repoRoot . '/templates/dashboard/_sidebar.twig'), 'Dashboard sidebar partial exists');
+$assert(str_contains($dashboardLayout, 'dash-footer'), 'Dashboard layout includes a footer');
+$assert(str_contains($dashboardLayout, "_lang_switch.twig"), 'Dashboard layout uses the language modal switcher');
+$assert(is_file($repoRoot . '/templates/_lang_switch.twig'), 'Language switcher partial exists');
+$assert(is_file($repoRoot . '/assets/css/dashboard.css'), 'Dashboard stylesheet exists');
 
 // 5. Delete custom theme & protect default
 $assert($manager->deleteTheme('default') === false, 'Cannot delete default theme');

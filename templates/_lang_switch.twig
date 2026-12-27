@@ -1,0 +1,37 @@
+{% set current_lang = lang == 'de' ? 'de' : 'en' %}
+<div class="lang-switch">
+    <button class="lang-button" type="button" data-lang-open aria-haspopup="dialog" aria-controls="lang-modal" aria-expanded="false">
+        <span class="lang-flag" aria-hidden="true">
+            {% if current_lang == 'de' %}
+                <svg viewBox="0 0 24 16" focusable="false"><rect width="24" height="16" fill="#111"/><rect y="5.33" width="24" height="5.34" fill="#d00"/><rect y="10.67" width="24" height="5.33" fill="#fc0"/></svg>
+            {% else %}
+                <svg viewBox="0 0 24 16" focusable="false"><rect width="24" height="16" fill="#012169"/><path d="M0 0l24 16M24 0L0 16" stroke="#fff" stroke-width="3"/><path d="M0 0l24 16M24 0L0 16" stroke="#c8102e" stroke-width="1.4"/><path d="M12 0v16M0 8h24" stroke="#fff" stroke-width="5"/><path d="M12 0v16M0 8h24" stroke="#c8102e" stroke-width="3"/></svg>
+            {% endif %}
+        </span>
+        <span>{{ current_lang == 'de' ? 'Deutsch' : 'English' }}</span>
+    </button>
+    <dialog class="lang-modal" id="lang-modal" data-lang-modal aria-labelledby="lang-modal-title">
+        <form method="dialog" class="lang-modal-card">
+            <div class="lang-modal-head">
+                <h2 id="lang-modal-title">{{ lang == 'de' ? 'Sprache wählen' : 'Select language' }}</h2>
+                <button class="lang-modal-close" type="submit" value="close" aria-label="{{ lang == 'de' ? 'Schließen' : 'Close' }}">×</button>
+            </div>
+            <div class="lang-options">
+                <a class="lang-option" href="/en/" lang="en" data-lang-switch="en" {% if current_lang == 'en' %}aria-current="true"{% endif %}>
+                    <span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 24 16" focusable="false"><rect width="24" height="16" fill="#012169"/><path d="M0 0l24 16M24 0L0 16" stroke="#fff" stroke-width="3"/><path d="M0 0l24 16M24 0L0 16" stroke="#c8102e" stroke-width="1.4"/><path d="M12 0v16M0 8h24" stroke="#fff" stroke-width="5"/><path d="M12 0v16M0 8h24" stroke="#c8102e" stroke-width="3"/></svg></span>
+                    <span>
+                        <strong>English</strong>
+                        <small>United Kingdom</small>
+                    </span>
+                </a>
+                <a class="lang-option" href="/de/" lang="de" data-lang-switch="de" {% if current_lang == 'de' %}aria-current="true"{% endif %}>
+                    <span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 24 16" focusable="false"><rect width="24" height="16" fill="#111"/><rect y="5.33" width="24" height="5.34" fill="#d00"/><rect y="10.67" width="24" height="5.33" fill="#fc0"/></svg></span>
+                    <span>
+                        <strong>Deutsch</strong>
+                        <small>Deutschland</small>
+                    </span>
+                </a>
+            </div>
+        </form>
+    </dialog>
+</div>

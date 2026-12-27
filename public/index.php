@@ -84,6 +84,14 @@ try {
     Environment::load($root);
     RuntimeGate::assertHttpOrigin();
     RuntimeGate::assertAllowed($root);
+    if ($path === '/') {
+        $cookieLang = $_COOKIE['fonitas_lang'] ?? '';
+        $redirectLang = in_array($cookieLang, ['en', 'de'], true)
+            ? $cookieLang
+            : Environment::value('DEFAULT_LANGUAGE', 'en');
+        header('Location: /' . $redirectLang . '/');
+        exit;
+    }
     if ($path === '/health/ready') {
         MailConfiguration::load();
         $ready = in_array(PASSWORD_ARGON2ID, password_algos(), true) && AssetManifest::isReady($root) && (new Schema(MySqlConnection::open(), $root))->verifyIntegrity();

@@ -108,6 +108,7 @@ final class CentralFinanceController
         if ($session === null) {
             return $this->redirect('/' . $lang . '/admin/fonitas?notice=session_expired');
         }
+        $session = InstallationOrganization::pinSession($this->root, $session, $store, $auth['principal']);
 
         $baseUrl = '/' . $lang . '/admin/finance';
         if ($postOnly) {

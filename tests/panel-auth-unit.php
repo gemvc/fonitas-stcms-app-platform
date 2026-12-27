@@ -253,6 +253,8 @@ try {
     // View & compat Account helpers for central-only staff (no local identity_users row)
     $view = $issued['principal']->forView();
     $check($view['email'] === 'admin@example.com' && $view['role'] === 'support' && $view['roles'] === ['PANEL_SUPPORT'], 'PanelPrincipal::forView exposes template-compatible fields');
+    $check($issued['principal']->homePath('en') === '/en/admin', 'Support-only staff land on the role-filtered overview');
+    $check(\Fonitas\Platform\PanelAuth\PanelPrincipal::fromLocalAccount($localOwner, $now)?->homePath('de') === '/de/admin', 'Local owner lands on overview');
     $compat = $issued['principal']->toCompatAccount();
     $check($compat->id === 0 && $compat->email === 'admin@example.com' && $compat->role === Role::Support, 'PanelPrincipal::toCompatAccount builds id=0 support compat account');
     $check($compat->forView()['roles'] === ['PANEL_SUPPORT'] && $compat->forView()['support_scope'] === 'SCOPED_APPS', 'Compat Account::forView preserves central roles and support_scope');

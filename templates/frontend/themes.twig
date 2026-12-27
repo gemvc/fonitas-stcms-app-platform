@@ -34,15 +34,13 @@
 {% block title %}{{ de ? 'Themes & Template-Builder' : 'Themes & template builder' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="themes-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="themes-title">{{ de ? 'Themes & Template-Builder' : 'Themes & template builder' }}</h1>
-            <p class="admin-subtitle">{{ de ? 'Installieren Sie fertige Theme-Pakete (ZIP) oder gestalten und exportieren Sie Ihr eigenes Template direkt auf Ihrem Host.' : 'Install ready-made theme ZIP packages or build, customize, and export your own templates directly on your host.' }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/account/owner/appearance">{{ de ? 'Farben & Schriften anpassen' : 'Color & font palettes' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title_id: 'themes-title',
+        title: de ? 'Theme-Studio' : 'Theme studio',
+        purpose: de ? 'Theme-Pakete installieren oder ein eigenes Template erstellen.' : 'Install theme packages or build your own template.',
+        preview_href: '/' ~ lang ~ '/account/owner/appearance',
+        preview_label: de ? 'Farben & Schriften anpassen' : 'Color & font palettes'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>

@@ -36,7 +36,6 @@
         </div>
     </div>
 
-    {% include 'admin/_tabs.twig' with {lang: lang, section: 'fonitas'} %}
 
     {% if notice %}
         {% set ok_notices = ['app_created', 'app_updated', 'icon_uploaded', 'cover_uploaded', 'app_submitted', 'app_resubmitted', 'app_archived', 'version_created', 'artifact_uploaded', 'artifact_deleted', 'version_submitted_qa', 'qa_tester_created', 'qa_assigned', 'gallery_opened', 'gallery_closed', 'offer_activated', 'offer_deactivated', 'publishing_created', 'publishing_validated', 'publishing_submitted'] %}

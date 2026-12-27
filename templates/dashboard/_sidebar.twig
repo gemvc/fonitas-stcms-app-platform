@@ -1,0 +1,132 @@
+{% import 'dashboard/_icon.twig' as icons %}
+{% set de = lang == 'de' %}
+{% set dash_account = panel_principal is defined and panel_principal ? panel_principal : (account is defined ? account : null) %}
+{% set _roles = dash_account and dash_account.roles is defined and dash_account.roles is iterable
+    ? dash_account.roles
+    : (dash_account and dash_account.role is defined and dash_account.role == 'owner'
+        ? ['PANEL_ADMIN']
+        : (dash_account and dash_account.role is defined and dash_account.role == 'support' ? ['PANEL_SUPPORT'] : [])) %}
+{% set _is_admin = 'PANEL_ADMIN' in _roles %}
+{% set _can_content = _is_admin or 'PANEL_CONTENT' in _roles %}
+{% set _can_finance = _is_admin or 'PANEL_FINANCE' in _roles %}
+{% set _can_support = _is_admin or 'PANEL_SUPPORT' in _roles %}
+{% set _can_contact = _is_admin or ('PANEL_SUPPORT' in _roles and (dash_account.support_scope ?? 'ALL_APPS') == 'ALL_APPS') %}
+{% set current = section|default('') %}
+{% set workspace_open = current in ['overview', 'settings', 'fonitas'] %}
+{% set website_open = current in ['appearance', 'themes', 'apps', 'pages', 'gallery', 'help', 'marketing'] %}
+{% set support_open = current in ['tickets', 'messages', 'staff'] %}
+{% set business_open = current in ['customers', 'applications', 'finance'] %}
+{% set fonitas_open = current in ['fonitas_marketing', 'fonitas_support'] %}
+
+<aside class="dash-sidebar" id="dash-sidebar" aria-label="{{ de ? 'Dashboard-Seitenleiste' : 'Dashboard sidebar' }}">
+    <div class="dash-sidebar-brand">
+        <a href="/{{ lang }}/{{ _roles|length > 0 ? 'admin' : 'admin/fonitas' }}">
+            <span class="dash-brand-mark" aria-hidden="true">F</span>
+            <span>
+                <strong>{{ site.brand_name|default('Fonitas') }}</strong>
+                <small>{{ de ? 'Business Portal' : 'Business Portal' }}</small>
+            </span>
+        </a>
+    </div>
+
+    <nav class="dash-sidebar-nav">
+        {% if _roles|length == 0 %}
+            <p class="dash-nav-label">{{ de ? 'Anmeldung' : 'Sign in' }}</p>
+            <a class="dash-nav-item" href="/{{ lang }}/admin/fonitas" {% if current == 'fonitas' %}aria-current="page"{% endif %}>{{ icons.icon('sso') }}<span>{{ de ? 'Fonitas SSO' : 'Fonitas SSO' }}</span></a>
+        {% else %}
+            <details class="dash-nav-group" {% if workspace_open %}open{% endif %}>
+                <summary class="dash-nav-group-toggle">
+                    <span>{{ de ? 'Start' : 'Home' }}</span>
+                    {{ icons.icon('chevron') }}
+                </summary>
+                <div class="dash-nav-group-items">
+                    <a class="dash-nav-item" href="/{{ lang }}/admin" {% if current == 'overview' %}aria-current="page"{% endif %}>{{ icons.icon('overview') }}<span>{{ de ? 'Übersicht' : 'Overview' }}</span></a>
+                    {% if _is_admin %}
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/settings" {% if current == 'settings' %}aria-current="page"{% endif %}>{{ icons.icon('brand') }}<span>{{ de ? 'Branding & Website' : 'Branding & site' }}</span></a>
+                    {% endif %}
+                    <a class="dash-nav-item" href="/{{ lang }}/admin/fonitas" {% if current == 'fonitas' %}aria-current="page"{% endif %}>{{ icons.icon('sso') }}<span>{{ de ? 'Fonitas SSO' : 'Fonitas SSO' }}</span></a>
+                </div>
+            </details>
+
+            {% if _can_content %}
+                <details class="dash-nav-group" {% if website_open %}open{% endif %}>
+                    <summary class="dash-nav-group-toggle">
+                        <span>{{ de ? 'Website' : 'Website' }}</span>
+                        {{ icons.icon('chevron') }}
+                    </summary>
+                    <div class="dash-nav-group-items">
+                        <a class="dash-nav-item" href="/{{ lang }}/account/owner/appearance" {% if current == 'appearance' %}aria-current="page"{% endif %}>{{ icons.icon('theme') }}<span>{{ de ? 'Design & Theme' : 'Theme & design' }}</span></a>
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/themes" {% if current == 'themes' %}aria-current="page"{% endif %}>{{ icons.icon('zip') }}<span>{{ de ? 'Theme-Studio' : 'Theme studio' }}</span></a>
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/apps" {% if current == 'apps' %}aria-current="page"{% endif %}>{{ icons.icon('apps') }}<span>{{ de ? 'Meine Apps' : 'My apps' }}</span></a>
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/pages" {% if current == 'pages' %}aria-current="page"{% endif %}>{{ icons.icon('pages') }}<span>{{ de ? 'Seiten (CMS)' : 'Pages (CMS)' }}</span></a>
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/gallery" {% if current == 'gallery' %}aria-current="page"{% endif %}>{{ icons.icon('gallery') }}<span>{{ de ? 'Galerie' : 'Gallery' }}</span></a>
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/help" {% if current == 'help' %}aria-current="page"{% endif %}>{{ icons.icon('help') }}<span>{{ de ? 'Hilfe & FAQ' : 'Help & Docs' }}</span></a>
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/marketing" {% if current == 'marketing' %}aria-current="page"{% endif %}>{{ icons.icon('mail') }}<span>{{ de ? 'E-Mail & Marketing' : 'Email & marketing' }}</span></a>
+                    </div>
+                </details>
+            {% endif %}
+
+            {% if _can_support or _can_contact %}
+                <details class="dash-nav-group" {% if support_open %}open{% endif %}>
+                    <summary class="dash-nav-group-toggle">
+                        <span>{{ de ? 'Support' : 'Support' }}</span>
+                        {{ icons.icon('chevron') }}
+                    </summary>
+                    <div class="dash-nav-group-items">
+                        {% if _can_support %}
+                            <a class="dash-nav-item" href="/{{ lang }}/admin/tickets" {% if current == 'tickets' %}aria-current="page"{% endif %}>{{ icons.icon('tickets') }}<span>{{ de ? 'Support-Tickets' : 'Support tickets' }}</span></a>
+                        {% endif %}
+                        {% if _can_contact %}
+                            <a class="dash-nav-item" href="/{{ lang }}/admin/messages" {% if current == 'messages' %}aria-current="page"{% endif %}>{{ icons.icon('messages') }}<span>{{ de ? 'Kontaktanfragen' : 'Messages' }}</span></a>
+                        {% endif %}
+                    </div>
+                </details>
+            {% endif %}
+
+            {% if _is_admin or _can_finance %}
+                <details class="dash-nav-group" {% if business_open %}open{% endif %}>
+                    <summary class="dash-nav-group-toggle">
+                        <span>{{ de ? 'Geschäft' : 'Business' }}</span>
+                        {{ icons.icon('chevron') }}
+                    </summary>
+                    <div class="dash-nav-group-items">
+                        {% if _is_admin %}
+                            <a class="dash-nav-item" href="/{{ lang }}/admin/customers" {% if current == 'customers' %}aria-current="page"{% endif %}>{{ icons.icon('users') }}<span>{{ de ? 'Kunden' : 'Customers' }}</span></a>
+                            <a class="dash-nav-item" href="/{{ lang }}/admin/applications" {% if current == 'applications' %}aria-current="page"{% endif %}>{{ icons.icon('box') }}<span>{{ de ? 'Anwendungen' : 'Applications' }}</span></a>
+                            <a class="dash-nav-item" href="https://developerpannel.fonitas.com/panel-staff" target="_blank" rel="noopener noreferrer">{{ icons.icon('external') }}<span>{{ de ? 'Portal-Team & Rollen' : 'Portal Staff & Roles' }}</span></a>
+                        {% endif %}
+                        {% if _can_finance %}
+                            <a class="dash-nav-item" href="/{{ lang }}/admin/finance" {% if current == 'finance' %}aria-current="page"{% endif %}>{{ icons.icon('finance') }}<span>{{ de ? 'Finanzen' : 'Finance' }}</span></a>
+                        {% endif %}
+                    </div>
+                </details>
+            {% endif %}
+
+            {% if _is_admin %}
+                <details class="dash-nav-group" {% if fonitas_open %}open{% endif %}>
+                    <summary class="dash-nav-group-toggle">
+                        <span>Fonitas</span>
+                        {{ icons.icon('chevron') }}
+                    </summary>
+                    <div class="dash-nav-group-items">
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/fonitas/marketing" {% if current == 'fonitas_marketing' %}aria-current="page"{% endif %}>{{ icons.icon('mail') }}<span>{{ de ? 'Fonitas Marketing' : 'Fonitas Marketing' }}</span></a>
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/fonitas/support" {% if current == 'fonitas_support' %}aria-current="page"{% endif %}>{{ icons.icon('help') }}<span>{{ de ? 'Fonitas Support' : 'Fonitas Support' }}</span></a>
+                    </div>
+                </details>
+            {% endif %}
+        {% endif %}
+    </nav>
+
+    {% if dash_account and dash_account.email is defined and dash_account.email %}
+        <div class="dash-sidebar-footer">
+            <div class="dash-user-chip">
+                <span class="dash-user-avatar" aria-hidden="true">{{ dash_account.email|slice(0, 1)|upper }}</span>
+                <span>
+                    <strong>{{ dash_account.display_name|default(dash_account.email) }}</strong>
+                    <small>{{ dash_account.email }}</small>
+                </span>
+            </div>
+        </div>
+    {% endif %}
+</aside>
+<div class="dash-overlay" data-dash-overlay hidden></div>

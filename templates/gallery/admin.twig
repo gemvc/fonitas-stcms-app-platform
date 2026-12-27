@@ -18,21 +18,18 @@
 {% block title %}{{ de ? 'Galerie verwalten' : 'Manage gallery' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
-            <p class="admin-subtitle">{{ account.email }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/gallery">{{ de ? 'Öffentliche Galerie ansehen' : 'View public gallery' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title: de ? 'Galerie' : 'Gallery',
+        purpose: de ? 'Screenshots und Bilder für die öffentliche Galerie.' : 'Screenshots and images for the public gallery.',
+        preview_href: '/' ~ lang ~ '/gallery',
+        preview_label: de ? 'Öffentliche Galerie ansehen' : 'View public gallery'
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
     {% endif %}
 
-    <div class="admin-card">
+    <div class="admin-card admin-card-form">
         <h2>{{ editing ? (de ? 'Galerieeintrag bearbeiten' : 'Edit gallery item') : (de ? 'Neuen Galerieeintrag hinzufügen' : 'Add gallery item') }}</h2>
         <form class="admin-form" method="post" enctype="multipart/form-data"
               action="/{{ lang }}/admin/gallery/{{ editing ? (editing.id ~ '/edit') : 'create' }}">
@@ -96,7 +93,7 @@
         </form>
     </div>
 
-    <div class="admin-card">
+    <div class="admin-card admin-card-list">
         <h2>{{ de ? 'Vorhandene Galerieeinträge' : 'Gallery items' }} ({{ items|length }})</h2>
         {% if items|length > 0 %}
             <div class="admin-table-wrap">
@@ -148,7 +145,7 @@
                 </table>
             </div>
         {% else %}
-            <p>{{ de ? 'Noch keine Galerieeinträge vorhanden.' : 'No gallery items yet.' }}</p>
+            <p class="dash-empty">{{ de ? 'Noch keine Galerieeinträge. Legen Sie unten den ersten Eintrag an.' : 'No gallery items yet. Add the first item below.' }}</p>
         {% endif %}
     </div>
 </section>

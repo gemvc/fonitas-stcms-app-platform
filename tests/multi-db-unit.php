@@ -65,6 +65,7 @@ $versions = [
     '015_support_message_support_role', '016_help_articles', '017_contact_messages',
     '018_contact_mail_jobs', '019_admin_site_logo', '020_cms_pages', '021_site_appearance',
     '022_app_showcase_and_releases', '023_email_templates_and_campaigns', '024_encrypt_sensitive_columns',
+    '025_app_release_files',
 ];
 foreach ([SqlDialect::SQLITE, SqlDialect::PGSQL] as $drv) {
     foreach ($versions as $ver) {

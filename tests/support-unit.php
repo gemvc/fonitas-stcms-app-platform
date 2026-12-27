@@ -78,4 +78,7 @@ $assert(SupportController::allowsPost('/en/admin/staff') === false, 'POST denied
 $assert(SupportController::allowsPost('/en/account/tickets') === false, 'POST denied on customer list');
 $assert(SupportController::allowsPost('/en/admin/tickets') === false, 'POST denied on admin list');
 
+$controllerSource = file_get_contents(dirname(__DIR__) . '/src/Support/SupportController.php');
+$assert(is_string($controllerSource) && str_contains($controllerSource, 'listForAdmin($filterStatus, $filterAssignee, $account->id, 150, $principal->allowedSupportApplicationIds())'), 'Admin ticket queue passes app scope as the fifth listForAdmin argument');
+
 echo "Support unit tests passed.\n";

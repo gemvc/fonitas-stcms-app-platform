@@ -18,7 +18,7 @@ Four architectural principles govern the codebase:
 | --- | --- | --- |
 | PHP | `^8.4` (8.4 & 8.5 tested in CI) | Runtime with `curl`, `pdo`, `pdo_mysql`, `session`, `sodium`, `zip` (setup/themes), Argon2id |
 | Web Server | Apache HTTP Server 2.4 (+ optional Caddy 2 in `compose.prod.yml`) | Single dynamic entry point `public/index.php`; private app root outside DocumentRoot |
-| Database | SQLite, MySQL 8.4 LTS, MariaDB, or PostgreSQL (`DB_DRIVER`) | One app-owned database per installation; immutable SHA-256 migrations (`001`–`024`) via `Schema` + `PortableSchemaSql` |
+| Database | SQLite, MySQL 8.4 LTS, MariaDB, or PostgreSQL (`DB_DRIVER`) | One app-owned database per installation; immutable SHA-256 migrations (`001`–`025`) via `Schema` + `PortableSchemaSql` |
 | `gemvc/stcms` | `2.0.0` | Twig layouts, multilingual routing, cookie-only PHP session & CSRF boundary (`STCMS_AUTH_ENABLED=false`) |
 | `fonitas/web-license` | `^1.0` (`1.0.0`) | Official Ed25519 `fonitas-web-license+jwt` runtime license verification SDK |
 | `gemvc/connection-pdo` & `connection-contracts` | `^2.1` / `^2.0` | Request-scoped PDO connection reuse and MySQL TLS CA verification |
@@ -35,7 +35,7 @@ Four architectural principles govern the codebase:
 | Marketplace offers, Stripe checkout, authoritative billing, invoices & app licenses | Central `symfony_fonitas` (`Gallery`, `Payment`, `License`, `Finance`) |
 | Release ZIP, detached Ed25519 signature & manifest | Separately trusted release publisher over immutable HTTPS |
 | Local end-customer accounts, Argon2id hashes, sessions, tokens, mail queues | Local MySQL & PHP sessions (no central account created) |
-| CMS pages, gallery, help/FAQ, support tickets, contact inbox, app showcase, local marketing, site appearance | Local MySQL (`008`–`024`) |
+| CMS pages, gallery, help/FAQ, support tickets, contact inbox, app showcase, local release files, local marketing, site appearance | Local MySQL (`008`–`025`) plus private `var/app-releases/` |
 | Runtime credential/certificate, OEM bindings, central staff assertions & sessions | Private local `0600`/`0700` files outside `public/` (encrypted at rest when `APP_ENCRYPTION_KEY` is set) |
 | SMTP credentials & local outbound mail | Local owner / SMTP provider |
 
@@ -66,8 +66,8 @@ Composer maps `Fonitas\Platform\` to `src/`:
 | `src/Frontend` | `ThemeRegistry`, `AppearanceSettings`, `AppearanceRepository`, `ThemeContext`, `AppearanceController`, `ThemeStudioController`, `ThemePackageManager` |
 | `src/Identity` | `Account`, `Role`, `Credentials`, `AccountRepository`, `IdentityService`, `LocalSession`, `RateLimiter`, `IdentityController` |
 | `src/Mail` | `MailConfiguration`, `SmtpMailerFactory`, `AccountMailQueue`, `AccountMailer` |
-| `src/Administration` | `AdminController`, `SiteSettings`, `SiteSettingsRepository`, `OnboardingChecklist`, `CustomerDirectory` |
-| `src/Apps` | `AppShowcaseController`, `AppShowcaseRepository`, `AppShowcase`, `AppRelease` |
+| `src/Administration` | `AdminController`, `OverviewHome` (role-filtered `/{lang}/admin` landing), `SiteSettings`, `SiteSettingsRepository`, `OnboardingChecklist`, `CustomerDirectory` |
+| `src/Apps` | `AppShowcaseController`, `AppShowcaseRepository`, `AppShowcase`, `AppRelease`, `AppReleaseFile`, `AppReleaseStore` (private `var/app-releases/`) |
 | `src/Cms` | `CmsController`, `CmsPageRepository`, `CmsPage` |
 | `src/Gallery` | `GalleryController`, `GalleryRepository`, `GalleryItem` |
 | `src/Help` | `HelpController`, `HelpRepository`, `HelpArticle` |
@@ -76,7 +76,7 @@ Composer maps `Fonitas\Platform\` to `src/`:
 | `src/Marketing` | `MarketingController`, `MarketingRepository`, `EmailTemplate`, `EmailRenderer`, `MarketingMailQueue`, `MarketingMailer` |
 | `src/FonitasIntegration` | `RemoteConfig`, `BindingStore` (v2 multi-app), `FonitasClient`, `PurchaseAccessClient`, `PurchaseLink`, typed DTOs |
 | `src/CustomerDashboard` | `CommerceController`, `LicenseController`, `CheckoutAttempts`, `PurchaseGrants` |
-| `src/DeveloperBridge` | `CentralApiClient`, `CentralSessionStore`, `DeveloperBridgeController`, `CentralAppController`/`CentralAppsClient`, `CentralFinanceController`/`CentralFinanceClient`, `CentralGrowthSupportController`/`CentralGrowthSupportClient` |
+| `src/DeveloperBridge` | `CentralApiClient`, `CentralSessionStore`, `DeveloperBridgeController`, `InstallationOrganization` (pins the portal to the licensed organization), `CentralAppController`/`CentralAppsClient`, `CentralFinanceController`/`CentralFinanceClient`, `CentralGrowthSupportController`/`CentralGrowthSupportClient` |
 | `bin/` | CLI tools: `install.php`, `mail-worker.php`, `selfhosted-license.php`, `fonitas-connect.php`, `grant-owner.php`, `rotate-encryption-key.php` |
 | `installer/` & `tools/` | Standalone `install.php` generator, `ReleasePackage`, `BrowserSetup`, `SetupActivation`, release signing/verification & `check-release-host.php` |
 
@@ -97,9 +97,12 @@ The customizable frontend layer (`templates/themes/`, `pages/`, `components/`, `
   3. **Font Palettes (10 GDPR-safe local/system stacks, `<html data-font="...">`, `assets/css/fonts.css`):** `modern-sans`, `geometric`, `editorial-serif`, `tech-mono`, `humanist`, `swiss`, `classic-book`, `studio-contrast`, `minimal-clean`, `code-craft`.
 - **Twig ViewModel (`ThemeContext::load()`):** Exposes `theme.template`, `theme.layout`, `theme.custom_css_url`, `theme.color_palette`, `theme.font_palette`, `theme.brand_name`, and `theme.tagline` (falling back to `AppearanceSettings::defaults()` if DB is unavailable).
 - **CSS Custom Properties:** `--fn-bg`, `--fn-surface`, `--fn-surface-alt`, `--fn-text`, `--fn-muted`, `--fn-primary`, `--fn-primary-fg`, `--fn-accent`, `--fn-border`, `--fn-input-border`, `--fn-focus`, `--fn-font-heading`, `--fn-font-body`, `--fn-font-mono`, `--fn-heading-tracking`.
-- **Theme Security:** `ThemeRegistry` allowlists `[a-z0-9-]+` and rejects symlinks. `ThemePackageManager` enforces Twig sandbox / dangerous-construct checks, ZIP-bomb size/entry limits, and CSS hardening on uploads. Admin layouts remain isolated to the built-in default layout. Access requires `PanelAuthContext` `content` capability (`PANEL_ADMIN`, `PANEL_CONTENT`, or local `Role::Owner`).
+- **Theme Security:** `ThemeRegistry` allowlists `[a-z0-9-]+` and rejects symlinks. `ThemePackageManager` enforces Twig sandbox / dangerous-construct checks, ZIP-bomb size/entry limits, and CSS hardening on uploads. Admin desks use the dedicated `templates/dashboard/layout.twig` (sidebar, profile menu, role-filtered navigation) and stay isolated from the public website theme. Access requires `PanelAuthContext` `content` capability (`PANEL_ADMIN`, `PANEL_CONTENT`, or local `Role::Owner`).
+- **Post-login overview:** `GET /{lang}/admin` is the staff landing page. `OverviewHome` shows license days remaining, apps, staff/members, ticket counts, sales, and quick actions only when the signed-in role is allowed to see that data.
+- **My Apps:** Content/admin staff define local app pages at `/{lang}/admin/apps`, upload installer binaries (zip/dmg/pkg/exe/msi/apk/appimage/deb, max 200 MB) into private `var/app-releases/`, and publish SHA-256-verified streaming downloads at `/{lang}/apps/{slug}/releases/{id}/download`.
+- **Pinned organization:** Each installation stays bound to the licensed Fonitas organization. Profile shows that organization as read-only; `POST /{lang}/admin/fonitas/organization` does not switch orgs.
 
 ## 8. Implementation Status & Remaining Scope
 
-- **Implemented & CI-Tested on `main`:** Milestones **M1–M10** (onboarding, Theme Engine & Theme Studio, App Showcase & local releases, Email Designer & marketing, CMS, gallery, Help/FAQ, contact, support tickets, Central Developer Bridge), **Phases 01–13** (HTTP lifecycle PDO reuse, Twig/ZIP/CSS hardening, `flock`/`fsync` session refresh deduplication, streaming multipart uploads, `XChaCha20-Poly1305` encryption + key rotation, Central Panel Staff Ed25519 SSO/RBAC, role-aware admin tabs, production Docker Compose + Caddy), `fonitas/web-license` v1.0.0 runtime licensing, and SH-06B signed release/browser installer pipeline.
+- **Implemented & CI-Tested on `main`:** Milestones **M1–M10** (onboarding, Theme Engine & Theme Studio, My Apps with local installer hosting, Email Designer & marketing, CMS, gallery, Help/FAQ, contact, support tickets, Central Developer Bridge), **Phases 01–13** (HTTP lifecycle PDO reuse, Twig/ZIP/CSS hardening, `flock`/`fsync` session refresh deduplication, streaming multipart uploads, `XChaCha20-Poly1305` encryption + key rotation, Central Panel Staff Ed25519 SSO/RBAC, role-aware dashboard, production Docker Compose + Caddy), `fonitas/web-license` v1.0.0 runtime licensing, SH-06B signed release/browser installer pipeline, role-filtered post-login overview, and installation-pinned organization.
 - **Pending Production Pilot / Future Contracts:** Protected production release signing & immutable HTTPS artifact hosting, central platform subscription payment adapters (SH-07), integrated installer download inside Developer Panel, automated updater/rollback, and central contracts for buyer subscription mutations and expired checkout session replacement (Phase 4B2B2).

@@ -78,6 +78,37 @@ final class CustomerDirectory
     }
 
     /**
+     * Recent customer member accounts for the owner overview.
+     *
+     * @return list<array{id: int, email: string, role: string, verified: bool, created_at: string}>
+     */
+    public function listMembers(int $limit = 8): array
+    {
+        $bounded = max(1, min(50, $limit));
+        $stmt = $this->pdo->prepare(
+            "SELECT id, email, role, verified_at, created_at
+             FROM identity_users
+             WHERE role = 'customer'
+             ORDER BY id DESC
+             LIMIT ?"
+        );
+        $stmt->bindValue(1, $bounded, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $rows = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $rows[] = [
+                'id' => (int) $row['id'],
+                'email' => (string) $row['email'],
+                'role' => (string) $row['role'],
+                'verified' => $row['verified_at'] !== null,
+                'created_at' => (string) $row['created_at'],
+            ];
+        }
+        return $rows;
+    }
+
+    /**
      * Invalidate all active sessions for a non-owner local account (customer or support).
      * Never mutates owner accounts or promotes roles over HTTP.
      */

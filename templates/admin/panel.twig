@@ -48,22 +48,191 @@
 {% block title %}{{ de ? 'Admin-Dashboard' : 'Admin dashboard' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
 <section class="admin-shell" aria-labelledby="admin-title">
-    <div class="admin-header">
-        <div>
-            <h1 id="admin-title">{{ de ? 'Inhaber-Verwaltung' : 'Owner administration' }}</h1>
-            <p class="admin-subtitle">{{ account.email }}</p>
-        </div>
-        <a class="admin-back" href="/{{ lang }}/account">{{ de ? 'Zurück zu Mein Konto' : 'Back to My account' }}</a>
-    </div>
-
-    {% include 'admin/_tabs.twig' %}
+    {% include 'dashboard/_page_header.twig' with {
+        title: section == 'settings' ? (de ? 'Branding & Website' : 'Branding & site') : (section == 'customers' ? (de ? 'Kunden' : 'Customers') : (section == 'applications' ? (de ? 'Anwendungen' : 'Applications') : (de ? 'Übersicht' : 'Overview'))),
+        purpose: section == 'settings' ? (de ? 'Markenname, Logo und öffentliche Website-Texte.' : 'Brand name, logo, and public website copy.') : (section == 'customers' ? (de ? 'Kundenkonten und Sitzungen verwalten.' : 'Manage customer accounts and sessions.') : (section == 'applications' ? (de ? 'Verbundene Anwendungen und Nutzung.' : 'Connected applications and usage.') : (de ? 'Ihre wichtigsten Zahlen und nächsten Schritte.' : 'Your key numbers and next actions.')))
+    } %}
 
     {% if notice and notices[notice] is defined %}
         <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
     {% endif %}
 
     {% if section == 'overview' %}
-        {% if onboarding is defined %}
+        {% set home = home|default({}) %}
+        {% set vis = home.visibility|default({}) %}
+        {% set action_labels = de ? {
+            tickets: 'Support-Tickets', messages: 'Kontaktanfragen', pages: 'CMS-Seiten', gallery: 'Galerie',
+            help: 'Hilfe & FAQ', appearance: 'Design & Theme', marketing: 'E-Mail & Marketing', finance: 'Finanzen',
+            customers: 'Kunden', applications: 'Anwendungen', staff: 'Personal', branding: 'Branding'
+        } : {
+            tickets: 'Support tickets', messages: 'Messages', pages: 'CMS pages', gallery: 'Gallery',
+            help: 'Help & Docs', appearance: 'Theme & design', marketing: 'Email & marketing', finance: 'Finance',
+            customers: 'Customers', applications: 'Applications', staff: 'Staff', branding: 'Branding'
+        } %}
+
+        {% if vis.show_license|default(false) %}
+            {% set license = home.license|default({}) %}
+            <section class="dash-home-license" aria-labelledby="license-title">
+                <div>
+                    <p class="admin-kpi-label" id="license-title">{{ de ? 'Panel-Laufzeit' : 'Panel runtime' }}</p>
+                    {% if license.mode|default('') == 'licensed' %}
+                        <strong class="dash-home-license-value">{{ license.days_remaining }}</strong>
+                        <p>{{ de ? 'Tage bis zur nächsten Verlängerung' : 'days until next renew' }}{% if license.renews_on %} · {{ license.renews_on }}{% endif %}</p>
+                    {% elseif license.mode|default('') == 'fixture' %}
+                        <strong class="dash-home-license-value">{{ de ? 'Entwicklung' : 'Development' }}</strong>
+                        <p>{{ de ? 'Die lokale Testlizenz ist aktiv.' : 'The local development license is active.' }}</p>
+                    {% else %}
+                        <strong class="dash-home-license-value">—</strong>
+                        <p>{{ de ? 'Lizenzstatus derzeit nicht verfügbar.' : 'License status is currently unavailable.' }}</p>
+                    {% endif %}
+                </div>
+            </section>
+        {% endif %}
+
+        <div class="admin-kpi-grid">
+            {% if vis.show_apps|default(false) %}
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Aktuelle Apps' : 'Current apps' }}</span>
+                    <strong class="admin-kpi-value">{{ home.apps|default([])|length }}</strong>
+                    <small>{{ de ? 'Verbundene Anwendungen' : 'Connected applications' }}</small>
+                </article>
+            {% endif %}
+            {% if vis.show_tickets|default(false) %}
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Eingehende Tickets' : 'Incoming tickets' }}</span>
+                    <strong class="admin-kpi-value">{{ home.tickets.all|default(0) }}</strong>
+                    <small><a href="/{{ lang }}/admin/tickets">{{ de ? 'Posteingang öffnen' : 'Open inbox' }}</a></small>
+                </article>
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Offen' : 'Open tickets' }}</span>
+                    <strong class="admin-kpi-value">{{ home.tickets.open|default(0) }}</strong>
+                    <small>{{ de ? 'Warten auf Antwort' : 'Waiting for a reply' }}</small>
+                </article>
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Beantwortet' : 'Answered' }}</span>
+                    <strong class="admin-kpi-value">{{ home.tickets.answered|default(0) }}</strong>
+                    <small>{{ de ? 'In Bearbeitung' : 'In progress' }}</small>
+                </article>
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Geschlossen' : 'Closed' }}</span>
+                    <strong class="admin-kpi-value">{{ home.tickets.closed|default(0) }}</strong>
+                    <small>{{ de ? 'Erledigt' : 'Resolved' }}</small>
+                </article>
+            {% endif %}
+            {% if vis.show_sales|default(false) %}
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Checkouts' : 'Checkouts' }}</span>
+                    <strong class="admin-kpi-value">{{ home.sales.checkouts|default(0) }}</strong>
+                    <small>{{ de ? 'Verkaufsvorgänge' : 'Sales attempts' }}</small>
+                </article>
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Verkaufte Lizenzen' : 'Sold licenses' }}</span>
+                    <strong class="admin-kpi-value">{{ home.sales.grants|default(0) }}</strong>
+                    <small><a href="/{{ lang }}/admin/finance">{{ de ? 'Finanzen öffnen' : 'Open finance' }}</a></small>
+                </article>
+            {% endif %}
+            {% if vis.show_members|default(false) %}
+                <article class="admin-kpi">
+                    <span class="admin-kpi-label">{{ de ? 'Mitglieder' : 'Members' }}</span>
+                    <strong class="admin-kpi-value">{{ home.summary.verified_users|default(0) }}</strong>
+                    <small>{{ de ? 'Gesamt' : 'Total' }}: {{ home.summary.total_users|default(0) }}</small>
+                </article>
+            {% endif %}
+        </div>
+
+        {% if home.actions|default([])|length > 0 %}
+            <section class="admin-card" aria-labelledby="home-actions-title">
+                <h2 id="home-actions-title">{{ de ? 'Hauptaktionen' : 'Main actions' }}</h2>
+                <div class="dash-home-actions">
+                    {% for action in home.actions %}
+                        <a class="dash-home-action" href="{{ action.href }}">{{ action_labels[action.key]|default(action.key) }}</a>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        <div class="dash-home-grid">
+            {% if vis.show_apps|default(false) %}
+                <section class="admin-card" aria-labelledby="home-apps-title">
+                    <h2 id="home-apps-title">{{ de ? 'Apps' : 'Apps' }}</h2>
+                    {% if home.apps|default([])|length > 0 %}
+                        <ul class="dash-home-list">
+                            {% for item in home.apps %}
+                                <li>
+                                    <code>{{ item.application_id }}</code>
+                                    {% if vis.show_sales|default(false) %}
+                                        <span>{{ item.checkouts }} {{ de ? 'Checkouts' : 'checkouts' }} · {{ item.grants }} {{ de ? 'Lizenzen' : 'licenses' }}</span>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="admin-hint">{{ de ? 'Noch keine Anwendung verbunden.' : 'No applications are connected yet.' }}</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+
+            {% if vis.show_staff|default(false) %}
+                <section class="admin-card" aria-labelledby="home-staff-title">
+                    <h2 id="home-staff-title">{{ de ? 'Personal' : 'Staff' }}</h2>
+                    {% if home.staff|default([])|length > 0 %}
+                        <ul class="dash-home-list">
+                            {% for person in home.staff %}
+                                <li>
+                                    <span>{{ person.email }}</span>
+                                    <span class="admin-badge">{{ person.role }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="admin-hint">{{ de ? 'Noch kein Personal hinterlegt.' : 'No staff accounts yet.' }}</p>
+                    {% endif %}
+                    <div class="admin-actions">
+                        <a class="admin-btn-link" href="/{{ lang }}/admin/staff">{{ de ? 'Personal verwalten' : 'Manage staff' }}</a>
+                    </div>
+                </section>
+            {% endif %}
+
+            {% if vis.show_members|default(false) %}
+                <section class="admin-card" aria-labelledby="home-members-title">
+                    <h2 id="home-members-title">{{ de ? 'Mitglieder' : 'Members' }}</h2>
+                    {% if home.members|default([])|length > 0 %}
+                        <ul class="dash-home-list">
+                            {% for member in home.members %}
+                                <li>
+                                    <span>{{ member.email }}</span>
+                                    <span class="admin-badge {{ member.verified ? 'admin-badge-ok' : 'admin-badge-pending' }}">{{ member.verified ? (de ? 'Verifiziert' : 'Verified') : (de ? 'Ausstehend' : 'Pending') }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="admin-hint">{{ de ? 'Noch keine Kundenkonten.' : 'No customer accounts yet.' }}</p>
+                    {% endif %}
+                    <div class="admin-actions">
+                        <a class="admin-btn-link" href="/{{ lang }}/admin/customers">{{ de ? 'Kunden öffnen' : 'Open customers' }}</a>
+                    </div>
+                </section>
+            {% endif %}
+        </div>
+
+        {% if vis.show_branding|default(false) %}
+            <div class="admin-card">
+                <h2>{{ de ? 'Aktuelles Branding' : 'Current branding' }}</h2>
+                <dl class="admin-dl">
+                    <dt>{{ de ? 'Markenname' : 'Brand name' }}</dt><dd>{{ site.brand_name }}</dd>
+                    <dt>{{ de ? 'Farbschema' : 'Theme preset' }}</dt><dd>{{ theme_labels[site.theme]|default(site.theme) }}</dd>
+                    <dt>{{ de ? 'Support-E-Mail' : 'Support email' }}</dt><dd>{{ site.support_email ?: (de ? 'Nicht festgelegt' : 'Not configured') }}</dd>
+                </dl>
+                <div class="admin-actions">
+                    {% if vis.show_onboarding|default(false) %}
+                        <a class="admin-btn-link" href="/{{ lang }}/admin/settings">{{ de ? 'Branding bearbeiten' : 'Edit branding & site settings' }}</a>
+                    {% endif %}
+                    <a class="admin-btn-link" href="/{{ lang }}/account/owner/appearance">{{ de ? 'Theme & Farben anpassen' : 'Customize theme & palettes' }}</a>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if vis.show_onboarding|default(false) and onboarding is defined %}
             <section class="admin-card onboarding-card" aria-labelledby="onboarding-title">
                 <div class="onboarding-head">
                     <div>
@@ -100,42 +269,6 @@
                 </ol>
             </section>
         {% endif %}
-
-        <div class="admin-kpi-grid">
-            <article class="admin-kpi">
-                <span class="admin-kpi-label">{{ de ? 'Verifizierte Kunden' : 'Verified accounts' }}</span>
-                <strong class="admin-kpi-value">{{ summary.verified_users }}</strong>
-                <small>{{ de ? 'Gesamt' : 'Total' }}: {{ summary.total_users }} ({{ de ? 'Support' : 'support' }}: {{ summary.support_users }})</small>
-            </article>
-            <article class="admin-kpi">
-                <span class="admin-kpi-label">{{ de ? 'Offene Tickets' : 'Open tickets' }}</span>
-                <strong class="admin-kpi-value">{{ summary.open_tickets }}</strong>
-                <small><a href="/{{ lang }}/admin/tickets">{{ de ? 'Posteingang' : 'Support inbox' }}</a> · <a href="/{{ lang }}/admin/staff">{{ de ? 'Personal' : 'Staff' }}</a></small>
-            </article>
-            <article class="admin-kpi">
-                <span class="admin-kpi-label">{{ de ? 'Verbundene Apps' : 'Connected apps' }}</span>
-                <strong class="admin-kpi-value">{{ bound_count }}</strong>
-                <small><a href="/{{ lang }}/admin/applications">{{ de ? 'Apps ansehen' : 'View applications' }}</a></small>
-            </article>
-            <article class="admin-kpi">
-                <span class="admin-kpi-label">{{ de ? 'Checkouts / Lizenzen' : 'Checkouts / Grants' }}</span>
-                <strong class="admin-kpi-value">{{ summary.checkout_attempts }} / {{ summary.purchase_grants }}</strong>
-                <small>{{ de ? 'Lokal / Zentral' : 'Local / Central' }}</small>
-            </article>
-        </div>
-
-        <div class="admin-card">
-            <h2>{{ de ? 'Aktuelles Branding' : 'Current branding' }}</h2>
-            <dl class="admin-dl">
-                <dt>{{ de ? 'Markenname' : 'Brand name' }}</dt><dd>{{ site.brand_name }}</dd>
-                <dt>{{ de ? 'Farbschema' : 'Theme preset' }}</dt><dd>{{ theme_labels[site.theme]|default(site.theme) }}</dd>
-                <dt>{{ de ? 'Support-E-Mail' : 'Support email' }}</dt><dd>{{ site.support_email ?: (de ? 'Nicht festgelegt' : 'Not configured') }}</dd>
-            </dl>
-            <div class="admin-actions">
-                <a class="admin-btn-link" href="/{{ lang }}/admin/settings">{{ de ? 'Branding bearbeiten' : 'Edit branding & site settings' }}</a>
-                <a class="admin-btn-link" href="/{{ lang }}/account/owner/appearance">{{ de ? 'Theme & Farben anpassen' : 'Customize theme & palettes' }}</a>
-            </div>
-        </div>
 
     {% elseif section == 'settings' %}
         <form class="admin-form" method="post" enctype="multipart/form-data" action="/{{ lang }}/admin/settings">

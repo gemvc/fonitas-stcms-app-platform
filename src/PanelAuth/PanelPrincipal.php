@@ -83,6 +83,12 @@ final readonly class PanelPrincipal
         return $this->hasRole(PanelRole::Admin);
     }
 
+    /** First desk a signed-in staff member should open after authentication. */
+    public function homePath(string $lang): string
+    {
+        return '/' . ($lang === 'de' ? 'de' : 'en') . '/admin';
+    }
+
     /** CMS, Help/Docs, Gallery, App Showcase, Appearance/Themes, and Email Marketing. */
     public function canManageContent(): bool
     {
@@ -164,7 +170,7 @@ final readonly class PanelPrincipal
      * Non-secret view representation compatible with existing admin templates
      * expecting account.email and account.role, plus central RBAC metadata.
      *
-     * @return array{email: string, role: string, display_name: string, roles: list<string>, support_scope: string, source: string}
+     * @return array{email: string, role: string, display_name: string, roles: list<string>, support_scope: string, source: string, expires_at: string, expires_at_unix: int}
      */
     public function forView(): array
     {
@@ -175,6 +181,8 @@ final readonly class PanelPrincipal
             'roles' => array_map(static fn (PanelRole $r): string => $r->value, $this->roles),
             'support_scope' => $this->supportScope->value,
             'source' => $this->source,
+            'expires_at' => gmdate('Y-m-d H:i', $this->expiresAt) . ' UTC',
+            'expires_at_unix' => $this->expiresAt,
         ];
     }
 
@@ -194,6 +202,7 @@ final readonly class PanelPrincipal
             0,
             array_map(static fn (PanelRole $r): string => $r->value, $this->roles),
             $this->supportScope->value,
+            $this->expiresAt,
         );
     }
 }

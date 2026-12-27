@@ -1,0 +1,132 @@
+{% extends 'dashboard/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set notices = de ? {
+    saved: 'App wurde gespeichert.',
+    release_saved: 'Neue Version wurde gespeichert.',
+    release_deleted: 'Version wurde gelöscht.',
+    invalid_release: 'Bitte prüfen Sie Version, Datum, Installationsdatei oder Download-URL und Changelog.',
+    upload_too_large: 'Die Installationsdatei ist größer als das PHP-Upload-Limit. Erhöhen Sie upload_max_filesize und post_max_size auf mindestens 200M / 210M.',
+    not_found: 'Eintrag nicht gefunden.'
+} : {
+    saved: 'App has been saved.',
+    release_saved: 'New version has been saved.',
+    release_deleted: 'Version has been deleted.',
+    invalid_release: 'Please check version, date, installer file or download URL, and release notes.',
+    upload_too_large: 'The installer is larger than the PHP upload limit. Set upload_max_filesize to at least 200M and post_max_size to at least 210M.',
+    not_found: 'Entry not found.'
+} %}
+{% block title %}{{ app_item.name }} · {{ de ? 'Meine Apps' : 'My apps' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="apps-detail-title">
+    {% include 'dashboard/_page_header.twig' with {
+        title_id: 'apps-detail-title',
+        title: app_item.name,
+        purpose: de ? 'Versionen und Installationsdateien dieser App auf Ihrem Host.' : 'Versions and installer files for this app on your host.',
+        preview_href: '/' ~ lang ~ '/apps/' ~ app_item.slug,
+        preview_label: de ? 'Öffentliche App-Seite' : 'View public app page'
+    } %}
+
+    {% if notice and notices[notice] is defined %}
+        <p class="admin-notice admin-notice-{{ notice_kind|default('info')|e('html_attr') }}" role="status">{{ notices[notice] }}</p>
+    {% endif %}
+
+    <div class="admin-actions">
+        <a class="admin-btn-link" href="/{{ lang }}/admin/apps">{{ de ? '← Meine Apps' : '← My apps' }}</a>
+        <a class="admin-btn-link" href="/{{ lang }}/admin/apps?edit={{ app_item.id }}">{{ de ? 'App bearbeiten' : 'Edit app' }}</a>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Neue Version' : 'New version' }}</h2>
+        <form class="admin-form" method="post" action="/{{ lang }}/admin/apps/release" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="showcase_id" value="{{ app_item.id }}">
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="rel_version">{{ de ? 'Version (z. B. 1.2.0)' : 'Version (e.g. 1.2.0)' }}</label>
+                    <input id="rel_version" name="version" type="text" maxlength="40" required>
+                </div>
+                <div class="admin-field">
+                    <label for="rel_date">{{ de ? 'Datum (JJJJ-MM-TT)' : 'Release date (YYYY-MM-DD)' }}</label>
+                    <input id="rel_date" name="release_date" type="date" required>
+                </div>
+                <div class="admin-field">
+                    <label for="rel_platform">{{ de ? 'Plattform' : 'Platform' }}</label>
+                    <select id="rel_platform" name="platform">
+                        {% for p in release_platforms %}
+                            <option value="{{ p }}">{{ p|upper }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="admin-field">
+                <label for="rel_installer">{{ de ? 'Installationsdatei (zip, dmg, pkg, exe, msi, apk, AppImage, deb, max. 200 MB)' : 'Installer file (zip, dmg, pkg, exe, msi, apk, AppImage, deb, max 200 MB)' }}</label>
+                <input id="rel_installer" name="installer" type="file" accept=".zip,.dmg,.pkg,.exe,.msi,.apk,.appimage,.AppImage,.deb">
+            </div>
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="rel_url">{{ de ? 'Externe Download-URL (optional, falls keine Datei)' : 'External download URL (optional if no file)' }}</label>
+                    <input id="rel_url" name="download_url" type="url" maxlength="500">
+                </div>
+                <div class="admin-field">
+                    <label for="rel_sha">{{ de ? 'SHA-256 (optional bei externer URL)' : 'SHA-256 (optional for an external URL)' }}</label>
+                    <input id="rel_sha" name="sha256" type="text" maxlength="64">
+                </div>
+            </div>
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="notes_en">{{ de ? 'Änderungen / Release Notes (EN)' : 'Release notes (EN)' }}</label>
+                    <textarea id="notes_en" name="notes_en" rows="3" maxlength="8000" required></textarea>
+                </div>
+                <div class="admin-field">
+                    <label for="notes_de">{{ de ? 'Änderungen / Release Notes (DE, optional)' : 'Release notes (DE, optional)' }}</label>
+                    <textarea id="notes_de" name="notes_de" rows="3" maxlength="8000"></textarea>
+                </div>
+            </div>
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ de ? 'Version speichern' : 'Save version' }}</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Versionen' : 'Versions' }}</h2>
+        {% if releases|length > 0 %}
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>{{ de ? 'Version' : 'Version' }}</th>
+                            <th>{{ de ? 'Datum' : 'Date' }}</th>
+                            <th>{{ de ? 'Plattform' : 'Platform' }}</th>
+                            <th>{{ de ? 'Datei' : 'File' }}</th>
+                            <th>SHA-256</th>
+                            <th>{{ de ? 'Aktion' : 'Action' }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rel in releases %}
+                            <tr>
+                                <td><strong>v{{ rel.version }}</strong></td>
+                                <td>{{ rel.release_date }}</td>
+                                <td>{{ rel.platform|upper }}</td>
+                                <td>{{ rel.file_name ?: (rel.download_url ?: '—') }}</td>
+                                <td>{% if rel.sha256 %}<code>{{ rel.sha256 }}</code>{% else %}—{% endif %}</td>
+                                <td>
+                                    <form method="post" action="/{{ lang }}/admin/apps/release/delete">
+                                        <input type="hidden" name="csrf" value="{{ csrf }}">
+                                        <input type="hidden" name="release_id" value="{{ rel.id }}">
+                                        <input type="hidden" name="showcase_id" value="{{ app_item.id }}">
+                                        <button type="submit" class="admin-btn-small admin-btn-danger">{{ de ? 'Entfernen' : 'Remove' }}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="admin-hint">{{ de ? 'Noch keine Version für diese App.' : 'No versions for this app yet.' }}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

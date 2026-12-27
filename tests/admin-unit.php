@@ -91,4 +91,24 @@ $assert($partial['steps'][4]['href'] === '/de/shop', 'DE storefront link');
 $complete = \Fonitas\Platform\Administration\OnboardingChecklist::evaluate(true, 2, true, 3, 'en');
 $assert($complete['completed'] === 5 && $complete['percent'] === 100 && $complete['all_done'], 'Completed onboarding 5/5 = 100%');
 
+$pdo = new PDO('sqlite::memory:');
+$checklist = new \Fonitas\Platform\Administration\OnboardingChecklist($pdo);
+$defaultOwner = $checklist->forOwner(SiteSettings::defaults(), 0, 'en');
+$assert($defaultOwner['steps'][0]['done'] === false, 'Default site settings leave branding incomplete');
+
+$logoSettings = new SiteSettings(
+    SiteSettings::DEFAULT_BRAND_NAME,
+    SiteSettings::DEFAULT_THEME,
+    null,
+    SiteSettings::DEFAULT_HERO_TITLE_EN,
+    SiteSettings::DEFAULT_HERO_SUBTITLE_EN,
+    SiteSettings::DEFAULT_HERO_TITLE_DE,
+    SiteSettings::DEFAULT_HERO_SUBTITLE_DE,
+    SiteSettings::DEFAULT_FOOTER_EN,
+    SiteSettings::DEFAULT_FOOTER_DE,
+    'logo-etag-example',
+);
+$logoOwner = $checklist->forOwner($logoSettings, 0, 'en');
+$assert($logoOwner['steps'][0]['done'] === true, 'Uploaded logo marks branding complete');
+
 echo "Admin unit tests passed.\n";
