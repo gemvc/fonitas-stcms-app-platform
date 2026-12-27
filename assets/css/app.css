@@ -13,6 +13,13 @@
 body { margin: 0; font-family: var(--fn-font-body); color: var(--fn-text); background: var(--fn-bg); }
 code, pre { font-family: var(--fn-font-mono); }
 .site-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1.25rem clamp(1.25rem, 6vw, 5rem); background: var(--fn-surface); border-bottom: 1px solid var(--fn-border); }
+.dashboard-body { background: var(--fn-surface-alt); }
+.dashboard-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1rem clamp(1.25rem, 4vw, 2.5rem); background: var(--fn-surface); border-bottom: 1px solid var(--fn-border); }
+.dashboard-brand { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.dashboard-kicker { font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--fn-muted); }
+.dashboard-header-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.dashboard-user { color: var(--fn-muted); font-size: .92rem; }
+.dashboard-main { max-width: 78rem; padding: clamp(1.5rem, 4vw, 2.5rem) 1.25rem 3rem; margin: auto; }
 a { color: var(--fn-primary); }
 .brand-group { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .brand { display: inline-flex; align-items: center; gap: .6rem; font-family: var(--fn-font-heading); font-weight: 750; text-decoration: none; color: var(--fn-primary); }
@@ -200,6 +207,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 
 @media (max-width: 640px) {
     .site-header { padding: 1rem; }
+    .dashboard-header { padding: 1rem; }
     main { padding: 1.5rem 1rem; }
     .admin-card { padding: 1.1rem; }
     .admin-dl { grid-template-columns: 1fr; gap: .25rem; }

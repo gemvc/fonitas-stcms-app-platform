@@ -111,9 +111,9 @@ if (class_exists(ZipArchive::class)) {
     $assert($manager->deleteTheme('acme-reinstalled') === true, 'Reinstalled theme deleted');
 }
 
-// 4. Verify all admin/owner/staff/auth templates are isolated to immutable system layout
+// 4. Verify dashboard templates use the dedicated dashboard layout, not a website theme.
 $repoRoot = dirname(__DIR__);
-$isolatedTemplates = [
+$dashboardTemplates = [
     'templates/admin/panel.twig',
     'templates/apps/admin.twig',
     'templates/cms/admin.twig',
@@ -127,16 +127,19 @@ $isolatedTemplates = [
     'templates/frontend/themes.twig',
     'templates/gallery/admin.twig',
     'templates/help/admin.twig',
-    'templates/identity/form.twig',
     'templates/marketing/admin.twig',
     'templates/owner/appearance.twig',
     'templates/support/admin.twig',
     'templates/support/staff.twig',
 ];
-foreach ($isolatedTemplates as $tpl) {
+foreach ($dashboardTemplates as $tpl) {
     $src = file_get_contents($repoRoot . '/' . $tpl);
-    $assert(is_string($src) && str_contains($src, "{% extends 'themes/default/layout.twig' %}") && !str_contains($src, 'extends theme.layout'), "Admin/auth template isolated: {$tpl}");
+    $assert(is_string($src) && str_contains($src, "{% extends 'dashboard/layout.twig' %}") && !str_contains($src, 'extends theme.layout'), "Dashboard template isolated: {$tpl}");
 }
+$identitySrc = file_get_contents($repoRoot . '/templates/identity/form.twig');
+$assert(is_string($identitySrc) && str_contains($identitySrc, "{% extends 'themes/default/layout.twig' %}") && !str_contains($identitySrc, 'extends theme.layout'), 'Customer identity template stays on the website layout');
+$dashboardLayout = file_get_contents($repoRoot . '/templates/dashboard/layout.twig');
+$assert(is_string($dashboardLayout) && str_contains($dashboardLayout, 'dashboard-header') && !str_contains($dashboardLayout, 'theme.custom_css_url'), 'Dashboard layout is independent of website theme CSS');
 
 // 5. Delete custom theme & protect default
 $assert($manager->deleteTheme('default') === false, 'Cannot delete default theme');
