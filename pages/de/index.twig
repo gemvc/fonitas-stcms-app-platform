@@ -5,6 +5,10 @@
     <section class="intro">
         <h1>{{ site.hero_title|default('Willkommen auf Ihrer Anwendungswebsite.') }}</h1>
         <p>{{ site.hero_subtitle|default('Diese Startseite läuft auf Ihrer eigenen Installation. Passen Sie das Design und die Inhalte an Ihre Anwendung an.') }}</p>
+        <p class="form-actions">
+            <a class="btn btn-primary" href="/{{ lang }}/admin/fonitas">Team-Anmeldung</a>
+        </p>
+        <p class="muted">Temporärer Link zur Team-Anmeldung für lokale Tests. Dieser Link wird später entfernt.</p>
         {{ details.panel('Über diese Installation', 'Die öffentliche Website ist verfügbar. Lokale Kundenkonten sind verfügbar. Abrechnung und Support sind noch nicht aktiviert.') }}
     </section>
 {% endblock %}
