@@ -1,59 +1,62 @@
-name: Scaffold CI
-on:
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
-jobs:
-  apache-mysql:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['8.4', '8.5']
-    env:
-      PHP_VERSION: ${{ matrix.php }}
-      # Docker's official public mirror; avoids shared Docker Hub runner throttling.
-      MYSQL_IMAGE: public.ecr.aws/docker/library/mysql:8.4
-      IMAGE_REGISTRY: public.ecr.aws/docker/library
-    steps:
-      - uses: actions/checkout@v6
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          extensions: curl, pdo_mysql, pdo_sqlite, session, sodium, zip
-          tools: composer:v2
-      - run: find src public bin config tests -name '*.php' -print0 | xargs -0 -n1 php -l
-      - run: composer validate --no-check-publish
-      - run: composer install --no-interaction --no-plugins --no-scripts
-      - run: composer check-platform-reqs
-      - run: php tests/configuration.php
-      - run: php tests/multi-db-unit.php
-      - run: php tests/installer-multi-db-unit.php
-      - run: php tests/http-lifecycle-unit.php
-      - run: php tests/data-cipher-unit.php
-      - run: php tests/identity-unit.php
-      - run: php tests/panel-auth-unit.php
-      - run: php tests/runtime-license.php
-      - run: php tests/web-license-v1-unit.php
-      - run: php tests/multi-app.php
-      - run: php tests/frontend-theme.php
-      - run: php tests/admin-unit.php
-      - run: php tests/overview-unit.php
-      - run: php tests/gallery-unit.php
-      - run: php tests/support-unit.php
-      - run: php tests/help-contact-cms-unit.php
-      - run: php tests/apps-unit.php
-      - run: php tests/test-request-unit.php
-      - run: php tests/package-layout-unit.php
-      - run: php tests/marketing-unit.php
-      - run: php tests/theme-studio-unit.php
-      - run: php tests/developer-bridge-unit.php
-      - run: php tests/installation-organization-unit.php
-      - run: php tests/central-app-m6-unit.php
-      - run: php tests/central-qa-m7-unit.php
-      - run: php tests/central-publishing-m8-unit.php
-      - run: php tests/central-finance-m9-unit.php
-      - run: php tests/central-growth-support-m10-unit.php
-      - run: composer audit --locked
-      - run: bash tests/http-smoke.sh
+# Scaffold CI
+# Disabled during development. Tests run locally. GitHub is the git remote only.
+#
+# name: Scaffold CI
+# on:
+#   pull_request:
+#   workflow_dispatch:
+# permissions:
+#   contents: read
+# jobs:
+#   apache-mysql:
+#     runs-on: ubuntu-latest
+#     strategy:
+#       fail-fast: false
+#       matrix:
+#         php: ['8.4', '8.5']
+#     env:
+#       PHP_VERSION: ${{ matrix.php }}
+#       # Docker's official public mirror; avoids shared Docker Hub runner throttling.
+#       MYSQL_IMAGE: public.ecr.aws/docker/library/mysql:8.4
+#       IMAGE_REGISTRY: public.ecr.aws/docker/library
+#     steps:
+#       - uses: actions/checkout@v6
+#       - uses: shivammathur/setup-php@v2
+#         with:
+#           php-version: ${{ matrix.php }}
+#           extensions: curl, pdo_mysql, pdo_sqlite, session, sodium, zip
+#           tools: composer:v2
+#       - run: find src public bin config tests -name '*.php' -print0 | xargs -0 -n1 php -l
+#       - run: composer validate --no-check-publish
+#       - run: composer install --no-interaction --no-plugins --no-scripts
+#       - run: composer check-platform-reqs
+#       - run: php tests/configuration.php
+#       - run: php tests/multi-db-unit.php
+#       - run: php tests/installer-multi-db-unit.php
+#       - run: php tests/http-lifecycle-unit.php
+#       - run: php tests/data-cipher-unit.php
+#       - run: php tests/identity-unit.php
+#       - run: php tests/panel-auth-unit.php
+#       - run: php tests/runtime-license.php
+#       - run: php tests/web-license-v1-unit.php
+#       - run: php tests/multi-app.php
+#       - run: php tests/frontend-theme.php
+#       - run: php tests/admin-unit.php
+#       - run: php tests/overview-unit.php
+#       - run: php tests/gallery-unit.php
+#       - run: php tests/support-unit.php
+#       - run: php tests/help-contact-cms-unit.php
+#       - run: php tests/apps-unit.php
+#       - run: php tests/test-request-unit.php
+#       - run: php tests/package-layout-unit.php
+#       - run: php tests/marketing-unit.php
+#       - run: php tests/theme-studio-unit.php
+#       - run: php tests/developer-bridge-unit.php
+#       - run: php tests/installation-organization-unit.php
+#       - run: php tests/central-app-m6-unit.php
+#       - run: php tests/central-qa-m7-unit.php
+#       - run: php tests/central-publishing-m8-unit.php
+#       - run: php tests/central-finance-m9-unit.php
+#       - run: php tests/central-growth-support-m10-unit.php
+#       - run: composer audit --locked
+#       - run: bash tests/http-smoke.sh
