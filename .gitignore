@@ -1,6 +1,5 @@
 /vendor/
 /node_modules/
-/public/assets/build/
 /.env
 /.env.*
 !/.env.example

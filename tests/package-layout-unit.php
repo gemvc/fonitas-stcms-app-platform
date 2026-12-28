@@ -48,11 +48,27 @@ $assert(is_dir($published . '/applications'), 'Published site includes an applic
 $assert(is_dir($published . '/email-templates'), 'Published site includes email templates');
 $assert(is_file($published . '/email-templates/layout.html'), 'Published site includes an editable email layout');
 $assert(is_file($published . '/public/index.php'), 'Published site includes the public front controller');
+$front = (string) file_get_contents($published . '/public/index.php');
+$assert(str_contains($front, "PHP_SAPI === 'cli-server'") && str_contains($front, 'return false;'), 'Published front controller serves existing public files on the PHP built-in server');
+$assert(strpos($front, 'return false;') < strpos($front, "packageRoot() . '/public/index.php'"), 'Published front controller returns static files before loading the package router');
+if (is_file($package . '/public/assets/build/.vite/manifest.json')) {
+    $assert(is_file($published . '/public/assets/build/.vite/manifest.json'), 'Published site includes built frontend assets');
+}
+$bootstrap = (string) file_get_contents($package . '/src/Website/PlatformBootstrap.php');
+$assert(str_contains($bootstrap, "'production'"), 'Local cookie handling keeps TemplateEngine on built production assets');
 $assert(!is_dir($published . '/src'), 'Published site does not expose package PHP sources');
 $assert(!is_dir($published . '/database'), 'Published site does not expose migrations');
 file_put_contents($published . '/pages/en/index.twig', 'owner-edit');
+file_put_contents($published . '/public/index.php', 'stale-front-controller');
+if (is_file($published . '/public/assets/build/.vite/manifest.json')) {
+    file_put_contents($published . '/public/assets/build/.vite/manifest.json', '{"stale":true}');
+}
 SiteSkeleton::publish($package, $published);
 $assert(file_get_contents($published . '/pages/en/index.twig') === 'owner-edit', 'Republish does not overwrite owner template edits');
+$assert(str_contains((string) file_get_contents($published . '/public/index.php'), 'return false;'), 'Republish refreshes the platform front controller');
+if (is_file($package . '/public/assets/build/.vite/manifest.json')) {
+    $assert(file_get_contents($published . '/public/assets/build/.vite/manifest.json') === file_get_contents($package . '/public/assets/build/.vite/manifest.json'), 'Republish refreshes built frontend assets');
+}
 
 $composer = json_decode((string) file_get_contents($package . '/composer.json'), true);
 $assert(is_array($composer) && ($composer['type'] ?? '') === 'library', 'Package composer type is library');

@@ -102,7 +102,7 @@ The customizable frontend layer (`templates/themes/`, `pages/`, `components/`, `
 - **My Apps:** Content/admin staff define local app pages at `/{lang}/admin/apps`, upload installer binaries (zip/dmg/pkg/exe/msi/apk/appimage/deb, max 200 MB) into private `var/app-releases/`, and publish SHA-256-verified streaming downloads at `/{lang}/apps/{slug}/releases/{id}/download`.
 - **Fonitas test request:** `PANEL_ADMIN` opens `/{lang}/admin/fonitas/test`, selects a local app and version, and reviews a type-specific testing manifest. The request stays blocked until the manifest is complete. This desk does not submit QA or start publishing.
 - **Pinned organization:** Each installation stays bound to the licensed Fonitas organization. Profile shows that organization as read-only; `POST /{lang}/admin/fonitas/organization` does not switch orgs.
-- **Composer package layout:** The platform installs as `gemvc/fonitas-stcms-app-platform`. `php vendor/bin/fonitas-site-init.php` publishes the OEM site folders (`templates/`, `pages/`, `components/`, `assets/`, `public/files/`, `applications/`, `email-templates/`, `AI.md`). Site files override package defaults. Package updates do not overwrite owner edits.
+- **Composer package layout:** The platform installs as `gemvc/fonitas-stcms-app-platform`. `php vendor/bin/fonitas-site-init.php` publishes the OEM site folders (`templates/`, `pages/`, `components/`, `assets/`, `public/files/`, `public/assets/build/`, `applications/`, `email-templates/`, `AI.md`). Site files override package defaults. Package updates do not overwrite owner edits. The published `public/index.php` returns existing CSS/JS files to the PHP built-in server before loading the package router.
 
 ## 8. Implementation Status & Remaining Scope
 

@@ -17,7 +17,7 @@ final class PlatformBootstrap
         $engine = new TemplateEngine(
             SitePaths::loaderPaths(),
             $siteRoot,
-            $config['APP_ENV'],
+            'production',
             $config['VITE_BASE_URL'],
         );
         return new Application(

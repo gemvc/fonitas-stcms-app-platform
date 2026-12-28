@@ -1,0 +1,11 @@
+{
+  "assets/js/app.jsx": {
+    "file": "assets/app-2lTQ5QyN.js",
+    "name": "app",
+    "src": "assets/js/app.jsx",
+    "isEntry": true,
+    "css": [
+      "assets/app-DrY_LcPI.css"
+    ]
+  }
+}

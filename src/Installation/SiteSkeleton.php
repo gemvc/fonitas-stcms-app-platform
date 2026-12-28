@@ -30,16 +30,15 @@ final class SiteSkeleton
                 throw new RuntimeException('Could not create ' . $dir);
             }
         }
-        if (!is_file($siteRoot . '/public/index.php')) {
-            self::copyFile($packageRoot . '/public/index.php', $siteRoot . '/public/index.php');
-        }
+        // The public front controller is platform glue, not an OEM template.
+        self::copyFile($packageRoot . '/skeleton/public/index.php', $siteRoot . '/public/index.php', true);
         $build = $packageRoot . '/public/assets/build';
         if (is_dir($build)) {
-            self::copyTree($build, $siteRoot . '/public/assets/build');
+            self::copyTree($build, $siteRoot . '/public/assets/build', true);
         }
     }
 
-    private static function copyTree(string $from, string $to): void
+    private static function copyTree(string $from, string $to, bool $overwrite = false): void
     {
         if (!is_dir($from) || is_link($from)) {
             return;
@@ -62,17 +61,20 @@ final class SiteSkeleton
                 }
                 continue;
             }
-            if ($entry->isFile() && !is_file($target)) {
-                self::copyFile($entry->getPathname(), $target);
+            if ($entry->isFile() && ($overwrite || !is_file($target))) {
+                self::copyFile($entry->getPathname(), $target, $overwrite);
             }
         }
     }
 
-    private static function copyFile(string $from, string $to): void
+    private static function copyFile(string $from, string $to, bool $overwrite = false): void
     {
         $parent = dirname($to);
         if (!is_dir($parent) && !mkdir($parent, 0755, true) && !is_dir($parent)) {
             throw new RuntimeException('Could not create ' . $parent);
+        }
+        if (!$overwrite && is_file($to)) {
+            return;
         }
         if (!copy($from, $to)) {
             throw new RuntimeException('Could not publish ' . $to);
