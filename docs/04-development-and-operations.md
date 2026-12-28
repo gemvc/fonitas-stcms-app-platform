@@ -103,8 +103,8 @@ bash tests/http-smoke.sh
 ```
 
 GitHub Actions workflows:
-- `scaffold-ci.yml`: PHP 8.4/8.5 lint, Composer checks/audit, 28 PHP unit tests (including overview, My Apps, installation-organization, Fonitas test request, and Composer package layout), and `tests/http-smoke.sh` (Apache/MySQL/Mailpit + HTTPS fixture).
-- `release-package.yml`: Signed package build/verification, ZIP attack tests, standalone `install.php` HTTPS Apache + MySQL 8.4 end-to-end staging/activation/cutover/recovery.
+- `scaffold-ci.yml`: PHP 8.4/8.5 lint, Composer checks/audit, 28 PHP unit tests (including overview, My Apps, installation-organization, Fonitas test request, and Composer package layout), and `tests/http-smoke.sh` (Apache/MySQL/Mailpit + HTTPS fixture). During development this workflow runs on pull requests and manual dispatch, not on every `main` push.
+- `release-package.yml`: Signed package build/verification, ZIP attack tests, standalone `install.php` HTTPS Apache + MySQL 8.4 end-to-end staging/activation/cutover/recovery. During development this workflow runs on pull requests and manual dispatch, not on every `main` push.
 - `dependency-preflight.yml`: Exact GEMVC/STCMS package resolution + MySQL InnoDB rollback probe.
 - `prepare-signed-release.yml`: Manual `main`-only protected release signing workflow.
 

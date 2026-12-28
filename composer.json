@@ -2,6 +2,7 @@
   "name": "gemvc/fonitas-stcms-app-platform",
   "description": "Installable Fonitas application platform on STCMS",
   "type": "library",
+  "license": "proprietary",
   "require": {
     "php": "^8.4",
     "ext-curl": "*",
@@ -9,7 +10,6 @@
     "ext-pdo_mysql": "*",
     "ext-session": "*",
     "ext-sodium": "*",
-    "fonitas/web-license": "^1.0",
     "gemvc/connection-contracts": "^2.0",
     "gemvc/connection-pdo": "^2.1",
     "gemvc/http-client": "1.3.0",
@@ -17,35 +17,10 @@
     "gemvc/stcms": "2.0.0",
     "symfony/mailer": "^7.4"
   },
-  "repositories": [
-    {
-      "type": "package",
-      "package": {
-        "name": "fonitas/web-license",
-        "version": "1.0.0",
-        "type": "library",
-        "license": "MIT",
-        "dist": {
-          "url": "https://github.com/gemvc/fonitas-web-license-php/archive/refs/tags/v1.0.0.zip",
-          "type": "zip"
-        },
-        "require": {
-          "php": "^8.3",
-          "ext-curl": "*",
-          "ext-json": "*",
-          "ext-sodium": "*"
-        },
-        "autoload": {
-          "psr-4": {
-            "Fonitas\\WebLicense\\": "src/"
-          }
-        }
-      }
-    }
-  ],
   "autoload": {
     "psr-4": {
-      "Fonitas\\Platform\\": "src/"
+      "Fonitas\\Platform\\": "src/",
+      "Fonitas\\WebLicense\\": "third-party/fonitas-web-license/src/"
     }
   },
   "bin": [

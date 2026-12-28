@@ -20,7 +20,7 @@ Four architectural principles govern the codebase:
 | Web Server | Apache HTTP Server 2.4 (+ optional Caddy 2 in `compose.prod.yml`) | Single dynamic entry point `public/index.php`; private app root outside DocumentRoot |
 | Database | SQLite, MySQL 8.4 LTS, MariaDB, or PostgreSQL (`DB_DRIVER`) | One app-owned database per installation; immutable SHA-256 migrations (`001`–`025`) via `Schema` + `PortableSchemaSql` |
 | `gemvc/stcms` | `2.0.0` | Twig layouts, multilingual routing, cookie-only PHP session & CSRF boundary (`STCMS_AUTH_ENABLED=false`) |
-| `fonitas/web-license` | `^1.0` (`1.0.0`) | Official Ed25519 `fonitas-web-license+jwt` runtime license verification SDK |
+| `fonitas/web-license` | `1.0.0` vendored in `third-party/fonitas-web-license/` | Official Ed25519 `fonitas-web-license+jwt` runtime license verification SDK |
 | `gemvc/connection-pdo` & `connection-contracts` | `^2.1` / `^2.0` | Request-scoped PDO connection reuse and MySQL TLS CA verification |
 | `gemvc/http-client` & `message-engine` | `1.3.0` | Server-side HTTP transport |
 | `symfony/mailer` | `^7.4` | Local SMTPS outbound mail delivery via async CLI worker |

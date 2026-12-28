@@ -57,7 +57,7 @@ final class ReleasePackage
         if (strlen($name) > 512 || preg_match('/[\x00-\x1f\x7f\\\\:]/', $name)) {
             return false;
         }
-        if (!preg_match('#\A(?:src|bin|config|components|pages|templates|vendor|database/migrations|public/assets/build)/#', $name)) {
+        if (!preg_match('#\A(?:src|bin|config|components|pages|templates|vendor|database/migrations|public/assets/build|third-party)/#', $name)) {
             return false;
         }
         foreach (explode('/', $name) as $segment) {

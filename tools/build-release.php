@@ -38,7 +38,7 @@ if ($zip->open($archive, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
 }
 try {
     $paths = ['.env.example', 'composer.json', 'composer.lock', 'public/index.php'];
-    foreach (['src', 'bin', 'config', 'components', 'pages', 'templates', 'database/migrations', 'vendor', 'public/assets/build'] as $directory) {
+    foreach (['src', 'bin', 'config', 'components', 'pages', 'templates', 'database/migrations', 'vendor', 'public/assets/build', 'third-party'] as $directory) {
         if (!is_dir($root . '/' . $directory) || is_link($root . '/' . $directory)) {
             throw new RuntimeException('Required release directory missing.');
         }

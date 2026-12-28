@@ -4,7 +4,7 @@
   "type": "project",
   "require": {
     "php": "^8.4",
-    "gemvc/fonitas-stcms-app-platform": "^0.5"
+    "gemvc/fonitas-stcms-app-platform": "^0.6"
   },
   "config": {
     "allow-plugins": false

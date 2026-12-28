@@ -168,7 +168,7 @@ Set PHP `upload_max_filesize=200M`, `post_max_size=210M`, and `memory_limit=256M
 - **Bundle files (served at immutable direct HTTPS `200`, no redirects):**
   - `manifest.json` (≤ 4,096 bytes): `format: 1`, `version`, `commit` (40 hex), `archive: "fonitas-selfhosted.zip"`, `bytes`, `sha256`
   - `manifest.sig`: raw 64-byte detached Ed25519 signature (separate key from runtime license signing)
-  - `fonitas-selfhosted.zip`: regular Unix files only (≤ 30,000 entries, ≤ 64 MiB/file, ≤ 512 MiB uncompressed) containing locked `vendor/`, prebuilt `public/assets/build/`, `src/`, `bin/`, `config/`, `components/`, `pages/`, `templates/`, `database/migrations/`, `.env.example`, `composer.{json,lock}`.
+  - `fonitas-selfhosted.zip`: regular Unix files only (≤ 30,000 entries, ≤ 64 MiB/file, ≤ 512 MiB uncompressed) containing locked `vendor/`, prebuilt `public/assets/build/`, `src/`, `third-party/`, `bin/`, `config/`, `components/`, `pages/`, `templates/`, `database/migrations/`, `.env.example`, `composer.{json,lock}`.
 - **Controlled Signing (`prepare-signed-release.yml`):** Configure GitHub environment `selfhosted-release` (`FONITAS_RELEASE_SIGNING_SEED` secret + `FONITAS_RELEASE_PUBLIC_KEY` variable, `main`-only). After both `scaffold-ci.yml` and `release-package.yml` pass on `main`, dispatch **Prepare signed Selfhosted release** with the exact commit SHA and new version.
 - **Verification before generating installers:**
   ```bash
