@@ -1,9 +1,10 @@
 {% extends theme.layout|default('themes/default/layout.twig') %}
+{% import 'ui.twig' as ui %}
 {% set de = lang == 'de' %}
 {% block title %}{{ de ? 'Galerie' : 'Gallery' }} · {{ site.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
 <section class="gallery-shell" aria-labelledby="gallery-title">
-    <div class="gallery-header">
+    <div class="page-header">
         <div>
             <h1 id="gallery-title">{{ de ? 'Bildergalerie' : 'Image gallery' }}</h1>
             <p>{{ de ? 'Einblicke, Screenshots und Highlights unserer Anwendungen.' : 'Screenshots, previews, and highlights of our applications.' }}</p>
@@ -21,7 +22,7 @@
     {% if items|length > 0 %}
         <div class="gallery-grid">
             {% for item in items %}
-                <article class="gallery-card">
+                <article class="gallery-card ui-card">
                     <div class="gallery-media">
                         {% if item.link_url %}
                             <a href="{{ item.link_url }}" {% if item.link_url starts with 'https://' %}target="_blank" rel="noopener noreferrer"{% endif %}>
@@ -32,7 +33,7 @@
                         {% endif %}
                     </div>
                     <div class="gallery-body">
-                        <span class="gallery-name">{{ item.name }}</span>
+                        {{ ui.badge(item.name) }}
                         <h2>{{ item.title }}</h2>
                         <p class="gallery-desc">{{ item.description|nl2br }}</p>
                         {% if item.link_url %}
@@ -45,7 +46,7 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="admin-card">
+        <div class="ui-card ui-card-body">
             <p>{{ de ? 'Derzeit sind noch keine Galerieeinträge veröffentlicht.' : 'No gallery items have been published yet.' }}</p>
         </div>
     {% endif %}

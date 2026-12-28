@@ -1,0 +1,19 @@
+{# Shadcn-style Twig primitives for the public website. #}
+{% macro button(label, options) %}
+    {% set variant = options.variant|default('default') %}
+    {% set class = 'ui-btn ui-btn-' ~ variant ~ (options.class is defined and options.class ? ' ' ~ options.class : '') %}
+    {% if options.href is defined %}
+        <a class="{{ class }}" href="{{ options.href }}"{% if options.rel is defined %} rel="{{ options.rel }}"{% endif %}>{{ label }}</a>
+    {% else %}
+        <button class="{{ class }}" type="{{ options.type|default('submit') }}"{% if options.name is defined %} name="{{ options.name }}"{% endif %}{% if options.value is defined %} value="{{ options.value }}"{% endif %}{% if options.disabled|default(false) %} disabled{% endif %}{% if options.formnovalidate|default(false) %} formnovalidate{% endif %}>{{ label }}</button>
+    {% endif %}
+{% endmacro %}
+
+{% macro badge(label, class) %}
+    <span class="ui-badge{{ class ? ' ' ~ class : '' }}">{{ label }}</span>
+{% endmacro %}
+
+{% macro alert(message, kind) %}
+    {% set tone = kind|default('info') %}
+    <p class="ui-alert{{ tone == 'error' ? ' ui-alert-error' : (tone == 'success' ? ' ui-alert-success' : '') }}" role="{{ tone == 'error' ? 'alert' : 'status' }}">{{ message }}</p>
+{% endmacro %}

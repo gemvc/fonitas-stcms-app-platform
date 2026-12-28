@@ -1,7 +1,7 @@
 {% extends theme.layout|default('themes/default/layout.twig') %}
 {% block title %}{{ page.title }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
-<article class="admin-card article-reader" aria-labelledby="cms-page-title">
+<article class="ui-card ui-card-body article-reader" aria-labelledby="cms-page-title">
     <h1 id="cms-page-title">{{ page.title }}</h1>
     <div class="article-body">{{ page.body|nl2br }}</div>
 </article>

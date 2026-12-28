@@ -1,4 +1,5 @@
 {% extends 'themes/default/layout.twig' %}
+{% import 'ui.twig' as ui %}
 {% set de = lang == 'de' %}
 {% set labels = de ? {
     register: 'Registrieren', login: 'Anmelden', forgot: 'Passwort vergessen',
@@ -37,27 +38,29 @@
 } %}
 {% block title %}{{ labels[action] }} · {{ theme.brand_name|default(site.brand_name|default('Fonitas App Platform')) }}{% endblock %}
 {% block content %}
-<section class="identity-panel" aria-labelledby="identity-title">
+<section class="ui-card ui-card-body identity-panel" aria-labelledby="identity-title">
     <h1 id="identity-title">{{ labels[action] }}</h1>
     {% if notice %}
         {% set message = notice == 'password' ? 'invalid_password' : (notice == 'email' ? 'invalid_email' : notice) %}
-        <p class="identity-notice" role="status">{{ labels[message] }}</p>
+        {{ ui.alert(labels[message], notice in ['sent', 'password_saved'] ? 'success' : 'info') }}
     {% endif %}
     {% if action in ['account', 'owner'] %}
         <dl class="account-data">
             <dt>{{ labels.email }}</dt><dd>{{ account.email }}</dd>
             <dt>{{ labels.role }}</dt><dd>{{ account.role == 'owner' ? labels.owner_role : (account.role == 'support' ? (de ? 'Support-Personal' : 'Support staff') : labels.customer) }}</dd>
         </dl>
+        <div class="hero-actions">
         {% if action == 'account' and account.role == 'owner' %}
-            <a href="/{{ lang }}/admin">{{ de ? 'Admin-Dashboard' : 'Admin dashboard' }}</a>
-            <a href="/{{ lang }}/account/owner">{{ labels.owner_link }}</a>
+            {{ ui.button(de ? 'Admin-Dashboard' : 'Admin dashboard', { href: '/' ~ lang ~ '/admin', variant: 'default' }) }}
+            {{ ui.button(labels.owner_link, { href: '/' ~ lang ~ '/account/owner', variant: 'outline' }) }}
         {% elseif action == 'account' and account.role == 'support' %}
-            <a href="/{{ lang }}/admin/tickets">{{ de ? 'Support-Posteingang' : 'Support desk' }}</a>
+            {{ ui.button(de ? 'Support-Posteingang' : 'Support desk', { href: '/' ~ lang ~ '/admin/tickets', variant: 'default' }) }}
         {% elseif action == 'owner' %}
-            <p>
-                <a href="/{{ lang }}/admin">{{ de ? 'Zum Admin-Dashboard' : 'Open Admin dashboard' }}</a> ·
-                <a href="/{{ lang }}/account/owner/appearance">{{ de ? 'Design & Theme anpassen' : 'Customize appearance & theme' }}</a>
-            </p>
+            {{ ui.button(de ? 'Zum Admin-Dashboard' : 'Open Admin dashboard', { href: '/' ~ lang ~ '/admin', variant: 'default' }) }}
+            {{ ui.button(de ? 'Design & Theme anpassen' : 'Customize appearance & theme', { href: '/' ~ lang ~ '/account/owner/appearance', variant: 'outline' }) }}
+        {% endif %}
+        </div>
+        {% if action == 'owner' %}
             <h2>{{ de ? 'Verbundene Anwendungen' : 'Connected applications' }}</h2>
             {% if bound_applications is defined and bound_applications|length > 0 %}
                 <ul>
@@ -68,37 +71,47 @@
             {% else %}
                 <p>{{ de ? 'Noch keine Anwendungen verbunden.' : 'No applications connected yet.' }}</p>
             {% endif %}
-            <a href="/{{ lang }}/account">{{ labels.account }}</a>
+            <p><a href="/{{ lang }}/account">{{ labels.account }}</a></p>
         {% endif %}
-        <a href="/{{ lang }}/account/licenses">{{ de ? 'Meine Lizenzen' : 'My licenses' }}</a>
-        <a href="/{{ lang }}/account/commerce">{{ de ? 'Checkout-Vorgänge' : 'Checkout attempts' }}</a>
-        <a href="/{{ lang }}/account/tickets">{{ de ? 'Support-Tickets' : 'Support tickets' }}</a>
+        <nav class="identity-links" aria-label="{{ de ? 'Kontofunktionen' : 'Account actions' }}">
+            <a href="/{{ lang }}/account/licenses">{{ de ? 'Meine Lizenzen' : 'My licenses' }}</a>
+            <a href="/{{ lang }}/account/commerce">{{ de ? 'Checkout-Vorgänge' : 'Checkout attempts' }}</a>
+            <a href="/{{ lang }}/account/tickets">{{ de ? 'Support-Tickets' : 'Support tickets' }}</a>
+        </nav>
         <form method="post" action="/{{ lang }}/auth/logout">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <button type="submit">{{ labels.logout }}</button>
+            {{ ui.button(labels.logout, { variant: 'outline' }) }}
         </form>
     {% elseif action in ['register', 'forgot', 'login'] %}
         {% if action == 'register' %}<p>{{ labels.register_help }}</p>{% endif %}
         {% if action == 'forgot' %}<p>{{ labels.forgot_help }}</p>{% endif %}
         <form method="post" action="/{{ lang }}/auth/{{ action }}">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <label for="email">{{ labels.email }}</label>
-            <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+            <div class="ui-field">
+                <label class="ui-label" for="email">{{ labels.email }}</label>
+                <input class="ui-input" id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+            </div>
             {% if action == 'login' %}
-                <label for="password">{{ labels.password }}</label>
-                <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+                <div class="ui-field">
+                    <label class="ui-label" for="password">{{ labels.password }}</label>
+                    <input class="ui-input" id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+                </div>
             {% endif %}
-            <button type="submit">{{ action == 'login' ? labels.login : labels.send }}</button>
+            {{ ui.button(action == 'login' ? labels.login : labels.send, { variant: 'default' }) }}
         </form>
     {% elseif action in ['verify','reset'] and notice != 'invalid_token' %}
         <form method="post" action="/{{ lang }}/auth/{{ action }}">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <label for="password">{{ labels.password }}</label>
-            <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-hint" required>
+            <div class="ui-field">
+                <label class="ui-label" for="password">{{ labels.password }}</label>
+                <input class="ui-input" id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="password-hint" required>
+            </div>
             <p id="password-hint">{{ labels.password_hint }}</p>
-            <label for="confirmation">{{ labels.confirmation }}</label>
-            <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-            <button type="submit">{{ labels.save }}</button>
+            <div class="ui-field">
+                <label class="ui-label" for="confirmation">{{ labels.confirmation }}</label>
+                <input class="ui-input" id="confirmation" name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+            </div>
+            {{ ui.button(labels.save, { variant: 'default' }) }}
         </form>
     {% endif %}
     {% if action not in ['account','owner'] %}

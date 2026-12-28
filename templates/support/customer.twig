@@ -35,7 +35,7 @@
     {% endif %}
 
     {% if ticket %}
-        <div class="admin-card">
+        <div class="admin-card ui-card">
             <div class="ticket-head">
                 <div>
                     <p class="ticket-meta-top">
@@ -87,7 +87,7 @@
             {% endif %}
         </div>
     {% else %}
-        <div class="admin-card">
+        <div class="admin-card ui-card">
             <h2>{{ de ? 'Neues Support-Ticket erstellen' : 'Open a new support ticket' }}</h2>
             <form class="admin-form" method="post" action="/{{ lang }}/account/tickets/create">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -126,7 +126,7 @@
             </form>
         </div>
 
-        <div class="admin-card">
+        <div class="admin-card ui-card">
             <h2>{{ de ? 'Meine Tickets' : 'My tickets' }} ({{ tickets|length }})</h2>
             {% if tickets|length > 0 %}
                 <div class="admin-table-wrap">

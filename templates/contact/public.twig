@@ -1,4 +1,5 @@
 {% extends theme.layout|default('themes/default/layout.twig') %}
+{% import 'ui.twig' as ui %}
 {% set de = lang == 'de' %}
 {% set notices = de ? {
     sent: 'Vielen Dank! Ihre Nachricht wurde gesendet. Wir melden uns schnellstmöglich bei Ihnen.',
@@ -11,12 +12,12 @@
 } %}
 {% block title %}{{ de ? 'Kontakt' : 'Contact' }} · {{ site.brand_name }}{% endblock %}
 {% block content %}
-<section class="identity-panel contact-panel" aria-labelledby="contact-title">
+<section class="ui-card ui-card-body identity-panel contact-panel" aria-labelledby="contact-title">
     <h1 id="contact-title">{{ de ? 'Kontakt' : 'Contact us' }}</h1>
     <p>{{ de ? 'Haben Sie Fragen zu unseren Anwendungen oder Lizenzen? Schreiben Sie uns direkt.' : 'Questions about our applications or licenses? Send us a message directly.' }}</p>
 
     {% if notice and notices[notice] is defined %}
-        <p class="admin-notice admin-notice-{{ notice_kind|default('info') }}" role="status">{{ notices[notice] }}</p>
+        {{ ui.alert(notices[notice], notice_kind|default('info') == 'error' ? 'error' : (notice == 'sent' ? 'success' : 'info')) }}
     {% endif %}
 
     <form class="admin-form" method="post" action="/{{ lang }}/contact">
@@ -25,23 +26,23 @@
             <label for="website">Website</label>
             <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
         </div>
-        <div class="admin-field">
-            <label for="sender_name">{{ de ? 'Ihr Name' : 'Your name' }}</label>
-            <input id="sender_name" name="sender_name" type="text" minlength="2" maxlength="100" required>
+        <div class="ui-field">
+            <label class="ui-label" for="sender_name">{{ de ? 'Ihr Name' : 'Your name' }}</label>
+            <input class="ui-input" id="sender_name" name="sender_name" type="text" minlength="2" maxlength="100" required>
         </div>
-        <div class="admin-field">
-            <label for="sender_email">{{ de ? 'Ihre E-Mail-Adresse' : 'Your email address' }}</label>
-            <input id="sender_email" name="sender_email" type="email" maxlength="254" required>
+        <div class="ui-field">
+            <label class="ui-label" for="sender_email">{{ de ? 'Ihre E-Mail-Adresse' : 'Your email address' }}</label>
+            <input class="ui-input" id="sender_email" name="sender_email" type="email" maxlength="254" required>
         </div>
-        <div class="admin-field">
-            <label for="subject">{{ de ? 'Betreff' : 'Subject' }}</label>
-            <input id="subject" name="subject" type="text" minlength="3" maxlength="160" required>
+        <div class="ui-field">
+            <label class="ui-label" for="subject">{{ de ? 'Betreff' : 'Subject' }}</label>
+            <input class="ui-input" id="subject" name="subject" type="text" minlength="3" maxlength="160" required>
         </div>
-        <div class="admin-field">
-            <label for="message">{{ de ? 'Nachricht' : 'Message' }}</label>
-            <textarea id="message" name="message" rows="5" minlength="10" maxlength="4000" required></textarea>
+        <div class="ui-field">
+            <label class="ui-label" for="message">{{ de ? 'Nachricht' : 'Message' }}</label>
+            <textarea class="ui-textarea" id="message" name="message" rows="5" minlength="10" maxlength="4000" required></textarea>
         </div>
-        <button type="submit" class="admin-btn-primary">{{ de ? 'Nachricht senden' : 'Send message' }}</button>
+        {{ ui.button(de ? 'Nachricht senden' : 'Send message', { variant: 'default' }) }}
     </form>
 </section>
 {% endblock %}

@@ -1,13 +1,17 @@
 {% extends theme.layout|default('themes/default/layout.twig') %}
 {% import 'details.twig' as details %}
+{% import 'ui.twig' as ui %}
 {% block title %}Welcome · {{ (theme is defined and theme.brand_name is defined and theme.brand_name != 'Fonitas App Platform') ? theme.brand_name : site.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
-    <section class="intro">
+    <section class="ui-card hero-panel">
+        <p class="hero-kicker">version {{ platform_version }}</p>
         <h1>{{ site.hero_title|default('Welcome to your application website.') }} version {{ platform_version }}</h1>
-        <p>{{ site.hero_subtitle|default('This starter website is served from your own installation. Customize the theme and content for your application.') }}</p>
-        <p class="form-actions">
-            <a class="btn btn-primary" href="/{{ lang }}/admin/fonitas">Staff login</a>
-        </p>
+        <p class="hero-copy">{{ site.hero_subtitle|default('This starter website is served from your own installation. Customize the theme and content for your application.') }}</p>
+        <div class="hero-actions">
+            {{ ui.button('Browse apps', { href: '/' ~ lang ~ '/apps', variant: 'default' }) }}
+            {{ ui.button('Open store', { href: '/' ~ lang ~ '/shop', variant: 'outline' }) }}
+            {{ ui.button('Staff login', { href: '/' ~ lang ~ '/admin/fonitas', variant: 'secondary' }) }}
+        </div>
         <p class="muted">Temporary staff sign-in link for local testing. This will be removed later.</p>
         {{ details.panel('About this installation', 'The public website is available. Local customer accounts are available. Billing and support integration are not enabled.') }}
     </section>

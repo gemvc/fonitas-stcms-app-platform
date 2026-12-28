@@ -1,14 +1,15 @@
 {% set de = lang == 'de' %}
+{% set step_number = step == 'welcome' ? 1 : (step == 'site' ? 2 : (step == 'fonitas' ? 3 : (step == 'database' ? 4 : (step == 'mail' ? 5 : (step == 'review' ? 6 : 7))))) %}
 {% macro nav(de, next_label, back_disabled, show_back) %}
     <div class="install-nav">
         {% if show_back %}
-            <button type="submit" class="install-back" name="action" value="back" formnovalidate{% if back_disabled %} disabled{% endif %}>
+            <button type="submit" class="ui-btn ui-btn-outline install-back" name="action" value="back" formnovalidate{% if back_disabled %} disabled{% endif %}>
                 <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 {{ de ? 'Zurück' : 'Back' }}
             </button>
         {% endif %}
         {% if next_label %}
-            <button type="submit" class="install-next">
+            <button type="submit" class="ui-btn ui-btn-default install-next">
                 {{ next_label }}
                 <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
@@ -17,7 +18,7 @@
 {% endmacro %}
 {% import _self as ui %}
 <!doctype html>
-<html lang="{{ lang|e('html_attr') }}">
+<html lang="{{ lang|e('html_attr') }}" data-palette="ocean" data-font="modern-sans">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,17 +27,23 @@
     {% if js %}<script type="module" src="{{ js }}"></script>{% endif %}
 </head>
 <body class="theme-ocean">
+<div class="install-shell">
 <main>
-<section class="identity-panel" aria-labelledby="install-title">
+<section class="ui-card ui-card-body identity-panel" aria-labelledby="install-title">
     <p class="muted">{{ de ? 'Schritt' : 'Step' }}
-        {% if step == 'welcome' %}1{% elseif step == 'site' %}2{% elseif step == 'fonitas' %}3{% elseif step == 'database' %}4{% elseif step == 'mail' %}5{% elseif step == 'review' %}6{% else %}7{% endif %}
+        {{ step_number }}
         / 7
     </p>
+    <div class="install-progress" aria-hidden="true">
+        {% for i in 1..7 %}
+            <span class="{{ i <= step_number ? 'is-active' : '' }}"></span>
+        {% endfor %}
+    </div>
     <h1 id="install-title">{{ de ? 'Business Portal installieren' : 'Install your Business Portal' }}</h1>
     <p class="muted">version {{ platform_version }}</p>
 
     {% if error %}
-        <p class="admin-notice admin-notice-error" role="alert">
+        <p class="ui-alert ui-alert-error" role="alert">
             {{ de ? 'Bitte prüfen Sie die Angaben in diesem Schritt.' : 'Please check the values in this step.' }}
         </p>
     {% endif %}
@@ -61,10 +68,10 @@
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="lang" value="{{ lang }}">
             <input type="hidden" name="step" value="site">
-            <label for="app_public_url">{{ de ? 'Website-URL' : 'Site URL' }}</label>
-            <input id="app_public_url" name="app_public_url" type="url" required value="{{ data.app_public_url }}" placeholder="https://app.example.com">
-            <label for="default_language">{{ de ? 'Standardsprache' : 'Default language' }}</label>
-            <select id="default_language" name="default_language">
+            <label class="ui-label" for="app_public_url">{{ de ? 'Website-URL' : 'Site URL' }}</label>
+            <input class="ui-input" id="app_public_url" name="app_public_url" type="url" required value="{{ data.app_public_url }}" placeholder="https://app.example.com">
+            <label class="ui-label" for="default_language">{{ de ? 'Standardsprache' : 'Default language' }}</label>
+            <select class="ui-select" id="default_language" name="default_language">
                 <option value="en"{% if data.default_language == 'en' %} selected{% endif %}>English</option>
                 <option value="de"{% if data.default_language == 'de' %} selected{% endif %}>Deutsch</option>
             </select>
@@ -79,8 +86,8 @@
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="lang" value="{{ lang }}">
             <input type="hidden" name="step" value="fonitas">
-            <label for="installation_id">{{ de ? 'Installations-ID' : 'Installation ID' }}</label>
-            <input id="installation_id" name="installation_id" type="text" value="{{ data.installation_id }}" placeholder="00000000-0000-4000-8000-000000000000" autocomplete="off">
+            <label class="ui-label" for="installation_id">{{ de ? 'Installations-ID' : 'Installation ID' }}</label>
+            <input class="ui-input" id="installation_id" name="installation_id" type="text" value="{{ data.installation_id }}" placeholder="00000000-0000-4000-8000-000000000000" autocomplete="off">
             {% if local %}
                 <label>
                     <input type="checkbox" name="local_trial" value="1"{% if data.local_trial == '1' %} checked{% endif %}>
@@ -94,23 +101,23 @@
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="lang" value="{{ lang }}">
             <input type="hidden" name="step" value="database">
-            <label for="db_driver">{{ de ? 'Datenbank' : 'Database' }}</label>
-            <select id="db_driver" name="db_driver">
+            <label class="ui-label" for="db_driver">{{ de ? 'Datenbank' : 'Database' }}</label>
+            <select class="ui-select" id="db_driver" name="db_driver">
                 <option value="sqlite"{% if data.db_driver == 'sqlite' %} selected{% endif %}>SQLite</option>
                 <option value="mysql"{% if data.db_driver == 'mysql' %} selected{% endif %}>MySQL</option>
                 <option value="mariadb"{% if data.db_driver == 'mariadb' %} selected{% endif %}>MariaDB</option>
                 <option value="pgsql"{% if data.db_driver == 'pgsql' %} selected{% endif %}>PostgreSQL</option>
             </select>
-            <label for="db_host">Host</label>
-            <input id="db_host" name="db_host" type="text" value="{{ data.db_host }}">
-            <label for="db_port">Port</label>
-            <input id="db_port" name="db_port" type="text" value="{{ data.db_port }}">
-            <label for="db_name">{{ de ? 'Datenbankname' : 'Database name' }}</label>
-            <input id="db_name" name="db_name" type="text" value="{{ data.db_name }}">
-            <label for="db_user">{{ de ? 'Benutzer' : 'User' }}</label>
-            <input id="db_user" name="db_user" type="text" value="{{ data.db_user }}" autocomplete="off">
-            <label for="db_password">{{ de ? 'Passwort' : 'Password' }}</label>
-            <input id="db_password" name="db_password" type="password" value="" autocomplete="new-password">
+            <label class="ui-label" for="db_host">Host</label>
+            <input class="ui-input" id="db_host" name="db_host" type="text" value="{{ data.db_host }}">
+            <label class="ui-label" for="db_port">Port</label>
+            <input class="ui-input" id="db_port" name="db_port" type="text" value="{{ data.db_port }}">
+            <label class="ui-label" for="db_name">{{ de ? 'Datenbankname' : 'Database name' }}</label>
+            <input class="ui-input" id="db_name" name="db_name" type="text" value="{{ data.db_name }}">
+            <label class="ui-label" for="db_user">{{ de ? 'Benutzer' : 'User' }}</label>
+            <input class="ui-input" id="db_user" name="db_user" type="text" value="{{ data.db_user }}" autocomplete="off">
+            <label class="ui-label" for="db_password">{{ de ? 'Passwort' : 'Password' }}</label>
+            <input class="ui-input" id="db_password" name="db_password" type="password" value="" autocomplete="new-password">
             <p class="muted">{{ de ? 'SQLite braucht keine Server-Zugangsdaten.' : 'SQLite does not need server credentials.' }}</p>
             {{ ui.nav(de, de ? 'Weiter' : 'Next step', false, true) }}
         </form>
@@ -122,13 +129,13 @@
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="lang" value="{{ lang }}">
             <input type="hidden" name="step" value="mail">
-            <label for="mail_from">{{ de ? 'Absenderadresse Ihrer Domain' : 'Sender address on your domain' }}</label>
-            <input id="mail_from" name="mail_from" type="email" required value="{{ data.mail_from }}" placeholder="{{ local ? 'accounts@localhost.test' : 'accounts@your-domain.com' }}">
+            <label class="ui-label" for="mail_from">{{ de ? 'Absenderadresse Ihrer Domain' : 'Sender address on your domain' }}</label>
+            <input class="ui-input" id="mail_from" name="mail_from" type="email" required value="{{ data.mail_from }}" placeholder="{{ local ? 'accounts@localhost.test' : 'accounts@your-domain.com' }}">
             <p class="muted">{{ de
                 ? 'Das ist die eine Absenderadresse für alle automatischen Portal-Mails. Kunden sehen sie als Absender. Sie ist nicht Ihre Fonitas-Login-E-Mail. Üblich ist accounts@ oder no-reply@ auf Ihrer Domain. Eine öffentliche Support-Adresse wie support@ können Sie später in den Website-Einstellungen setzen. Extra-Adressen für Sales oder Support als Absender gibt es hier noch nicht.'
                 : 'This is the one sender address for every automatic portal email. Customers see it as the From address. It is not your Fonitas login email. Typical values are accounts@ or no-reply@ on your domain. You can set a public support address such as support@ later in website settings. Separate sales or support sender addresses are not configured here.' }}</p>
-            <label for="mailer_dsn">{{ de ? 'SMTP-Zugang Ihres Mailservers' : 'SMTP login for your mail server' }}</label>
-            <input id="mailer_dsn" name="mailer_dsn" type="text" required value="{{ data.mailer_dsn }}" placeholder="{{ local ? 'null://null' : 'smtps://USERNAME:PASSWORD@smtp.your-domain.com:465' }}">
+            <label class="ui-label" for="mailer_dsn">{{ de ? 'SMTP-Zugang Ihres Mailservers' : 'SMTP login for your mail server' }}</label>
+            <input class="ui-input" id="mailer_dsn" name="mailer_dsn" type="text" required value="{{ data.mailer_dsn }}" placeholder="{{ local ? 'null://null' : 'smtps://USERNAME:PASSWORD@smtp.your-domain.com:465' }}">
             <p class="muted">{{ de
                 ? 'MAILER_DSN ist die Server-Adresse plus Benutzername und Passwort bzw. SMTP-Token Ihres Mail-Anbieters. Format: smtps://BENUTZER:PASSWORT@smtp.ihre-domain.com:465. Sonderzeichen im Passwort müssen URL-kodiert werden, zum Beispiel @ als %40. Es gibt kein separates E-Mail-Sicherheitstoken. Lokal reicht null://null, dann wird keine echte Mail verschickt.'
                 : 'MAILER_DSN is your mail server address plus the SMTP username and password or SMTP token from your mail provider. Format: smtps://USERNAME:PASSWORD@smtp.your-domain.com:465. Special characters in the password must be URL-encoded, for example @ as %40. There is no separate email security token. Locally, null://null is enough and no real mail is sent.' }}</p>
@@ -171,5 +178,6 @@
     </p>
 </section>
 </main>
+</div>
 </body>
 </html>

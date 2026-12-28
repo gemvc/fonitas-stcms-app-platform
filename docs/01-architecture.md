@@ -24,7 +24,7 @@ Four architectural principles govern the codebase:
 | `gemvc/connection-pdo` & `connection-contracts` | `^2.1` / `^2.0` | Request-scoped PDO connection reuse and MySQL TLS CA verification |
 | `gemvc/http-client` & `message-engine` | `1.3.0` | Server-side HTTP transport |
 | `symfony/mailer` | `^7.4` | Local SMTPS outbound mail delivery via async CLI worker |
-| Frontend Assets | Vite + React (`assets/js`, `assets/css`) | Prebuilt into `public/assets/build/`; Node is not required at runtime on target hosts |
+| Frontend Assets | Vite + React + Tailwind CSS (`assets/js`, `assets/css`) | Prebuilt into `public/assets/build/`; Node is not required at runtime on target hosts. Public pages use shadcn-style tokens mapped from the `--fn-*` palettes. |
 
 ## 3. Data Ownership Boundaries
 
@@ -96,7 +96,7 @@ The customizable frontend layer (`templates/themes/`, `pages/`, `components/`, `
   2. **Color Palettes (10 built-in, `<html data-palette="...">`, `assets/css/palettes.css`):** Light (`ocean`, `emerald`, `slate`, `sunset`, `royal`, `rose`, `amber`, `forest`) and Dark (`midnight`, `obsidian`). Zero inline `<style>` tags (CSP `default-src 'self'` compliant).
   3. **Font Palettes (10 GDPR-safe local/system stacks, `<html data-font="...">`, `assets/css/fonts.css`):** `modern-sans`, `geometric`, `editorial-serif`, `tech-mono`, `humanist`, `swiss`, `classic-book`, `studio-contrast`, `minimal-clean`, `code-craft`.
 - **Twig ViewModel (`ThemeContext::load()`):** Exposes `theme.template`, `theme.layout`, `theme.custom_css_url`, `theme.color_palette`, `theme.font_palette`, `theme.brand_name`, and `theme.tagline` (falling back to `AppearanceSettings::defaults()` if DB is unavailable).
-- **CSS Custom Properties:** `--fn-bg`, `--fn-surface`, `--fn-surface-alt`, `--fn-text`, `--fn-muted`, `--fn-primary`, `--fn-primary-fg`, `--fn-accent`, `--fn-border`, `--fn-input-border`, `--fn-focus`, `--fn-font-heading`, `--fn-font-body`, `--fn-font-mono`, `--fn-heading-tracking`.
+- **CSS Custom Properties:** `--fn-bg`, `--fn-surface`, `--fn-surface-alt`, `--fn-text`, `--fn-muted`, `--fn-primary`, `--fn-primary-fg`, `--fn-accent`, `--fn-border`, `--fn-input-border`, `--fn-focus`, `--fn-font-heading`, `--fn-font-body`, `--fn-font-mono`, `--fn-heading-tracking`. Public pages also expose shadcn-style aliases (`--background`, `--foreground`, `--card`, `--primary`, `--border`, `--ring`, `--radius`) from those palette tokens in `assets/css/public.css`.
 - **Theme Security:** `ThemeRegistry` allowlists `[a-z0-9-]+` and rejects symlinks. `ThemePackageManager` enforces Twig sandbox / dangerous-construct checks, ZIP-bomb size/entry limits, and CSS hardening on uploads. Admin desks use the dedicated `templates/dashboard/layout.twig` (sidebar, profile menu, role-filtered navigation) and stay isolated from the public website theme. Access requires `PanelAuthContext` `content` capability (`PANEL_ADMIN`, `PANEL_CONTENT`, or local `Role::Owner`).
 - **Post-login overview:** `GET /{lang}/admin` is the staff landing page. `OverviewHome` shows license days remaining, apps, staff/members, ticket counts, sales, and quick actions only when the signed-in role is allowed to see that data.
 - **My Apps:** Content/admin staff define local app pages at `/{lang}/admin/apps`, upload installer binaries (zip/dmg/pkg/exe/msi/apk/appimage/deb, max 200 MB) into private `var/app-releases/`, and publish SHA-256-verified streaming downloads at `/{lang}/apps/{slug}/releases/{id}/download`.

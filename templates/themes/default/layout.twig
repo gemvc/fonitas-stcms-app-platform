@@ -1,5 +1,6 @@
 {% set active_brand = (theme is defined and theme.brand_name is defined and theme.brand_name != '' and theme.brand_name != 'Fonitas App Platform') ? theme.brand_name : site.brand_name|default(theme.brand_name|default('Fonitas App Platform')) %}
 {% set active_palette = (theme is defined and theme.color_palette is defined) ? theme.color_palette : site.theme|default('ocean') %}
+{% set de = lang == 'de' %}
 <!doctype html>
 <html lang="{{ lang|e('html_attr') }}"
       data-template="{{ theme.template|default('default')|e('html_attr') }}"
@@ -14,8 +15,8 @@
         <link rel="stylesheet" href="{{ theme.custom_css_url }}">
     {% endif %}
 </head>
-<body class="theme-{{ site.theme|default('ocean')|e('html_attr') }}">
-<header class="site-header">
+<body class="theme-{{ site.theme|default('ocean')|e('html_attr') }} min-h-screen bg-background text-foreground antialiased">
+<header class="site-header" data-site-header>
     <div class="brand-group">
         <a class="brand" href="/{{ lang }}/">
             {% if site is defined and site.logo_url %}
@@ -25,32 +26,68 @@
         </a>
         {% if theme is defined and theme.tagline is defined and theme.tagline != '' %}<span class="brand-tagline">{{ theme.tagline }}</span>{% endif %}
     </div>
-    <nav aria-label="{{ lang == 'de' ? 'Navigation und Sprache' : 'Navigation and language' }}">
-        <a href="/{{ lang }}/apps">{{ lang == 'de' ? 'Apps' : 'Apps' }}</a>
-        <a href="/{{ lang }}/shop">{{ lang == 'de' ? 'Shop' : 'Store' }}</a>
-        <a href="/{{ lang }}/gallery">{{ lang == 'de' ? 'Galerie' : 'Gallery' }}</a>
-        <a href="/{{ lang }}/help">{{ lang == 'de' ? 'Hilfe' : 'Help' }}</a>
-        <a href="/{{ lang }}/contact">{{ lang == 'de' ? 'Kontakt' : 'Contact' }}</a>
-        <a href="/{{ lang }}/account">{{ lang == 'de' ? 'Mein Konto' : 'My account' }}</a>
-        <a href="/en/" lang="en" {% if lang == 'en' %}aria-current="page"{% endif %}>EN</a>
-        <a href="/de/" lang="de" {% if lang == 'de' %}aria-current="page"{% endif %}>DE</a>
+    <button class="site-menu-button" type="button" data-site-menu aria-expanded="false" aria-controls="site-nav" data-label-open="{{ de ? 'Menü' : 'Menu' }}" data-label-close="{{ de ? 'Schließen' : 'Close' }}">
+        {{ de ? 'Menü' : 'Menu' }}
+    </button>
+    <nav id="site-nav" aria-label="{{ de ? 'Navigation und Sprache' : 'Navigation and language' }}">
+        <div class="site-nav-links">
+            <a class="site-nav-link" href="/{{ lang }}/apps">Apps</a>
+            <a class="site-nav-link" href="/{{ lang }}/shop">{{ de ? 'Shop' : 'Store' }}</a>
+            <a class="site-nav-link" href="/{{ lang }}/gallery">{{ de ? 'Galerie' : 'Gallery' }}</a>
+            <a class="site-nav-link" href="/{{ lang }}/help">{{ de ? 'Hilfe' : 'Help' }}</a>
+            <a class="site-nav-link" href="/{{ lang }}/contact">{{ de ? 'Kontakt' : 'Contact' }}</a>
+            <a class="site-nav-link" href="/{{ lang }}/account">{{ de ? 'Mein Konto' : 'My account' }}</a>
+        </div>
+        <div class="site-lang-switch">
+            <a class="site-lang-link" href="/en/" lang="en" {% if lang == 'en' %}aria-current="page"{% endif %}>EN</a>
+            <a class="site-lang-link" href="/de/" lang="de" {% if lang == 'de' %}aria-current="page"{% endif %}>DE</a>
+        </div>
     </nav>
 </header>
-<main>{% block content %}{% endblock %}</main>
-{% if site is defined and (site.footer_text or site.support_email or (site.footer_pages is defined and site.footer_pages|length > 0)) %}
+<main class="w-full">{% block content %}{% endblock %}</main>
 <footer class="site-footer">
     <div class="site-footer-inner">
-        {% if site.footer_text %}<p>{{ site.footer_text }}</p>{% endif %}
-        {% if site.footer_pages is defined and site.footer_pages|length > 0 %}
-            <nav class="footer-links" aria-label="{{ lang == 'de' ? 'Fußzeilen-Seiten' : 'Footer pages' }}">
+        <div class="site-footer-brand">
+            <a class="brand" href="/{{ lang }}/">
+                {% if site is defined and site.logo_url %}
+                    <img class="brand-logo" src="{{ site.logo_url }}" alt="{{ active_brand }}">
+                {% endif %}
+                <span>{{ active_brand }}</span>
+            </a>
+            <p>{{ theme.tagline|default(de ? 'Ihre Anwendungen, Lizenzen und Kundenkonten auf Ihrer eigenen Website.' : 'Your applications, licenses, and customer accounts on your own website.') }}</p>
+        </div>
+        <nav class="site-footer-nav" aria-label="{{ de ? 'Fußzeilen-Navigation' : 'Footer navigation' }}">
+            <p class="site-footer-heading">{{ de ? 'Website' : 'Website' }}</p>
+            <a href="/{{ lang }}/apps">Apps</a>
+            <a href="/{{ lang }}/shop">{{ de ? 'Shop' : 'Store' }}</a>
+            <a href="/{{ lang }}/gallery">{{ de ? 'Galerie' : 'Gallery' }}</a>
+            <a href="/{{ lang }}/help">{{ de ? 'Hilfe' : 'Help' }}</a>
+        </nav>
+        <nav class="site-footer-nav" aria-label="{{ de ? 'Konto und Support' : 'Account and support' }}">
+            <p class="site-footer-heading">{{ de ? 'Support' : 'Support' }}</p>
+            <a href="/{{ lang }}/contact">{{ de ? 'Kontakt' : 'Contact' }}</a>
+            <a href="/{{ lang }}/account">{{ de ? 'Mein Konto' : 'My account' }}</a>
+            <a href="/{{ lang }}/account/tickets">{{ de ? 'Support-Tickets' : 'Support tickets' }}</a>
+            {% if site is defined and site.support_email %}
+                <a href="mailto:{{ site.support_email|e('html_attr') }}">{{ site.support_email }}</a>
+            {% endif %}
+        </nav>
+        {% if site is defined and site.footer_pages is defined and site.footer_pages|length > 0 %}
+            <nav class="site-footer-nav footer-links" aria-label="{{ de ? 'Fußzeilen-Seiten' : 'Footer pages' }}">
+                <p class="site-footer-heading">{{ de ? 'Seiten' : 'Pages' }}</p>
                 {% for fp in site.footer_pages %}
                     <a href="/{{ lang }}/p/{{ fp.slug }}">{{ fp.title }}</a>
                 {% endfor %}
             </nav>
         {% endif %}
-        {% if site.support_email %}<p>{{ lang == 'de' ? 'Support' : 'Support' }}: <a href="mailto:{{ site.support_email|e('html_attr') }}">{{ site.support_email }}</a></p>{% endif %}
+    </div>
+    <div class="site-footer-bottom">
+        <p>{{ site.footer_text|default('') != '' ? site.footer_text : ('© ' ~ ('now'|date('Y')) ~ ' ' ~ active_brand) }}</p>
+        <div class="site-lang-switch">
+            <a class="site-lang-link" href="/en/" lang="en" {% if lang == 'en' %}aria-current="page"{% endif %}>EN</a>
+            <a class="site-lang-link" href="/de/" lang="de" {% if lang == 'de' %}aria-current="page"{% endif %}>DE</a>
+        </div>
     </div>
 </footer>
-{% endif %}
 </body>
 </html>

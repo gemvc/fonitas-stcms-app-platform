@@ -299,7 +299,7 @@ Identity, Organization, Application, Contract, Publishing, QA, Commercial, Legal
 | Database | SQLite, MySQL 8.4, MariaDB, or PostgreSQL (`DB_DRIVER`) |
 | Mail | Local SMTP via `bin/mail-worker.php` |
 | Hosting | cPanel/Apache, VPS Docker + Caddy, or local Docker trial |
-| Version | `VERSION` (currently `0.7.4`) |
+| Version | `VERSION` (currently `0.7.5`) |
 | Local trial | `docker compose up -d --build web` then installer profile → `http://localhost:8080/` |
 
 **User-facing name:** **Business Portal**. Internal API/docs may still say “selfhosted”; keep those route names stable.

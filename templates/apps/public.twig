@@ -1,4 +1,5 @@
 {% extends theme.layout|default('themes/default/layout.twig') %}
+{% import 'ui.twig' as ui %}
 {% set de = lang == 'de' %}
 {% set platform_labels = {
     windows: 'Windows', macos: 'macOS', linux: 'Linux', ios: 'iOS', android: 'Android', web: 'Web',
@@ -10,7 +11,7 @@
 {% block content %}
 <section class="apps-shell">
     {% if current %}
-        <div class="apps-hero admin-card">
+        <div class="ui-card ui-card-body apps-hero">
             <div class="apps-hero-head">
                 <div>
                     <a class="admin-back" href="/{{ lang }}/apps">&larr; {{ de ? 'Alle Anwendungen' : 'All applications' }}</a>
@@ -18,21 +19,19 @@
                     <p class="apps-tagline">{{ current.tagline }}</p>
                 </div>
                 <div class="apps-hero-cta">
-                    <a class="admin-btn-primary apps-cta-btn" href="{{ current.shop_url }}">
-                        {{ de ? 'Preise & Lizenzen ansehen' : 'View pricing & plans' }}
-                    </a>
+                    {{ ui.button(de ? 'Preise & Lizenzen ansehen' : 'View pricing & plans', { href: current.shop_url, variant: 'default' }) }}
                 </div>
             </div>
             {% if current.platforms|length > 0 %}
                 <ul class="apps-platform-list" aria-label="{{ de ? 'Unterstützte Plattformen' : 'Supported platforms' }}">
                     {% for p in current.platforms %}
-                        <li class="apps-platform-badge">{{ platform_labels[p]|default(p) }}</li>
+                        <li>{{ ui.badge(platform_labels[p]|default(p)) }}</li>
                     {% endfor %}
                 </ul>
             {% endif %}
         </div>
 
-        <article class="admin-card">
+        <article class="ui-card ui-card-body">
             <h2>{{ de ? 'Über diese Anwendung' : 'About this application' }}</h2>
             <div class="article-body">{{ current.description|nl2br }}</div>
         </article>
@@ -40,13 +39,13 @@
         {% if current.requirements != '' or current.install_guide != '' %}
             <div class="apps-two-col">
                 {% if current.requirements != '' %}
-                    <article class="admin-card">
+                    <article class="ui-card ui-card-body">
                         <h2>{{ de ? 'Systemvoraussetzungen' : 'System requirements' }}</h2>
                         <div class="article-body">{{ current.requirements|nl2br }}</div>
                     </article>
                 {% endif %}
                 {% if current.install_guide != '' %}
-                    <article class="admin-card">
+                    <article class="ui-card ui-card-body">
                         <h2>{{ de ? 'Installationsanleitung' : 'Installation guide' }}</h2>
                         <div class="article-body">{{ current.install_guide|nl2br }}</div>
                     </article>
@@ -55,16 +54,16 @@
         {% endif %}
 
         {% if screenshots|length > 0 %}
-            <section class="admin-card">
+            <section class="ui-card ui-card-body">
                 <h2>{{ de ? 'Screenshots & Galerie' : 'Screenshots & gallery' }}</h2>
                 <div class="gallery-grid">
                     {% for item in screenshots %}
-                        <article class="gallery-card">
+                        <article class="gallery-card ui-card">
                             <div class="gallery-media">
                                 <img src="{{ item.image_url }}" alt="{{ item.title }}" loading="lazy">
                             </div>
                             <div class="gallery-body">
-                                <span class="gallery-name">{{ item.name }}</span>
+                                {{ ui.badge(item.name) }}
                                 <h3>{{ item.title }}</h3>
                                 {% if item.description %}<p class="gallery-desc">{{ item.description }}</p>{% endif %}
                             </div>
@@ -74,7 +73,7 @@
             </section>
         {% endif %}
 
-        <section class="admin-card">
+        <section class="ui-card ui-card-body">
             <h2>{{ de ? 'Versionen, Downloads & Changelog' : 'Releases, downloads & changelog' }}</h2>
             {% if releases|length > 0 %}
                 <div class="apps-release-list">
@@ -83,13 +82,11 @@
                             <div class="apps-release-head">
                                 <div class="apps-release-title">
                                     <strong>v{{ rel.version }}</strong>
-                                    <span class="apps-platform-badge">{{ platform_labels[rel.platform]|default(rel.platform) }}</span>
+                                    {{ ui.badge(platform_labels[rel.platform]|default(rel.platform)) }}
                                     <time datetime="{{ rel.release_date }}">{{ rel.release_date }}</time>
                                 </div>
                                 {% if rel.download_url %}
-                                    <a class="admin-btn-link" href="{{ rel.download_url }}" rel="noopener noreferrer">
-                                        {{ de ? 'Herunterladen' : 'Download' }}
-                                    </a>
+                                    {{ ui.button(de ? 'Herunterladen' : 'Download', { href: rel.download_url, variant: 'outline', rel: 'noopener noreferrer' }) }}
                                 {% endif %}
                             </div>
                             <div class="article-body">{{ rel.notes|nl2br }}</div>
@@ -105,7 +102,7 @@
         </section>
 
         {% if docs|length > 0 %}
-            <section class="admin-card">
+            <section class="ui-card ui-card-body">
                 <h2>{{ de ? 'Hilfe & Dokumentation' : 'Help & documentation' }}</h2>
                 <ul class="apps-docs-list">
                     {% for doc in docs %}
@@ -115,41 +112,41 @@
             </section>
         {% endif %}
     {% else %}
-        <div class="gallery-header">
+        <div class="page-header">
             <div>
                 <h1>{{ de ? 'Unsere Anwendungen' : 'Our applications' }}</h1>
                 <p>{{ de ? 'Entdecken Sie unsere Software, unterstützte Plattformen, Installationsanleitungen und aktuelle Releases.' : 'Explore our applications, supported platforms, installation guides, and latest releases.' }}</p>
             </div>
-            <a class="admin-btn-link" href="/{{ lang }}/shop">{{ de ? 'Zum Shop' : 'Go to store' }}</a>
+            {{ ui.button(de ? 'Zum Shop' : 'Go to store', { href: '/' ~ lang ~ '/shop', variant: 'outline' }) }}
         </div>
 
         {% if apps|length > 0 %}
-            <div class="apps-grid">
+            <div class="card-grid">
                 {% for item in apps %}
-                    <article class="admin-card apps-card">
+                    <article class="ui-card ui-card-body apps-card">
                         <div class="apps-card-top">
                             <h2><a href="/{{ lang }}/apps/{{ item.slug }}">{{ item.name }}</a></h2>
                             {% if item.latest_version %}
-                                <span class="admin-badge admin-badge-ok">v{{ item.latest_version }}</span>
+                                {{ ui.badge('v' ~ item.latest_version) }}
                             {% endif %}
                         </div>
                         <p class="apps-tagline">{{ item.tagline }}</p>
                         {% if item.platforms|length > 0 %}
                             <ul class="apps-platform-list">
                                 {% for p in item.platforms %}
-                                    <li class="apps-platform-badge">{{ platform_labels[p]|default(p) }}</li>
+                                    <li>{{ ui.badge(platform_labels[p]|default(p)) }}</li>
                                 {% endfor %}
                             </ul>
                         {% endif %}
                         <div class="admin-actions">
-                            <a class="admin-btn-link" href="/{{ lang }}/apps/{{ item.slug }}">{{ de ? 'Details & Downloads' : 'Details & downloads' }}</a>
-                            <a class="admin-btn-link" href="{{ item.shop_url }}">{{ de ? 'Preise' : 'Pricing' }}</a>
+                            {{ ui.button(de ? 'Details & Downloads' : 'Details & downloads', { href: '/' ~ lang ~ '/apps/' ~ item.slug, variant: 'default' }) }}
+                            {{ ui.button(de ? 'Preise' : 'Pricing', { href: item.shop_url, variant: 'outline' }) }}
                         </div>
                     </article>
                 {% endfor %}
             </div>
         {% else %}
-            <div class="admin-card">
+            <div class="ui-card ui-card-body">
                 <p>{{ de ? 'Aktuell sind noch keine App-Seiten veröffentlicht.' : 'No application pages are published yet.' }}</p>
             </div>
         {% endif %}

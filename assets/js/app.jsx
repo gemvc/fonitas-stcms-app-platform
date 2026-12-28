@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '../css/palettes.css';
 import '../css/fonts.css';
 import '../css/app.css';
+import '../css/public.css';
 import '../css/dashboard.css';
 
 function Details({ label, detail }) {
@@ -146,6 +147,27 @@ if (otpForm) {
       }
     });
   }
+}
+
+const siteMenuButton = document.querySelector('[data-site-menu]');
+const siteHeader = document.querySelector('[data-site-header]');
+if (siteMenuButton && siteHeader) {
+  const setSiteMenuOpen = (open) => {
+    siteHeader.classList.toggle('is-open', open);
+    siteMenuButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+    siteMenuButton.textContent = open
+      ? (siteMenuButton.dataset.labelClose || 'Close')
+      : (siteMenuButton.dataset.labelOpen || 'Menu');
+  };
+  siteMenuButton.addEventListener('click', () => {
+    setSiteMenuOpen(!siteHeader.classList.contains('is-open'));
+  });
+  siteHeader.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => setSiteMenuOpen(false));
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setSiteMenuOpen(false);
+  });
 }
 
 const appearanceForm = document.querySelector('[data-appearance-form]');
