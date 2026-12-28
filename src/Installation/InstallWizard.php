@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Installation;
 
+use Fonitas\Platform\Configuration\Environment;
 use Fonitas\Platform\Configuration\PlatformVersion;
 use Fonitas\Platform\Configuration\SitePaths;
 use Fonitas\Platform\FonitasIntegration\Identifiers;
 use Fonitas\Platform\Mail\MailConfiguration;
+use Fonitas\Platform\RuntimeLicense\RuntimeGate;
 use RuntimeException;
-use Twig\Environment;
+use Twig\Environment as TwigEnvironment;
 use Twig\Loader\FilesystemLoader;
 
 /** Collects first-install settings and writes a private .env when none exists. */
@@ -73,6 +75,21 @@ final class InstallWizard
         }
         if (in_array($step, self::STEPS, true)) {
             $this->step = $step;
+        }
+    }
+
+    public function bindRequestOrigin(string $origin): void
+    {
+        $origin = rtrim($origin, '/');
+        if (!$this->validOrigin($origin)) {
+            return;
+        }
+        if ($this->data['app_public_url'] === '' || $this->data['app_public_url'] !== $origin) {
+            $this->data['app_public_url'] = $origin;
+        }
+        if ($this->isLocal() && $this->data['mailer_dsn'] === '') {
+            $this->data['mail_from'] = $this->data['mail_from'] !== '' ? $this->data['mail_from'] : 'accounts@localhost.test';
+            $this->data['mailer_dsn'] = 'null://null';
         }
     }
 
@@ -164,6 +181,10 @@ final class InstallWizard
                 $this->error = 'mail';
                 return false;
             }
+            if ($this->placeholderMailer($dsn)) {
+                $this->error = 'mail';
+                return false;
+            }
             try {
                 MailConfiguration::fromSettings($this->data['app_public_url'], $from, $dsn, $this->isLocal());
             } catch (RuntimeException) {
@@ -209,6 +230,26 @@ final class InstallWizard
         if (!is_dir($licenseDir)) {
             mkdir($licenseDir, 0700, true);
         }
+        if ($this->data['db_driver'] === 'sqlite') {
+            $sqlite = $this->root . '/var/database.sqlite';
+            if (!is_file($sqlite)) {
+                touch($sqlite);
+                chmod($sqlite, 0600);
+            }
+        }
+        try {
+            Environment::load($this->root);
+            RuntimeGate::assertAllowed($this->root);
+            $schema = new Schema(MySqlConnection::open(), $this->root);
+            $schema->install();
+            if (!$schema->isReady()) {
+                throw new RuntimeException('Installation verification failed.');
+            }
+        } catch (\Throwable) {
+            $this->error = 'schema';
+            $this->step = 'done';
+            return true;
+        }
         $this->step = 'done';
         return true;
     }
@@ -216,7 +257,7 @@ final class InstallWizard
     public function render(string $lang, string $csrf = ''): string
     {
         $loader = new FilesystemLoader(SitePaths::loaderPaths());
-        $twig = new Environment($loader, ['autoescape' => 'html']);
+        $twig = new TwigEnvironment($loader, ['autoescape' => 'html']);
         $css = '';
         $js = '';
         $build = SitePaths::assetsBuildDir();
@@ -262,7 +303,7 @@ final class InstallWizard
             'MAIL_FROM' => $this->data['mail_from'],
             'MAILER_DSN' => $this->data['mailer_dsn'],
             'FONITAS_RUNTIME_LICENSE_DIR' => 'var/runtime-license',
-            'FONITAS_SELFHOSTED_FIXTURE' => ($local && $this->data['installation_id'] === '') ? 'true' : 'false',
+            'FONITAS_SELFHOSTED_FIXTURE' => $local ? 'true' : 'false',
         ];
         if ($this->data['db_driver'] === 'sqlite') {
             $values['DB_PATH'] = 'var/database.sqlite';
@@ -302,6 +343,11 @@ final class InstallWizard
             && is_string($parts['host'] ?? null) && $parts['host'] !== ''
             && !isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment'])
             && (($parts['path'] ?? '') === '' || ($parts['path'] ?? '') === '/');
+    }
+
+    private function placeholderMailer(string $dsn): bool
+    {
+        return str_contains($dsn, 'USERNAME') || str_contains($dsn, 'PASSWORD') || str_contains($dsn, 'smtp.your-domain.com') || str_contains($dsn, 'smtp.example.com');
     }
 
     private function clean(mixed $value): ?string

@@ -28,6 +28,7 @@ final class InstallController
         if (is_array($saved) && is_array($saved['data'] ?? null) && is_string($saved['step'] ?? null)) {
             $wizard->restore($saved['data'], $saved['step']);
         }
+        $wizard->bindRequestOrigin(self::requestOrigin());
         $lang = (($_GET['lang'] ?? '') === 'de' || (($_POST['lang'] ?? '') === 'de')) ? 'de' : 'en';
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         if ($method === 'POST') {
@@ -62,5 +63,15 @@ final class InstallController
         }
         header('Content-Type: text/html; charset=utf-8');
         echo $wizard->render($lang, (string) $_SESSION['fonitas_install_csrf']);
+    }
+
+    private static function requestOrigin(): string
+    {
+        $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        if ($host === '' || preg_match('/\A(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?\z/', $host) !== 1) {
+            $https = (($_SERVER['HTTPS'] ?? '') === 'on');
+            return ($https ? 'https://' : 'http://') . $host;
+        }
+        return 'http://' . $host;
     }
 }

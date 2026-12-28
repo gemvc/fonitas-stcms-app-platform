@@ -33,11 +33,15 @@ $assert($wizard->step() === 'welcome', 'Back from the site step returns to welco
 $assert($wizard->apply(['step' => 'welcome']) === true, 'Welcome can advance again after Back');
 $assert($wizard->step() === 'site', 'Second step is available again after Back');
 
+$wizard->bindRequestOrigin('http://localhost:8080');
+$assert($wizard->data()['app_public_url'] === 'http://localhost:8080', 'Wizard prefills the current local site URL');
 $assert($wizard->apply([
     'step' => 'site',
-    'app_public_url' => 'http://localhost:8080',
+    'app_public_url' => 'http://localhost:8083',
     'default_language' => 'en',
 ]) === true, 'Valid local site URL is accepted');
+$wizard->bindRequestOrigin('http://localhost:8080');
+$assert($wizard->data()['app_public_url'] === 'http://localhost:8080', 'Wizard replaces a leftover local URL from another port');
 $assert($wizard->step() === 'fonitas', 'Third step collects the Fonitas installation');
 
 $assert($wizard->apply([
@@ -61,11 +65,18 @@ $assert($wizard->step() === 'mail', 'Fifth step collects mail');
 $assert($wizard->apply([
     'step' => 'mail',
     'mail_from' => 'accounts@localhost.test',
+    'mailer_dsn' => 'smtps://USERNAME:PASSWORD@smtp.your-domain.com:465',
+]) === false, 'Placeholder SMTP credentials are rejected');
+$assert($wizard->apply([
+    'step' => 'mail',
+    'mail_from' => 'accounts@localhost.test',
     'mailer_dsn' => 'null://null',
 ]) === true, 'Local mail sink is accepted');
 $assert($wizard->step() === 'review', 'Last step reviews the .env values');
 
+$wizard->bindRequestOrigin('http://localhost:8080');
 $assert($wizard->write() === true, 'Review writes the .env file');
+$assert(is_file($root . '/var/database.sqlite'), 'Wizard creates the SQLite database');
 $assert(is_file($root . '/.env'), '.env exists after the wizard');
 $assert((fileperms($root . '/.env') & 0777) === 0600, '.env is private');
 $env = (string) file_get_contents($root . '/.env');
