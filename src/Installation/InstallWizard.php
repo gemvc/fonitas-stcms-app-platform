@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fonitas\Platform\Installation;
 
+use Fonitas\Platform\Configuration\PlatformVersion;
 use Fonitas\Platform\Configuration\SitePaths;
 use Fonitas\Platform\FonitasIntegration\Identifiers;
 use Fonitas\Platform\Mail\MailConfiguration;
@@ -224,6 +225,7 @@ final class InstallWizard
             'css' => $css,
             'js' => $js,
             'csrf' => $csrf,
+            'platform_version' => PlatformVersion::current(),
         ]);
     }
 

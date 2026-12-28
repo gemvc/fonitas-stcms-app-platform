@@ -73,6 +73,7 @@ $assert($wizard->write() === false, 'Wizard never overwrites an existing .env');
 $fresh = new InstallWizard($root);
 $html = $fresh->render('en');
 $assert(str_contains($html, 'https://developerpannel.fonitas.com/selfhosted'), 'Wizard links to the Developer Panel installation page');
+$assert(str_contains($html, 'version ' . trim((string) file_get_contents(dirname(__DIR__) . '/VERSION'))), 'Installer page shows the package version');
 $assert(is_file(dirname(__DIR__) . '/templates/install.twig'), 'Installation page is a Twig template');
 
 foreach (glob($root . '/var/*') ?: [] as $file) {
