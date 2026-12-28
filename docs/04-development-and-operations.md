@@ -25,6 +25,7 @@
 | `GET/POST /{lang}/admin`, `/admin/{settings,customers,applications,apps,pages,gallery,help,tickets,staff,messages,marketing,themes}` | Role-gated host-side admin desks. `GET /{lang}/admin` is the post-login overview (license days, apps, staff, tickets, sales) filtered by `PANEL_*` role. |
 | `GET /{lang}/admin/apps/{id}` & `GET /{lang}/apps/{slug}/releases/{id}/download` | My Apps detail, local versions, and hosted installer downloads. PHP must allow `upload_max_filesize=200M` and `post_max_size=210M`. |
 | `GET/POST /{lang}/admin/fonitas`, `/admin/fonitas/{login,mfa,mfa-cancel,organization,disconnect}` | Central Panel Staff & Developer SSO sign-in and 2FA. The portal stays pinned to the licensed installation organization; `organization` is a no-op. |
+| `GET /{lang}/admin/fonitas/test` | `PANEL_ADMIN` Fonitas test-request desk: pick a local My Apps version and review the testing manifest. QA submit is not active yet. |
 | `GET/POST /{lang}/admin/fonitas/apps/*`, `/admin/fonitas/{marketing,support}*` | `PANEL_ADMIN` central apps, uploads, QA, Web App & store publishing, central marketing & support (M6–M8, M10) |
 | `GET/POST /{lang}/admin/finance*` | `PANEL_ADMIN` / `PANEL_FINANCE` revenue analytics, refunds, statements & payouts (M9) |
 
@@ -101,7 +102,7 @@ bash tests/http-smoke.sh
 ```
 
 GitHub Actions workflows:
-- `scaffold-ci.yml`: PHP 8.4/8.5 lint, Composer checks/audit, 26 PHP unit tests (including overview, My Apps, and installation-organization), and `tests/http-smoke.sh` (Apache/MySQL/Mailpit + HTTPS fixture).
+- `scaffold-ci.yml`: PHP 8.4/8.5 lint, Composer checks/audit, 27 PHP unit tests (including overview, My Apps, installation-organization, and Fonitas test request), and `tests/http-smoke.sh` (Apache/MySQL/Mailpit + HTTPS fixture).
 - `release-package.yml`: Signed package build/verification, ZIP attack tests, standalone `install.php` HTTPS Apache + MySQL 8.4 end-to-end staging/activation/cutover/recovery.
 - `dependency-preflight.yml`: Exact GEMVC/STCMS package resolution + MySQL InnoDB rollback probe.
 - `prepare-signed-release.yml`: Manual `main`-only protected release signing workflow.

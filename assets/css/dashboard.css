@@ -826,6 +826,26 @@ html[data-template="dashboard"] {
     border: 1px solid var(--dash-border);
 }
 
+.dashboard-body .admin-checklist {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    display: grid;
+    gap: 0.65rem;
+}
+
+.dashboard-body .admin-checklist li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.dashboard-body .admin-btn-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 @media (max-width: 900px) {
     .dash-shell { grid-template-columns: 1fr; }
     .dash-menu-button { display: inline-flex; }

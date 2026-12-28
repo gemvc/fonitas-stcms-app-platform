@@ -63,11 +63,11 @@
         {% set action_labels = de ? {
             tickets: 'Support-Tickets', messages: 'Kontaktanfragen', pages: 'CMS-Seiten', gallery: 'Galerie',
             help: 'Hilfe & FAQ', appearance: 'Design & Theme', marketing: 'E-Mail & Marketing', finance: 'Finanzen',
-            customers: 'Kunden', applications: 'Anwendungen', staff: 'Personal', branding: 'Branding'
+            customers: 'Kunden', applications: 'Anwendungen', test_request: 'Fonitas-Testanfrage', staff: 'Personal', branding: 'Branding'
         } : {
             tickets: 'Support tickets', messages: 'Messages', pages: 'CMS pages', gallery: 'Gallery',
             help: 'Help & Docs', appearance: 'Theme & design', marketing: 'Email & marketing', finance: 'Finance',
-            customers: 'Customers', applications: 'Applications', staff: 'Staff', branding: 'Branding'
+            customers: 'Customers', applications: 'Applications', test_request: 'Fonitas test request', staff: 'Staff', branding: 'Branding'
         } %}
 
         {% if vis.show_license|default(false) %}

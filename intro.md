@@ -257,7 +257,7 @@ Identity, Organization, Application, Contract, Publishing, QA, Commercial, Legal
 | Stack | React 19, TypeScript, Vite 6, React Router 7, TanStack Query, Tailwind CSS 4 |
 | Production | `https://developerpannel.fonitas.com` |
 | API | `VITE_API_BASE_URL` → `https://api.fonitas.com/api/v1` |
-| Version | `VERSION` / `package.json` (currently `0.4.9`) |
+| Version | `VERSION` / `package.json` (currently `0.5.0`) |
 | Local | `npm ci && npm run dev` |
 | Quality | `npm run lint`, `npm run typecheck`, `npm run build` |
 
@@ -299,7 +299,7 @@ Identity, Organization, Application, Contract, Publishing, QA, Commercial, Legal
 | Database | SQLite, MySQL 8.4, MariaDB, or PostgreSQL (`DB_DRIVER`) |
 | Mail | Local SMTP via `bin/mail-worker.php` |
 | Hosting | cPanel/Apache, VPS Docker + Caddy, or local Docker trial |
-| Version | `VERSION` (currently `0.3.0`) |
+| Version | `VERSION` (currently `0.4.0`) |
 | Local trial | `docker compose up -d --build web` then installer profile → `http://localhost:8080/` |
 
 **User-facing name:** **Business Portal**. Internal API/docs may still say “selfhosted”; keep those route names stable.

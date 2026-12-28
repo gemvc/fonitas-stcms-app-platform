@@ -1,0 +1,132 @@
+{% extends 'dashboard/layout.twig' %}
+{% set de = lang == 'de' %}
+{% set labels = de ? {
+    app_selected: 'Lokale App ausgewählt',
+    version_selected: 'Version ausgewählt',
+    installer_or_url: 'Installationsdatei oder Download-URL vorhanden',
+    sha256: 'SHA-256 der Version gesperrt',
+    application_id: 'Mit einer Fonitas-Anwendung verknüpft',
+    platforms: 'Mindestens eine Plattform angegeben',
+    screenshot: 'Mindestens ein veröffentlichter Galerie-Screenshot',
+    sso_session: 'Fonitas-SSO-Sitzung aktiv',
+    central_application: 'Verknüpfte Fonitas-Anwendung geladen',
+    data_practices: 'Zentrale Datenschutzangaben vorhanden',
+    hosted_installer: 'Installationsdatei auf diesem Host',
+    install_guide: 'Englische Installationsanleitung vorhanden',
+    web_platform: 'WEB-Plattform angegeben',
+    public_origin: 'Öffentliche APP_PUBLIC_URL gültig',
+    store_build: 'Store-Build oder Download-URL vorhanden'
+} : {
+    app_selected: 'Local app selected',
+    version_selected: 'Version selected',
+    installer_or_url: 'Installer file or download URL present',
+    sha256: 'Version SHA-256 locked',
+    application_id: 'Linked to a Fonitas application',
+    platforms: 'At least one platform declared',
+    screenshot: 'At least one published gallery screenshot',
+    sso_session: 'Fonitas SSO session active',
+    central_application: 'Linked Fonitas application loaded',
+    data_practices: 'Central data practices present',
+    hosted_installer: 'Installer file stored on this host',
+    install_guide: 'English install guide present',
+    web_platform: 'WEB platform declared',
+    public_origin: 'Public APP_PUBLIC_URL is valid',
+    store_build: 'Store build or download URL present'
+} %}
+{% set type_labels = de ? { desktop: 'Desktop', web: 'Web', store: 'Store' } : { desktop: 'Desktop', web: 'Web', store: 'Store' } %}
+{% set test_labels = de ? {
+    staff_qa: 'Fonitas-Staff-QA',
+    org_tester: 'Organisations-Tester (nächster Schritt nach dem späteren QA-Versand)',
+    license_self_check: 'Lizenz-Selbstprüfung'
+} : {
+    staff_qa: 'Fonitas staff QA',
+    org_tester: 'Organization tester (next step after a later QA submit)',
+    license_self_check: 'License self-check'
+} %}
+{% block title %}{{ de ? 'Fonitas-Testanfrage' : 'Fonitas test request' }} · {{ site.brand_name }}{% endblock %}
+{% block content %}
+<section class="admin-shell" aria-labelledby="test-request-title">
+    {% include 'dashboard/_page_header.twig' with {
+        title_id: 'test-request-title',
+        title: de ? 'Fonitas-Testanfrage' : 'Fonitas test request',
+        purpose: de ? 'Wählen Sie eine lokale App und Version. Die Anfrage bleibt gesperrt, bis das Testmanifest vollständig ist.' : 'Select a local app and version. The request stays blocked until the testing manifest is complete.'
+    } %}
+
+    <div class="admin-card">
+        <h2>{{ de ? 'App und Version' : 'App and version' }}</h2>
+        <form class="admin-form" method="get" action="/{{ lang }}/admin/fonitas/test">
+            <div class="admin-field-row">
+                <div class="admin-field">
+                    <label for="test_app">{{ de ? 'Lokale App' : 'Local app' }}</label>
+                    <select id="test_app" name="app">
+                        <option value="">{{ de ? '— App wählen —' : '— Select an app —' }}</option>
+                        {% for item in apps %}
+                            <option value="{{ item.id }}" {% if selected_app == item.id %}selected{% endif %}>{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="admin-field">
+                    <label for="test_release">{{ de ? 'Version' : 'Version' }}</label>
+                    <select id="test_release" name="release">
+                        <option value="">{{ de ? '— Version wählen —' : '— Select a version —' }}</option>
+                        {% for rel in releases %}
+                            <option value="{{ rel.id }}" {% if selected_release == rel.id %}selected{% endif %}>{{ rel.version }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="admin-actions">
+                <button type="submit" class="admin-btn-primary">{{ de ? 'Manifest prüfen' : 'Check manifest' }}</button>
+            </div>
+        </form>
+        {% if apps|length == 0 %}
+            <p class="admin-hint">{{ de ? 'Noch keine lokale App. Legen Sie zuerst eine App unter Meine Apps an.' : 'No local apps yet. Create one in My apps first.' }}
+                <a href="/{{ lang }}/admin/apps">{{ de ? 'Meine Apps öffnen' : 'Open My apps' }}</a>
+            </p>
+        {% endif %}
+    </div>
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Testmanifest' : 'Testing manifest' }}</h2>
+        {% if manifest.types|default([])|length > 0 %}
+            <p class="admin-muted">
+                {{ de ? 'App-Typ:' : 'App type:' }}
+                {% for type in manifest.types %}{{ type_labels[type]|default(type) }}{% if not loop.last %}, {% endif %}{% endfor %}
+            </p>
+        {% endif %}
+        <ul class="admin-checklist">
+            {% for item in manifest.items %}
+                <li>
+                    <span class="admin-badge {{ item.ok ? 'admin-badge-ok' : 'admin-badge-pending' }}">{{ item.ok ? (de ? 'Bereit' : 'Ready') : (de ? 'Offen' : 'Missing') }}</span>
+                    {{ labels[item.key]|default(item.key) }}
+                    {% if not item.ok and item.href %}
+                        · <a href="{{ item.href }}">{{ de ? 'Ergänzen' : 'Complete' }}</a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+        {% if not manifest.ready %}
+            <p class="admin-notice admin-notice-info" role="status">{{ de ? 'Vervollständigen Sie das Testmanifest, bevor Sie einen Test anfragen.' : 'Complete the testing manifest before asking for a test.' }}</p>
+        {% else %}
+            <p class="admin-notice admin-notice-success" role="status">{{ de ? 'Das Manifest ist vollständig. Der Versand der Testanfrage folgt in einem späteren Schritt.' : 'The manifest is complete. Sending the test request comes in a later step.' }}</p>
+        {% endif %}
+    </div>
+
+    {% if manifest.ready %}
+        <div class="admin-card">
+            <h2>{{ de ? 'Verfügbare Testarten' : 'Available test types' }}</h2>
+            <ul>
+                {% for test_type in manifest.test_types %}
+                    <li>{{ test_labels[test_type]|default(test_type) }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="admin-card">
+        <h2>{{ de ? 'Test anfragen' : 'Request a test' }}</h2>
+        <p class="admin-muted">{{ de ? 'Diese Seite prüft nur die Bereitschaft. QA-Versand und Veröffentlichung sind noch nicht aktiv.' : 'This page only checks readiness. QA submit and publishing are not active yet.' }}</p>
+        <button type="button" class="admin-btn-primary" disabled>{{ de ? 'Fonitas-Test anfragen' : 'Request Fonitas test' }}</button>
+    </div>
+</section>
+{% endblock %}

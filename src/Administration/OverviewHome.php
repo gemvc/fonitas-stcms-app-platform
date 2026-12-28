@@ -75,6 +75,7 @@ final class OverviewHome
         if ($principal->canManageSystem()) {
             $actions[] = ['href' => $prefix . '/admin/customers', 'key' => 'customers'];
             $actions[] = ['href' => $prefix . '/admin/applications', 'key' => 'applications'];
+            $actions[] = ['href' => $prefix . '/admin/fonitas/test', 'key' => 'test_request'];
             $actions[] = ['href' => $prefix . '/admin/staff', 'key' => 'staff'];
             $actions[] = ['href' => $prefix . '/admin/settings', 'key' => 'branding'];
         }

@@ -6,7 +6,7 @@ namespace Fonitas\Platform\Website;
 
 use Fonitas\Platform\Administration\AdminController;
 use Fonitas\Platform\Administration\SiteSettingsRepository;
-use Fonitas\Platform\Apps\AppShowcaseController;
+use Fonitas\Platform\Apps\{AppShowcaseController, TestRequestController};
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Contact\ContactController;
 use Fonitas\Platform\DeveloperBridge\{CentralAppController, CentralFinanceController, CentralGrowthSupportController, DeveloperBridgeController};
@@ -59,6 +59,10 @@ final class PublicRouter extends MultilingualRouter
         $developerBridge = DeveloperBridgeController::route($path);
         if ($developerBridge !== null && in_array($developerBridge[0], $this->publicLanguages, true)) {
             return (new DeveloperBridgeController($this->root, $this->db))->handle($request, $app, $developerBridge[0], $developerBridge[1]);
+        }
+        $testRequest = TestRequestController::route($path);
+        if ($testRequest !== null && in_array($testRequest[0], $this->publicLanguages, true)) {
+            return (new TestRequestController($this->root, $this->db))->handle($request, $app, $testRequest[0], $testRequest[1]);
         }
         $centralApps = CentralAppController::route($path);
         if ($centralApps !== null && in_array($centralApps[0], $this->publicLanguages, true)) {

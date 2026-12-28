@@ -16,7 +16,7 @@
 {% set website_open = current in ['appearance', 'themes', 'apps', 'pages', 'gallery', 'help', 'marketing'] %}
 {% set support_open = current in ['tickets', 'messages', 'staff'] %}
 {% set business_open = current in ['customers', 'applications', 'finance'] %}
-{% set fonitas_open = current in ['fonitas_marketing', 'fonitas_support'] %}
+{% set fonitas_open = current in ['fonitas_marketing', 'fonitas_support', 'test_request'] %}
 
 <aside class="dash-sidebar" id="dash-sidebar" aria-label="{{ de ? 'Dashboard-Seitenleiste' : 'Dashboard sidebar' }}">
     <div class="dash-sidebar-brand">
@@ -109,6 +109,7 @@
                         {{ icons.icon('chevron') }}
                     </summary>
                     <div class="dash-nav-group-items">
+                        <a class="dash-nav-item" href="/{{ lang }}/admin/fonitas/test" {% if current == 'test_request' %}aria-current="page"{% endif %}>{{ icons.icon('check') }}<span>{{ de ? 'Fonitas-Testanfrage' : 'Fonitas test request' }}</span></a>
                         <a class="dash-nav-item" href="/{{ lang }}/admin/fonitas/marketing" {% if current == 'fonitas_marketing' %}aria-current="page"{% endif %}>{{ icons.icon('mail') }}<span>{{ de ? 'Fonitas Marketing' : 'Fonitas Marketing' }}</span></a>
                         <a class="dash-nav-item" href="/{{ lang }}/admin/fonitas/support" {% if current == 'fonitas_support' %}aria-current="page"{% endif %}>{{ icons.icon('help') }}<span>{{ de ? 'Fonitas Support' : 'Fonitas Support' }}</span></a>
                     </div>
