@@ -3,7 +3,7 @@
 {% block title %}Willkommen · {{ (theme is defined and theme.brand_name is defined and theme.brand_name != 'Fonitas App Platform') ? theme.brand_name : site.brand_name|default('Fonitas App Platform') }}{% endblock %}
 {% block content %}
     <section class="intro">
-        <h1>{{ site.hero_title|default('Willkommen auf Ihrer Anwendungswebsite.') }}</h1>
+        <h1>{{ site.hero_title|default('Willkommen auf Ihrer Anwendungswebsite.') }} version {{ platform_version }}</h1>
         <p>{{ site.hero_subtitle|default('Diese Startseite läuft auf Ihrer eigenen Installation. Passen Sie das Design und die Inhalte an Ihre Anwendung an.') }}</p>
         <p class="form-actions">
             <a class="btn btn-primary" href="/{{ lang }}/admin/fonitas">Team-Anmeldung</a>

@@ -6,6 +6,7 @@ namespace Fonitas\Platform\Website;
 
 use Fonitas\Platform\Administration\AdminController;
 use Fonitas\Platform\Administration\SiteSettingsRepository;
+use Fonitas\Platform\Configuration\PlatformVersion;
 use Fonitas\Platform\Apps\{AppShowcaseController, TestRequestController};
 use Fonitas\Platform\Cms\CmsController;
 use Fonitas\Platform\Contact\ContactController;
@@ -140,6 +141,7 @@ final class PublicRouter extends MultilingualRouter
             'get_params' => $request->getQuery(),
             'theme' => $pdo !== null ? ThemeContext::load($this->root, $pdo) : ThemeContext::defaults($this->root),
             'site' => $pdo !== null ? SiteSettingsRepository::loadForView($match[1], $pdo) : SiteSettingsRepository::defaultsForView($match[1]),
+            'platform_version' => PlatformVersion::current(),
         ]);
         return new Response($content, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store, private']);
     }
