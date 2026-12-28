@@ -1,6 +1,6 @@
 # fonitas-stcms-app-platform
 
-The installable **Fonitas Business Portal** (`0.6.3`) — a modular PHP application platform built on **GEMVC** and **STCMS** for developers to host their own white-label website, app showcase, storefront, customer portal, support desk, help center, gallery, and email marketing on cPanel/Apache hosting or a Linux VPS.
+The installable **Fonitas Business Portal** (`0.7.0`) — a modular PHP application platform built on **GEMVC** and **STCMS** for developers to host their own white-label website, app showcase, storefront, customer portal, support desk, help center, gallery, and email marketing on cPanel/Apache hosting or a Linux VPS.
 
 ## Documentation
 
@@ -18,6 +18,8 @@ The installable **Fonitas Business Portal** (`0.6.3`) — a modular PHP applicat
 composer require gemvc/fonitas-stcms-app-platform
 php vendor/bin/fonitas-site-init.php
 ```
+
+If `.env` is missing, open the site and complete the `/install` wizard. Copy the installation ID from [developerpannel.fonitas.com/selfhosted](https://developerpannel.fonitas.com/selfhosted).
 
 After init, the site root only needs OEM folders: `templates/`, `pages/`, `components/`, `assets/`, `public/`, `public/files/`, `applications/`, `email-templates/`, and `AI.md`. Platform PHP stays in `vendor/`.
 

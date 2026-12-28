@@ -22,6 +22,8 @@ use Fonitas\Platform\Identity\IdentityController;
 use Fonitas\Platform\CustomerDashboard\CommerceController;
 use Fonitas\Platform\CustomerDashboard\LicenseController;
 use Fonitas\Platform\Mail\MailConfiguration;
+use Fonitas\Platform\Installation\InstallController;
+use Fonitas\Platform\Installation\InstallWizard;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
 use Fonitas\Platform\Configuration\SitePaths;
@@ -59,6 +61,10 @@ header('Cache-Control: no-store');
 foreach (HttpCache::securityHeaders() as $headerName => $headerValue) {
     header($headerName . ': ' . $headerValue);
 }
+if (InstallWizard::needed($root) || $path === '/install') {
+    InstallController::handle($root);
+    exit;
+}
 if ($method !== 'GET' && $method !== 'HEAD'
     && !($method === 'POST' && is_string($path) && (
         IdentityController::allowsPost($path)
@@ -88,7 +94,6 @@ if ($path === '/health/live') {
     echo '{"status":"alive"}';
     exit;
 }
-
 try {
     Environment::load($root);
     RuntimeGate::assertHttpOrigin();

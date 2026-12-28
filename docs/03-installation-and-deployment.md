@@ -1,7 +1,7 @@
 # Installation, Hosting & Release Distribution Guide
 
 Choose the deployment path that matches your environment:
-- **Composer package:** `composer require gemvc/fonitas-stcms-app-platform` then `php vendor/bin/fonitas-site-init.php`. The site root keeps OEM folders only; platform PHP stays in `vendor/`. After `composer update`, run `php vendor/bin/fonitas-site-init.php` again so the platform front controller and prebuilt `public/assets/build/` stay current. Owner templates and pages are left unchanged.
+- **Composer package:** `composer require gemvc/fonitas-stcms-app-platform` then `php vendor/bin/fonitas-site-init.php`. The site root keeps OEM folders only; platform PHP stays in `vendor/`. If `.env` is missing, opening the site shows `/install` and `templates/install.twig` walks through site URL, Developer Panel installation ID (`https://developerpannel.fonitas.com/selfhosted`), database, and mail, then writes `.env`. After `composer update`, run `php vendor/bin/fonitas-site-init.php` again so the platform front controller and prebuilt `public/assets/build/` stay current. Owner templates and pages are left unchanged.
 - **Option A — Local Development / Evaluation:** Docker Compose (`compose.yaml`) with Mailpit and loopback fixture bypass.
 - **Option B — Linux VPS Production (Docker + Auto-HTTPS):** `compose.prod.yml` with Caddy 2 Let's Encrypt TLS, PHP 8.4/Apache, MySQL 8.4, and background mail worker.
 - **Option C — cPanel / Apache 2.4 + MySQL 8.4 Hosting:** Signed release bundle + standalone browser installer (`install.php`) or manual CLI installation.
