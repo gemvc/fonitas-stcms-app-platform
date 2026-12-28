@@ -97,15 +97,23 @@
             <button type="submit">{{ de ? 'Weiter' : 'Continue' }}</button>
         </form>
     {% elseif step == 'mail' %}
+        <p>{{ de
+            ? 'Das Portal sendet E-Mails an Ihre Kunden: Bestätigung der E-Mail-Adresse, Passwort zurücksetzen, Support-Tickets, Kontaktformular und Newsletter.'
+            : 'The portal sends email to your customers: email verification, password reset, support tickets, the contact form, and newsletters.' }}</p>
         <form method="post" action="/install?lang={{ lang }}">
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="lang" value="{{ lang }}">
             <input type="hidden" name="step" value="mail">
-            <label for="mail_from">{{ de ? 'Absender' : 'From address' }}</label>
-            <input id="mail_from" name="mail_from" type="email" required value="{{ data.mail_from }}" placeholder="accounts@localhost.test">
-            <label for="mailer_dsn">MAILER_DSN</label>
-            <input id="mailer_dsn" name="mailer_dsn" type="text" required value="{{ data.mailer_dsn }}" placeholder="null://null">
-            <p class="muted">{{ de ? 'Lokal ist null://null erlaubt. Produktion braucht smtps://.' : 'Local installs may use null://null. Production needs smtps://.' }}</p>
+            <label for="mail_from">{{ de ? 'Absenderadresse Ihrer Domain' : 'Sender address on your domain' }}</label>
+            <input id="mail_from" name="mail_from" type="email" required value="{{ data.mail_from }}" placeholder="{{ local ? 'accounts@localhost.test' : 'accounts@your-domain.com' }}">
+            <p class="muted">{{ de
+                ? 'Das ist die eine Absenderadresse für alle automatischen Portal-Mails. Kunden sehen sie als Absender. Sie ist nicht Ihre Fonitas-Login-E-Mail. Üblich ist accounts@ oder no-reply@ auf Ihrer Domain. Eine öffentliche Support-Adresse wie support@ können Sie später in den Website-Einstellungen setzen. Extra-Adressen für Sales oder Support als Absender gibt es hier noch nicht.'
+                : 'This is the one sender address for every automatic portal email. Customers see it as the From address. It is not your Fonitas login email. Typical values are accounts@ or no-reply@ on your domain. You can set a public support address such as support@ later in website settings. Separate sales or support sender addresses are not configured here.' }}</p>
+            <label for="mailer_dsn">{{ de ? 'SMTP-Zugang Ihres Mailservers' : 'SMTP login for your mail server' }}</label>
+            <input id="mailer_dsn" name="mailer_dsn" type="text" required value="{{ data.mailer_dsn }}" placeholder="{{ local ? 'null://null' : 'smtps://USERNAME:PASSWORD@smtp.your-domain.com:465' }}">
+            <p class="muted">{{ de
+                ? 'MAILER_DSN ist die Server-Adresse plus Benutzername und Passwort bzw. SMTP-Token Ihres Mail-Anbieters. Format: smtps://BENUTZER:PASSWORT@smtp.ihre-domain.com:465. Sonderzeichen im Passwort müssen URL-kodiert werden, zum Beispiel @ als %40. Es gibt kein separates E-Mail-Sicherheitstoken. Lokal reicht null://null, dann wird keine echte Mail verschickt.'
+                : 'MAILER_DSN is your mail server address plus the SMTP username and password or SMTP token from your mail provider. Format: smtps://USERNAME:PASSWORD@smtp.your-domain.com:465. Special characters in the password must be URL-encoded, for example @ as %40. There is no separate email security token. Locally, null://null is enough and no real mail is sent.' }}</p>
             <button type="submit">{{ de ? 'Weiter' : 'Continue' }}</button>
         </form>
     {% elseif step == 'review' %}
