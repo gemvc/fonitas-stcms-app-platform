@@ -76,6 +76,23 @@ final class InstallWizard
         }
     }
 
+    public function back(): bool
+    {
+        $this->error = '';
+        $previous = [
+            'site' => 'welcome',
+            'fonitas' => 'site',
+            'database' => 'fonitas',
+            'mail' => 'database',
+            'review' => 'mail',
+        ];
+        if (!isset($previous[$this->step])) {
+            return false;
+        }
+        $this->step = $previous[$this->step];
+        return true;
+    }
+
     /** @param array<string, mixed> $post */
     public function apply(array $post): bool
     {

@@ -43,6 +43,8 @@ final class InstallController
                 if ($wizard->write()) {
                     $_SESSION['fonitas_install_done'] = true;
                 }
+            } elseif ($action === 'back') {
+                $wizard->back();
             } else {
                 $wizard->apply($_POST);
             }

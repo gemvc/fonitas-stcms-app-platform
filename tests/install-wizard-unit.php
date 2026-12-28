@@ -28,6 +28,10 @@ $wizard = new InstallWizard($root);
 $assert($wizard->step() === 'welcome', 'Wizard starts on the welcome step');
 $assert($wizard->apply(['step' => 'welcome']) === true, 'Welcome step advances');
 $assert($wizard->step() === 'site', 'Second step collects the site URL');
+$assert($wizard->back() === true, 'Back returns to the previous step');
+$assert($wizard->step() === 'welcome', 'Back from the site step returns to welcome');
+$assert($wizard->apply(['step' => 'welcome']) === true, 'Welcome can advance again after Back');
+$assert($wizard->step() === 'site', 'Second step is available again after Back');
 
 $assert($wizard->apply([
     'step' => 'site',
@@ -73,6 +77,12 @@ $assert($wizard->write() === false, 'Wizard never overwrites an existing .env');
 $fresh = new InstallWizard($root);
 $html = $fresh->render('en');
 $assert(str_contains($html, 'https://developerpannel.fonitas.com/selfhosted'), 'Wizard links to the Developer Panel installation page');
+$assert(!str_contains($html, 'value="back"'), 'First installer page has no Back button');
+$assert(str_contains($html, 'install-nav'), 'Installer navigation keeps Back and Next on one row');
+$fresh->apply(['step' => 'welcome']);
+$html = $fresh->render('en');
+$assert(str_contains($html, 'value="back"'), 'Later installer pages show a Back button');
+$assert(str_contains((string) file_get_contents(dirname(__DIR__) . '/templates/install.twig'), 'install-back'), 'Back button uses a back icon');
 $assert(str_contains($html, 'version ' . trim((string) file_get_contents(dirname(__DIR__) . '/VERSION'))), 'Installer page shows the package version');
 $assert(is_file(dirname(__DIR__) . '/templates/install.twig'), 'Installation page is a Twig template');
 

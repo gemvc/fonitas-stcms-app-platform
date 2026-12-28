@@ -48,6 +48,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .identity-panel input:not([type="hidden"]) { width: 100%; padding: .8rem; border: 1px solid var(--fn-input-border); border-radius: .4rem; color: var(--fn-text); background: var(--fn-surface); font: inherit; }
 .identity-panel input:focus-visible { outline: 3px solid var(--fn-focus); outline-offset: 2px; }
 .identity-panel form button { margin-top: .55rem; background: var(--fn-primary); color: var(--fn-primary-fg); }
+.install-nav { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .55rem; }
+.install-nav button { display: inline-flex; align-items: center; gap: .4rem; margin-top: 0; }
+.install-nav svg { width: 1rem; height: 1rem; }
+.install-back { background: var(--fn-surface) !important; color: var(--fn-text) !important; border: 1px solid var(--fn-border); }
+.install-next { margin-left: auto; }
 .identity-panel form p { font-size: .875rem; margin: 0 0 .4rem; }
 .identity-notice { background: var(--fn-surface-alt); border-left: 3px solid var(--fn-primary); padding: .8rem; color: var(--fn-text); }
 .identity-links { flex-wrap: wrap; font-size: .95rem; }

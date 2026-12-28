@@ -1,4 +1,21 @@
 {% set de = lang == 'de' %}
+{% macro nav(de, next_label, back_disabled, show_back) %}
+    <div class="install-nav">
+        {% if show_back %}
+            <button type="submit" class="install-back" name="action" value="back" formnovalidate{% if back_disabled %} disabled{% endif %}>
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                {{ de ? 'Zurück' : 'Back' }}
+            </button>
+        {% endif %}
+        {% if next_label %}
+            <button type="submit" class="install-next">
+                {{ next_label }}
+                <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+        {% endif %}
+    </div>
+{% endmacro %}
+{% import _self as ui %}
 <!doctype html>
 <html lang="{{ lang|e('html_attr') }}">
 <head>
@@ -36,7 +53,7 @@
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="lang" value="{{ lang }}">
             <input type="hidden" name="step" value="welcome">
-            <button type="submit">{{ de ? 'Starten' : 'Start' }}</button>
+            {{ ui.nav(de, de ? 'Starten' : 'Start', true, false) }}
         </form>
     {% elseif step == 'site' %}
         <p>{{ de ? 'Tragen Sie die öffentliche Adresse dieser Website ein.' : 'Enter the public address of this website.' }}</p>
@@ -51,7 +68,7 @@
                 <option value="en"{% if data.default_language == 'en' %} selected{% endif %}>English</option>
                 <option value="de"{% if data.default_language == 'de' %} selected{% endif %}>Deutsch</option>
             </select>
-            <button type="submit">{{ de ? 'Weiter' : 'Continue' }}</button>
+            {{ ui.nav(de, de ? 'Weiter' : 'Next step', false, true) }}
         </form>
     {% elseif step == 'fonitas' %}
         <p>{{ de
@@ -70,7 +87,7 @@
                     {{ de ? 'Lokaler Test ohne Lizenz' : 'Local trial without a license' }}
                 </label>
             {% endif %}
-            <button type="submit">{{ de ? 'Weiter' : 'Continue' }}</button>
+            {{ ui.nav(de, de ? 'Weiter' : 'Next step', false, true) }}
         </form>
     {% elseif step == 'database' %}
         <form method="post" action="/install?lang={{ lang }}">
@@ -95,7 +112,7 @@
             <label for="db_password">{{ de ? 'Passwort' : 'Password' }}</label>
             <input id="db_password" name="db_password" type="password" value="" autocomplete="new-password">
             <p class="muted">{{ de ? 'SQLite braucht keine Server-Zugangsdaten.' : 'SQLite does not need server credentials.' }}</p>
-            <button type="submit">{{ de ? 'Weiter' : 'Continue' }}</button>
+            {{ ui.nav(de, de ? 'Weiter' : 'Next step', false, true) }}
         </form>
     {% elseif step == 'mail' %}
         <p>{{ de
@@ -115,7 +132,7 @@
             <p class="muted">{{ de
                 ? 'MAILER_DSN ist die Server-Adresse plus Benutzername und Passwort bzw. SMTP-Token Ihres Mail-Anbieters. Format: smtps://BENUTZER:PASSWORT@smtp.ihre-domain.com:465. Sonderzeichen im Passwort müssen URL-kodiert werden, zum Beispiel @ als %40. Es gibt kein separates E-Mail-Sicherheitstoken. Lokal reicht null://null, dann wird keine echte Mail verschickt.'
                 : 'MAILER_DSN is your mail server address plus the SMTP username and password or SMTP token from your mail provider. Format: smtps://USERNAME:PASSWORD@smtp.your-domain.com:465. Special characters in the password must be URL-encoded, for example @ as %40. There is no separate email security token. Locally, null://null is enough and no real mail is sent.' }}</p>
-            <button type="submit">{{ de ? 'Weiter' : 'Continue' }}</button>
+            {{ ui.nav(de, de ? 'Weiter' : 'Next step', false, true) }}
         </form>
     {% elseif step == 'review' %}
         <p>{{ de ? 'Prüfen Sie die Werte. Danach wird die .env-Datei geschrieben.' : 'Review the values. The wizard then writes the .env file.' }}</p>
@@ -130,7 +147,7 @@
             <input type="hidden" name="csrf" value="{{ csrf }}">
             <input type="hidden" name="lang" value="{{ lang }}">
             <input type="hidden" name="action" value="write">
-            <button type="submit">{{ de ? '.env erstellen' : 'Create .env' }}</button>
+            {{ ui.nav(de, de ? '.env erstellen' : 'Create .env', false, true) }}
         </form>
     {% else %}
         <p>{{ de ? 'Die .env-Datei wurde erstellt.' : 'The .env file has been created.' }}</p>
@@ -138,6 +155,11 @@
             ? 'Führen Sie danach php vendor/bin/install.php aus und öffnen Sie die Website neu.'
             : 'Then run php vendor/bin/install.php and reload the website.' }}</p>
         <p><a href="/">{{ de ? 'Website öffnen' : 'Open the website' }}</a></p>
+        <form method="post" action="/install?lang={{ lang }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="lang" value="{{ lang }}">
+            {{ ui.nav(de, '', true, true) }}
+        </form>
     {% endif %}
 
     <p class="muted">
