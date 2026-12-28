@@ -63,7 +63,10 @@ final class Schema
         if ($driver !== SqlDialect::MYSQL) {
             return PortableSchemaSql::forVersion($driver, $version);
         }
-        $sql = file_get_contents($this->root . '/database/migrations/' . $version . '.sql');
+        $dir = \Fonitas\Platform\Configuration\SitePaths::booted()
+            ? \Fonitas\Platform\Configuration\SitePaths::migrationsDir()
+            : $this->root . '/database/migrations';
+        $sql = file_get_contents($dir . '/' . $version . '.sql');
         if ($sql === false || $sql === '') {
             throw new RuntimeException('Migration missing.');
         }

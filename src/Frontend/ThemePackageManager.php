@@ -502,7 +502,9 @@ final class ThemePackageManager
 
     private function readDefaultLayout(): ?string
     {
-        $path = $this->root . '/templates/themes/default/layout.twig';
+        $path = \Fonitas\Platform\Configuration\SitePaths::booted()
+            ? (\Fonitas\Platform\Configuration\SitePaths::resolve('templates/themes/default/layout.twig') ?? '')
+            : $this->root . '/templates/themes/default/layout.twig';
         if (!is_file($path)) {
             return null;
         }

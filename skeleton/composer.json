@@ -1,0 +1,12 @@
+{
+  "name": "oem/business-portal-site",
+  "description": "OEM Business Portal site. Platform logic lives in the Composer package.",
+  "type": "project",
+  "require": {
+    "php": "^8.4",
+    "gemvc/fonitas-stcms-app-platform": "^0.5"
+  },
+  "config": {
+    "allow-plugins": false
+  }
+}

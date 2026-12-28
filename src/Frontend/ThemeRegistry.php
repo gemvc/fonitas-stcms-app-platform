@@ -45,34 +45,41 @@ final class ThemeRegistry
 
     public function __construct(string $root)
     {
-        $themesDir = $root . '/templates/themes';
+        $themeRoots = [$root . '/templates/themes'];
+        if (\Fonitas\Platform\Configuration\SitePaths::booted() && $root === \Fonitas\Platform\Configuration\SitePaths::siteRoot()) {
+            $themeRoots = \Fonitas\Platform\Configuration\SitePaths::themeRoots();
+        }
         $found = [];
-        if (is_dir($themesDir) && !is_link($themesDir)) {
+        foreach ($themeRoots as $themesDir) {
+            if (!is_dir($themesDir) || is_link($themesDir)) {
+                continue;
+            }
             $entries = scandir($themesDir);
-            if (is_array($entries)) {
-                foreach ($entries as $entry) {
-                    if (count($found) >= self::MAX_TEMPLATES) {
-                        break;
-                    }
-                    if (!self::validSlug($entry)) {
-                        continue;
-                    }
-                    $dir = $themesDir . '/' . $entry;
-                    $layout = $dir . '/layout.twig';
-                    if (is_link($dir) || !is_dir($dir) || is_link($layout) || !is_file($layout)) {
-                        continue;
-                    }
-                    $meta = self::readMetadata($dir . '/theme.json', $entry);
-                    $cssFile = $dir . '/theme.css';
-                    $found[$entry] = [
-                        'slug' => $entry,
-                        'name' => $meta['name'],
-                        'category' => $meta['category'],
-                        'description' => $meta['description'],
-                        'layout' => 'themes/' . $entry . '/layout.twig',
-                        'has_custom_css' => is_file($cssFile) && !is_link($cssFile),
-                    ];
+            if (!is_array($entries)) {
+                continue;
+            }
+            foreach ($entries as $entry) {
+                if (count($found) >= self::MAX_TEMPLATES) {
+                    break;
                 }
+                if (!self::validSlug($entry) || isset($found[$entry])) {
+                    continue;
+                }
+                $dir = $themesDir . '/' . $entry;
+                $layout = $dir . '/layout.twig';
+                if (is_link($dir) || !is_dir($dir) || is_link($layout) || !is_file($layout)) {
+                    continue;
+                }
+                $meta = self::readMetadata($dir . '/theme.json', $entry);
+                $cssFile = $dir . '/theme.css';
+                $found[$entry] = [
+                    'slug' => $entry,
+                    'name' => $meta['name'],
+                    'category' => $meta['category'],
+                    'description' => $meta['description'],
+                    'layout' => 'themes/' . $entry . '/layout.twig',
+                    'has_custom_css' => is_file($cssFile) && !is_link($cssFile),
+                ];
             }
         }
         if (!isset($found['default'])) {

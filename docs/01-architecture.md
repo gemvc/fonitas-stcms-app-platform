@@ -67,7 +67,7 @@ Composer maps `Fonitas\Platform\` to `src/`:
 | `src/Identity` | `Account`, `Role`, `Credentials`, `AccountRepository`, `IdentityService`, `LocalSession`, `RateLimiter`, `IdentityController` |
 | `src/Mail` | `MailConfiguration`, `SmtpMailerFactory`, `AccountMailQueue`, `AccountMailer` |
 | `src/Administration` | `AdminController`, `OverviewHome` (role-filtered `/{lang}/admin` landing), `SiteSettings`, `SiteSettingsRepository`, `OnboardingChecklist`, `CustomerDirectory` |
-| `src/Apps` | `AppShowcaseController`, `AppShowcaseRepository`, `AppShowcase`, `AppRelease`, `AppReleaseFile`, `AppReleaseStore` (private `var/app-releases/`), `TestRequestController`, `TestManifest` (Fonitas test-request readiness) |
+| `src/Apps` | `AppShowcaseController`, `AppShowcaseRepository`, `AppShowcase`, `AppRelease`, `AppReleaseFile`, `AppReleaseStore` (`applications/` on split installs, otherwise private `var/app-releases/`), `TestRequestController`, `TestManifest` (Fonitas test-request readiness) |
 | `src/Cms` | `CmsController`, `CmsPageRepository`, `CmsPage` |
 | `src/Gallery` | `GalleryController`, `GalleryRepository`, `GalleryItem` |
 | `src/Help` | `HelpController`, `HelpRepository`, `HelpArticle` |
@@ -77,7 +77,7 @@ Composer maps `Fonitas\Platform\` to `src/`:
 | `src/FonitasIntegration` | `RemoteConfig`, `BindingStore` (v2 multi-app), `FonitasClient`, `PurchaseAccessClient`, `PurchaseLink`, typed DTOs |
 | `src/CustomerDashboard` | `CommerceController`, `LicenseController`, `CheckoutAttempts`, `PurchaseGrants` |
 | `src/DeveloperBridge` | `CentralApiClient`, `CentralSessionStore`, `DeveloperBridgeController`, `InstallationOrganization` (pins the portal to the licensed organization), `CentralAppController`/`CentralAppsClient`, `CentralFinanceController`/`CentralFinanceClient`, `CentralGrowthSupportController`/`CentralGrowthSupportClient` |
-| `bin/` | CLI tools: `install.php`, `mail-worker.php`, `selfhosted-license.php`, `fonitas-connect.php`, `grant-owner.php`, `rotate-encryption-key.php` |
+| `bin/` | CLI tools: `fonitas-site-init.php`, `install.php`, `mail-worker.php`, `selfhosted-license.php`, `fonitas-connect.php`, `grant-owner.php`, `rotate-encryption-key.php` |
 | `installer/` & `tools/` | Standalone `install.php` generator, `ReleasePackage`, `BrowserSetup`, `SetupActivation`, release signing/verification & `check-release-host.php` |
 
 ## 6. Local Identity, Security & At-Rest Encryption
@@ -89,7 +89,7 @@ Composer maps `Fonitas\Platform\` to `src/`:
 
 ## 7. Frontend Theme Engine & Developer Contract
 
-The customizable frontend layer (`templates/themes/`, `pages/`, `components/`, `assets/`) is strictly separated from the backend core (`src/`, `bin/`, `database/`):
+The customizable frontend layer (`templates/themes/`, `pages/`, `components/`, `assets/`, `email-templates/`) is strictly separated from the backend core (`src/`, `bin/`, `database/`):
 
 - **Three Orthogonal Axes (`site_appearance`, migration `021`):**
   1. **Layout Template (`template_slug`):** Discovered from `templates/themes/<slug>/layout.twig` (+ optional `theme.json` and `theme.css` served at `/media/theme/{slug}.css`). Managed via `/{lang}/account/owner/appearance` and Theme Studio (`/{lang}/admin/themes`).
@@ -102,6 +102,7 @@ The customizable frontend layer (`templates/themes/`, `pages/`, `components/`, `
 - **My Apps:** Content/admin staff define local app pages at `/{lang}/admin/apps`, upload installer binaries (zip/dmg/pkg/exe/msi/apk/appimage/deb, max 200 MB) into private `var/app-releases/`, and publish SHA-256-verified streaming downloads at `/{lang}/apps/{slug}/releases/{id}/download`.
 - **Fonitas test request:** `PANEL_ADMIN` opens `/{lang}/admin/fonitas/test`, selects a local app and version, and reviews a type-specific testing manifest. The request stays blocked until the manifest is complete. This desk does not submit QA or start publishing.
 - **Pinned organization:** Each installation stays bound to the licensed Fonitas organization. Profile shows that organization as read-only; `POST /{lang}/admin/fonitas/organization` does not switch orgs.
+- **Composer package layout:** The platform installs as `gemvc/fonitas-stcms-app-platform`. `php vendor/bin/fonitas-site-init.php` publishes the OEM site folders (`templates/`, `pages/`, `components/`, `assets/`, `public/files/`, `applications/`, `email-templates/`, `AI.md`). Site files override package defaults. Package updates do not overwrite owner edits.
 
 ## 8. Implementation Status & Remaining Scope
 

@@ -26,8 +26,7 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit(1);
 }
-$root = dirname(__DIR__);
-require $root . '/vendor/autoload.php';
+$root = require __DIR__ . '/_runtime.php';
 
 try {
     Environment::load($root);

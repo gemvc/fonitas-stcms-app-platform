@@ -122,7 +122,13 @@ final class PublicRouter extends MultilingualRouter
         }
         $trimmed = trim($path, '/');
         $page = $this->root . '/pages/' . $trimmed;
-        $template = is_file($page . '.twig') ? $trimmed . '.twig' : (is_file($page . '/index.twig') ? $trimmed . '/index.twig' : null);
+        $resolved = \Fonitas\Platform\Configuration\SitePaths::booted()
+            ? (\Fonitas\Platform\Configuration\SitePaths::resolve('pages/' . $trimmed . '.twig')
+                ?? \Fonitas\Platform\Configuration\SitePaths::resolve('pages/' . $trimmed . '/index.twig'))
+            : null;
+        $template = $resolved !== null
+            ? (str_ends_with($resolved, '/index.twig') ? $trimmed . '/index.twig' : $trimmed . '.twig')
+            : (is_file($page . '.twig') ? $trimmed . '.twig' : (is_file($page . '/index.twig') ? $trimmed . '/index.twig' : null));
         if ($template === null) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }

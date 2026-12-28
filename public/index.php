@@ -24,17 +24,28 @@ use Fonitas\Platform\CustomerDashboard\LicenseController;
 use Fonitas\Platform\Mail\MailConfiguration;
 use Fonitas\Platform\Installation\MySqlConnection;
 use Fonitas\Platform\Installation\Schema;
+use Fonitas\Platform\Configuration\SitePaths;
 use Fonitas\Platform\Website\AssetManifest;
 use Fonitas\Platform\Website\HttpCache;
+use Fonitas\Platform\Website\PlatformBootstrap;
 use Fonitas\Platform\Website\PublicRouter;
-use Gemvc\Stcms\Core\Bootstrap;
 
-$root = dirname(__DIR__);
+if (!class_exists(SitePaths::class)) {
+    $autoload = dirname(__DIR__) . '/vendor/autoload.php';
+    if (!is_file($autoload)) {
+        $autoload = dirname(__DIR__, 3) . '/autoload.php';
+    }
+    require $autoload;
+}
+if (!SitePaths::booted()) {
+    SitePaths::boot(dirname(__DIR__));
+}
+$root = SitePaths::siteRoot();
 if (PHP_SAPI === 'cli-server') {
     $reqPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
     if (is_string($reqPath) && $reqPath !== '/' && !str_ends_with(strtolower($reqPath), '.php')) {
-        $realPublic = realpath(__DIR__);
-        $realFile = realpath(__DIR__ . $reqPath);
+        $realPublic = realpath($root . '/public');
+        $realFile = realpath($root . '/public' . $reqPath);
         if ($realPublic !== false && $realFile !== false
             && str_starts_with($realFile, $realPublic . DIRECTORY_SEPARATOR)
             && is_file($realFile)) {
@@ -42,8 +53,6 @@ if (PHP_SAPI === 'cli-server') {
         }
     }
 }
-require $root . '/vendor/autoload.php';
-
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 header('Cache-Control: no-store');
@@ -103,7 +112,7 @@ try {
     if (!AssetManifest::isReady($root)) {
         throw new RuntimeException('Built assets missing.');
     }
-    $bootstrap = new Bootstrap($root);
+    $bootstrap = new \Gemvc\Stcms\Core\Bootstrap($root);
     $router = new PublicRouter($root, $bootstrap->getSupportedLanguages());
     // Environment::load() only permits STCMS_SESSION_COOKIE_SECURE=false on
     // loopback HTTP in FONITAS_ENV=development. STCMS's Application constructor
@@ -114,7 +123,7 @@ try {
         $_ENV['APP_ENV'] = 'development';
     }
     try {
-        $app = $bootstrap->createApplication($router);
+        $app = PlatformBootstrap::createApplication($root, $router);
     } finally {
         $_ENV['APP_ENV'] = 'production';
     }

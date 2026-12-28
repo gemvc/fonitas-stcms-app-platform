@@ -1,7 +1,7 @@
 {
   "name": "gemvc/fonitas-stcms-app-platform",
   "description": "Installable Fonitas application platform on STCMS",
-  "type": "project",
+  "type": "library",
   "require": {
     "php": "^8.4",
     "ext-curl": "*",
@@ -48,6 +48,15 @@
       "Fonitas\\Platform\\": "src/"
     }
   },
+  "bin": [
+    "bin/fonitas-site-init.php",
+    "bin/install.php",
+    "bin/mail-worker.php",
+    "bin/selfhosted-license.php",
+    "bin/fonitas-connect.php",
+    "bin/grant-owner.php",
+    "bin/rotate-encryption-key.php"
+  ],
   "config": {
     "sort-packages": true,
     "allow-plugins": false

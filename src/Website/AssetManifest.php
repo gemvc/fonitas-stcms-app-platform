@@ -8,7 +8,9 @@ final class AssetManifest
 {
     public static function isReady(string $root): bool
     {
-        $build = $root . '/public/assets/build';
+        $build = \Fonitas\Platform\Configuration\SitePaths::booted()
+            ? \Fonitas\Platform\Configuration\SitePaths::assetsBuildDir()
+            : $root . '/public/assets/build';
         $path = $build . '/.vite/manifest.json';
         if (!is_readable($path)) {
             return false;

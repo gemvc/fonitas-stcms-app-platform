@@ -12,8 +12,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-$root = dirname(__DIR__);
-require $root . '/vendor/autoload.php';
+$root = require __DIR__ . '/_runtime.php';
 Environment::load($root);
 
 $args = array_slice($argv ?? [], 1);

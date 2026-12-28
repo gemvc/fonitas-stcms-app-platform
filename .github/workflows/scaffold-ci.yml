@@ -46,6 +46,7 @@ jobs:
       - run: php tests/help-contact-cms-unit.php
       - run: php tests/apps-unit.php
       - run: php tests/test-request-unit.php
+      - run: php tests/package-layout-unit.php
       - run: php tests/marketing-unit.php
       - run: php tests/theme-studio-unit.php
       - run: php tests/developer-bridge-unit.php

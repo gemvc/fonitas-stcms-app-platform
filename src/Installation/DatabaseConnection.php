@@ -174,7 +174,9 @@ final class DatabaseConnection
             $trimmed = 'var/database.sqlite';
         }
         if ($trimmed !== ':memory:') {
-            $projectRoot = dirname(__DIR__, 2);
+            $projectRoot = \Fonitas\Platform\Configuration\SitePaths::booted()
+                ? \Fonitas\Platform\Configuration\SitePaths::siteRoot()
+                : dirname(__DIR__, 2);
             $trimmed = Environment::resolvePath($projectRoot, $trimmed);
             $dir = dirname($trimmed);
             if (!is_dir($dir)) {

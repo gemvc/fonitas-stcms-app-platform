@@ -13,7 +13,9 @@ final class AppReleaseStore
 
     public function __construct(string $root)
     {
-        $this->directory = $root . '/var/app-releases';
+        $this->directory = \Fonitas\Platform\Configuration\SitePaths::booted()
+            ? \Fonitas\Platform\Configuration\SitePaths::applicationsDir()
+            : $root . '/var/app-releases';
     }
 
     public function save(string $tmpPath, string $storageKey): void

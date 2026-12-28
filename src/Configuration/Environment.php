@@ -22,6 +22,10 @@ final class Environment
             }
         }
 
+        if (!\Fonitas\Platform\Configuration\SitePaths::booted()) {
+            \Fonitas\Platform\Configuration\SitePaths::boot($root);
+        }
+
         if (is_file($root . '/.env')) {
             (new Dotenv())->loadEnv($root . '/.env');
         }
@@ -51,7 +55,7 @@ final class Environment
         $_ENV['API_BASE_URL'] = $_SERVER['API_BASE_URL'] = $url;
         $default = self::value('DEFAULT_LANGUAGE', 'en');
         if (!preg_match('/^[a-z]{2}(?:-[a-zA-Z]{2})?$/D', $default)
-            || !is_file($root . '/pages/' . $default . '/index.twig')) {
+            || \Fonitas\Platform\Configuration\SitePaths::resolve('pages/' . $default . '/index.twig') === null) {
             throw new RuntimeException('Invalid default language.');
         }
         $_ENV['DEFAULT_LANGUAGE'] = $_SERVER['DEFAULT_LANGUAGE'] = $default;

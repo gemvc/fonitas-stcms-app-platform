@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="utf-8">
+    <title>{{ headline }}</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f8fa;font-family:Arial,sans-serif;color:#172b3a;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f8fa;padding:24px 0;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="background:#ffffff;border-radius:12px;overflow:hidden;">
+                    <tr>
+                        <td style="background:{{ accent_color }};color:#ffffff;padding:20px 28px;font-size:20px;font-weight:700;">{{ brand_name }}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding:28px;">
+                            <h1 style="margin:0 0 16px;font-size:24px;">{{ headline }}</h1>
+                            <div style="font-size:16px;line-height:1.5;">{{ body }}</div>
+                            {{ cta }}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:16px 28px;color:#5b6b76;font-size:13px;">{{ footer }}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

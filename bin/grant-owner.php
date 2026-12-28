@@ -12,8 +12,7 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit(1);
 }
-$root = dirname(__DIR__);
-require $root . '/vendor/autoload.php';
+$root = require __DIR__ . '/_runtime.php';
 
 $email = Credentials::email($argv[1] ?? null);
 if ($argc !== 2 || $email === null) {

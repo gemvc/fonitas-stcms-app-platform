@@ -1,6 +1,7 @@
 # Installation, Hosting & Release Distribution Guide
 
 Choose the deployment path that matches your environment:
+- **Composer package:** `composer require gemvc/fonitas-stcms-app-platform` then `php vendor/bin/fonitas-site-init.php`. The site root keeps OEM folders only; platform PHP stays in `vendor/`.
 - **Option A — Local Development / Evaluation:** Docker Compose (`compose.yaml`) with Mailpit and loopback fixture bypass.
 - **Option B — Linux VPS Production (Docker + Auto-HTTPS):** `compose.prod.yml` with Caddy 2 Let's Encrypt TLS, PHP 8.4/Apache, MySQL 8.4, and background mail worker.
 - **Option C — cPanel / Apache 2.4 + MySQL 8.4 Hosting:** Signed release bundle + standalone browser installer (`install.php`) or manual CLI installation.

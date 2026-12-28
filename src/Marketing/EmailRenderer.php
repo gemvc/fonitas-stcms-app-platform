@@ -43,6 +43,29 @@ final class EmailRenderer
             $ctaText = "\n\n{$ctaLabel}: {$ctaUrl}";
         }
 
+        $layout = \Fonitas\Platform\Configuration\SitePaths::booted()
+            ? \Fonitas\Platform\Configuration\SitePaths::resolve('email-templates/layout.html')
+            : (is_file(dirname(__DIR__, 2) . '/email-templates/layout.html') ? dirname(__DIR__, 2) . '/email-templates/layout.html' : null);
+        if (is_string($layout)) {
+            $wrapper = (string) file_get_contents($layout);
+            $html = strtr($wrapper, [
+                '{{ lang }}' => $de ? 'de' : 'en',
+                '{{ brand_name }}' => $brandEsc,
+                '{{ headline }}' => $headEsc,
+                '{{ body }}' => $bodyHtml,
+                '{{ accent_color }}' => $safeAccent,
+                '{{ cta }}' => $ctaHtml,
+                '{{ footer }}' => $footerNote . ' <a href="' . $unsubEsc . '">' . $unsubLabel . '</a>',
+            ]);
+            $text = "{$brandName}\n"
+                . str_repeat('=', min(60, mb_strlen($brandName, 'UTF-8'))) . "\n\n"
+                . "{$headline}\n\n"
+                . "{$body}"
+                . $ctaText
+                . "\n\n---\n{$unsubLabel}: {$unsubscribeUrl}\n";
+            return ['html' => $html, 'text' => $text];
+        }
+
         $html = '<!doctype html><html lang="' . ($de ? 'de' : 'en') . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
             . '<body style="margin:0;padding:24px;background:#f4f6f8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1e293b;">'
             . '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">'

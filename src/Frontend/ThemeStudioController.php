@@ -189,7 +189,10 @@ final class ThemeStudioController
         if (!ThemeRegistry::validSlug($slug)) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }
-        $path = $this->root . '/templates/themes/' . $slug . '/theme.css';
+        $dir = \Fonitas\Platform\Configuration\SitePaths::booted()
+            ? \Fonitas\Platform\Configuration\SitePaths::themeDir($slug)
+            : $this->root . '/templates/themes/' . $slug;
+        $path = is_string($dir) ? $dir . '/theme.css' : '';
         if (!is_file($path) || is_link($path)) {
             return new Response('Not found', 404, ['Cache-Control' => 'no-store']);
         }

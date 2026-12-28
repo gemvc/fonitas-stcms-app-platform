@@ -6,3 +6,7 @@
 !/.env.example
 /composer.phar
 /var/
+/applications/*
+!/applications/.gitkeep
+/public/files/*
+!/public/files/.gitkeep

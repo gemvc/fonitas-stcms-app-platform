@@ -83,6 +83,7 @@ Run from the project root as the PHP service user:
 | --- | --- |
 | Check / refresh runtime license | `php bin/selfhosted-license.php status` \| `refresh` |
 | Enroll / rotate / deactivate license | Pipe key via stdin to `php bin/selfhosted-license.php enroll [--rotate]` \| `deactivate` (`web_v1`) |
+| Publish OEM site folders from the Composer package | `php vendor/bin/fonitas-site-init.php` or `php bin/fonitas-site-init.php` |
 | Apply forward migrations (process-only migrator creds) | `php bin/install.php` |
 | Run outbound mail worker | `php bin/mail-worker.php` |
 | Bind / list / remove OEM applications | Pipe key to `php bin/fonitas-connect.php APP_UUID` \| `--list` \| `--remove APP_UUID` |
@@ -102,7 +103,7 @@ bash tests/http-smoke.sh
 ```
 
 GitHub Actions workflows:
-- `scaffold-ci.yml`: PHP 8.4/8.5 lint, Composer checks/audit, 27 PHP unit tests (including overview, My Apps, installation-organization, and Fonitas test request), and `tests/http-smoke.sh` (Apache/MySQL/Mailpit + HTTPS fixture).
+- `scaffold-ci.yml`: PHP 8.4/8.5 lint, Composer checks/audit, 28 PHP unit tests (including overview, My Apps, installation-organization, Fonitas test request, and Composer package layout), and `tests/http-smoke.sh` (Apache/MySQL/Mailpit + HTTPS fixture).
 - `release-package.yml`: Signed package build/verification, ZIP attack tests, standalone `install.php` HTTPS Apache + MySQL 8.4 end-to-end staging/activation/cutover/recovery.
 - `dependency-preflight.yml`: Exact GEMVC/STCMS package resolution + MySQL InnoDB rollback probe.
 - `prepare-signed-release.yml`: Manual `main`-only protected release signing workflow.
